@@ -520,15 +520,10 @@ def build_env(configured, samples, stability_enabled=True):
         true_due_date_list=[sample["due"] for sample in samples],
         release_time_list=[sample["release"] for sample in samples],
         stability_reference=[sample["reference"] for sample in samples],
+        initial_true_mch_free_time_list=[sample["machine_free"] for sample in samples],
+        initial_true_candidate_free_time_list=[sample["release"] for sample in samples],
+        time_origin_list=np.zeros(len(samples), dtype=np.float64),
     )
-
-    machine_free = np.asarray([sample["machine_free"] for sample in samples], dtype=np.float64)
-    ready = np.asarray([sample["release"] for sample in samples], dtype=np.float64)
-    scale = max(float(env.pt_scale), 1e-8)
-    env.true_mch_free_time[:, :] = machine_free
-    env.mch_free_time[:, :] = machine_free / scale
-    env.true_candidate_free_time[:, :] = ready
-    env.candidate_free_time[:, :] = ready / scale
     return env, env.rebuild_state_from_current()
 
 

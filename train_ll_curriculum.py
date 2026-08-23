@@ -754,19 +754,17 @@ class Trainer:
             machine_free_rel = case["machine_free_rel"].astype(np.float64)
             job_ids = case["job_ids"].astype(np.int64)
             op_offsets = case["op_offsets"].astype(np.int64)
-            pt_scale = (float(configs.low) + float(configs.high)) / 2.0
-
             env = LLFJSPEnv(n_j=int(len(job_lengths)), n_m=int(op_pt.shape[1]))
             state = env.set_initial_data(
                 [job_lengths],
                 [op_pt],
                 due_date_list=[due_rel],
                 true_due_date_list=[due_rel],
+                release_time_list=[ready_rel],
+                initial_true_mch_free_time_list=[machine_free_rel],
+                initial_true_candidate_free_time_list=[ready_rel],
+                time_origin_list=[0.0],
             )
-            env.true_mch_free_time[:, :] = machine_free_rel
-            env.mch_free_time[:, :] = machine_free_rel / max(pt_scale, 1e-8)
-            env.true_candidate_free_time[:, :] = ready_rel
-            env.candidate_free_time[:, :] = ready_rel / max(pt_scale, 1e-8)
             state = env.rebuild_state_from_current()
 
             target_job_id = 33

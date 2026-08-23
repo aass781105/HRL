@@ -507,11 +507,21 @@ class GlobalTimelineOrchestrator:
         pt_duplicated = pt * K
         
         pt_scale = (float(configs.low) + float(configs.high)) / 2.0
-        norm = _TimeNormalizer(self.t, pt_scale)
         due_dates_abs = [float(j.meta.get("due_date", 0.0)) for j in jobs_new]
         due_dates_state_rel = [float(due - self.t) for due in due_dates_abs]
         due_dates_state_rel_duplicated = [due_dates_state_rel] * K
         due_dates_abs_duplicated = [due_dates_abs] * K
+        initial_mch_free_abs = np.tile(
+            np.asarray(self.machine_free_time, dtype=np.float64)[np.newaxis, :],
+            (K, 1),
+        )
+        initial_ready_abs = np.tile(
+            np.asarray(
+                [float(job.meta.get("ready_at", self.t)) for job in jobs_new],
+                dtype=np.float64,
+            )[np.newaxis, :],
+            (K, 1),
+        )
 
         self.last_batch_manifest = self._build_last_batch_manifest(
             jobs_new=jobs_new,
@@ -529,10 +539,11 @@ class GlobalTimelineOrchestrator:
             jl_duplicated, 
             pt_duplicated, 
             due_date_list=due_dates_state_rel_duplicated, 
-            true_due_date_list=due_dates_abs_duplicated
+            true_due_date_list=due_dates_abs_duplicated,
+            initial_true_mch_free_time_list=initial_mch_free_abs,
+            initial_true_candidate_free_time_list=initial_ready_abs,
+            time_origin_list=[self.t] * K,
         )
-        env.true_mch_free_time[:, :] = self.machine_free_time
-        env.mch_free_time[:, :] = norm.f(self.machine_free_time)
         if bool(getattr(configs, "enable_gap_insertion", False)):
             fixed_intervals_single = [[] for _ in range(self.M)]
             for r in self._global_rows:
@@ -540,11 +551,6 @@ class GlobalTimelineOrchestrator:
                     fixed_intervals_single[int(r["machine"])].append((float(r["start"]), float(r["end"])))
             fixed_intervals = [copy.deepcopy(fixed_intervals_single) for _ in range(K)]
             env.set_fixed_machine_intervals(fixed_intervals, base_time=[self.t] * K)
-        for i, js_b in enumerate(jobs_new):
-            r_abs = float(js_b.meta.get("ready_at", self.t))
-            env.true_candidate_free_time[:, i] = r_abs
-            env.candidate_free_time[:, i] = norm.f(r_abs)
-            
         self._committed_jobs = jobs_new; rows, best_k = self.solve_current_batch_static(env, env.rebuild_state_from_current())
         self.last_batch_rows = [dict(r) for r in rows]
         

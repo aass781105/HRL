@@ -460,9 +460,100 @@ class LLFJSPEnv:
 
         self.flag_exist_dummy_node = ~(self.env_number_of_ops == self.max_number_of_ops).all()
 
+    def _expand_job_values_to_ops(self, job_values, dummy_value=0.0):
+        """Expand one value per job into the per-operation layout of each env."""
+        values = np.asarray(job_values)
+        if values.shape != (self.number_of_envs, self.number_of_jobs):
+            raise ValueError(
+                "job_values must have shape "
+                f"({self.number_of_envs}, {self.number_of_jobs}), got {values.shape}."
+            )
+        expanded = np.take_along_axis(values, self.op_job_idx, axis=1).copy()
+        expanded[self.mask_dummy_node] = dummy_value
+        return expanded
+
+    def _install_initial_time_conditions(
+        self,
+        initial_true_mch_free_time_list=None,
+        initial_true_candidate_free_time_list=None,
+        time_origin_list=None,
+    ):
+        """Install absolute timing and its local normalized representation."""
+        if time_origin_list is None:
+            origins = np.zeros(self.number_of_envs, dtype=np.float64)
+        else:
+            origins = np.asarray(time_origin_list, dtype=np.float64)
+            if origins.ndim == 0:
+                origins = np.full(self.number_of_envs, float(origins), dtype=np.float64)
+            if origins.shape != (self.number_of_envs,):
+                raise ValueError(
+                    "time_origin_list must contain one value per environment; "
+                    f"got shape {origins.shape}."
+                )
+
+        def as_matrix(values, width, name):
+            if values is None:
+                return None
+            array = np.asarray(values, dtype=np.float64)
+            if array.ndim == 1:
+                array = array[np.newaxis, :]
+            expected = (self.number_of_envs, width)
+            if array.shape != expected:
+                raise ValueError(f"{name} must have shape {expected}, got {array.shape}.")
+            return array
+
+        true_mch = as_matrix(
+            initial_true_mch_free_time_list,
+            self.number_of_machines,
+            "initial_true_mch_free_time_list",
+        )
+        true_candidate = as_matrix(
+            initial_true_candidate_free_time_list,
+            self.number_of_jobs,
+            "initial_true_candidate_free_time_list",
+        )
+        scale = max(float(self.pt_scale), 1e-8)
+
+        if true_mch is not None:
+            self.true_mch_free_time[:, :] = true_mch
+            self.mch_free_time[:, :] = np.maximum(true_mch - origins[:, np.newaxis], 0.0) / scale
+        if true_candidate is not None:
+            self.true_candidate_free_time[:, :] = true_candidate
+            self.candidate_free_time[:, :] = np.maximum(true_candidate - origins[:, np.newaxis], 0.0) / scale
+
+    def _initialize_op_ct_lower_bound(self):
+        """Build a condition-aware per-job lower bound for the initial state."""
+        self.op_ct_lb = np.zeros(
+            (self.number_of_envs, self.max_number_of_ops), dtype=np.float64
+        )
+        for env_idx in range(self.number_of_envs):
+            for job_idx in range(self.number_of_jobs):
+                previous_completion = max(
+                    float(self.candidate_free_time[env_idx, job_idx]),
+                    float(self.release_time[env_idx, job_idx]),
+                )
+                first_op = int(self.job_first_op_id[env_idx, job_idx])
+                last_op = int(self.job_last_op_id[env_idx, job_idx])
+                for op_idx in range(first_op, last_op + 1):
+                    feasible = self.process_relation[env_idx, op_idx]
+                    if not np.any(feasible):
+                        raise RuntimeError(
+                            "Initial lower bound found an operation without a feasible machine: "
+                            f"env={env_idx}, job={job_idx}, op={op_idx}."
+                        )
+                    completion = np.maximum(
+                        previous_completion,
+                        self.mch_free_time[env_idx, feasible],
+                    ) + self.unmasked_op_pt[env_idx, op_idx, feasible]
+                    previous_completion = float(np.min(completion))
+                    self.op_ct_lb[env_idx, op_idx] = previous_completion
+
+        self.op_ct_lb[self.mask_dummy_node] = 0.0
+
     def set_initial_data(self, job_length_list, op_pt_list, due_date_list=None, normalize_due_date=True,
                          true_due_date_list=None, tightness=None, release_time_list=None,
-                         stability_reference=None):
+                         stability_reference=None, initial_true_mch_free_time_list=None,
+                         initial_true_candidate_free_time_list=None, time_origin_list=None):
         """
         Args:
             job_length_list: List[np.ndarray]
@@ -473,6 +564,9 @@ class LLFJSPEnv:
             tightness:       Optional array/list of tightness factors (k) for reward normalization.
             release_time_list: Optional list of release times for each job (for dynamic scenarios).
             stability_reference: Optional per-environment old-schedule metadata for fine-tuning.
+            initial_true_mch_free_time_list: Absolute initial machine-free times [E, M].
+            initial_true_candidate_free_time_list: Absolute initial job-ready times [E, J].
+            time_origin_list: Absolute local-time origin used to normalize initial times.
         """
         self.number_of_envs = len(job_length_list)
         self.enable_gap_insertion = bool(getattr(configs, "enable_gap_insertion", False))
@@ -514,6 +608,10 @@ class LLFJSPEnv:
         # virtual job length: pad dummy nodes on the last job
         self.virtual_job_length = np.copy(self.job_length)
         self.virtual_job_length[:, -1] += self.max_number_of_ops - self.env_number_of_ops
+        self.op_job_idx = np.asarray([
+            np.repeat(np.arange(self.number_of_jobs), self.virtual_job_length[env_idx])
+            for env_idx in range(self.number_of_envs)
+        ], dtype=np.int64)
 
         # [E, N, M] : pad to max_number_of_ops
         self.op_pt = np.array([np.pad(op_pt_list[k],
@@ -571,6 +669,11 @@ class LLFJSPEnv:
         self.job_last_op_id[:, -1] = self.env_number_of_ops - 1
 
         self.initial_vars()
+        self._install_initial_time_conditions(
+            initial_true_mch_free_time_list=initial_true_mch_free_time_list,
+            initial_true_candidate_free_time_list=initial_true_candidate_free_time_list,
+            time_origin_list=time_origin_list,
+        )
         self._initialize_stability_reference(stability_reference)
         self.init_op_mask()
 
@@ -584,15 +687,12 @@ class LLFJSPEnv:
         self.mch_min_pt = np.max(self.op_pt, axis=1).data    # keep your original line (even if name suggests "min")
         self.mch_max_pt = np.max(self.op_pt, axis=1)
 
-        self.op_ct_lb = copy.deepcopy(self.op_min_pt)
-        for k in range(self.number_of_envs):
-            for i in range(self.number_of_jobs):
-                self.op_ct_lb[k][self.job_first_op_id[k][i]:self.job_last_op_id[k][i] + 1] = np.cumsum(
-                    self.op_ct_lb[k][self.job_first_op_id[k][i]:self.job_last_op_id[k][i] + 1])
+        self._initialize_op_ct_lower_bound()
 
-        self.op_match_job_left_op_nums = np.array([np.repeat(self.job_length[k],
-                                                             repeats=self.virtual_job_length[k])
-                                                   for k in range(self.number_of_envs)])
+        self.op_match_job_left_op_nums = self._expand_job_values_to_ops(
+            self.job_length,
+            dummy_value=0,
+        )
         
         # [ADDED] Calculate true (absolute) mean processing time per operation
         # true_op_pt has 0 for incompatible, compatible_op counts valid machines
@@ -615,11 +715,13 @@ class LLFJSPEnv:
         self.true_job_total_work = np.array(self.true_job_remain_work, dtype=np.float64)
         self.overdue_job_progress_ct = np.zeros((self.number_of_envs, self.number_of_jobs), dtype=np.float64)
 
-        self.op_match_job_remain_work = np.array([np.repeat(self.job_remain_work[k], repeats=self.virtual_job_length[k])
-                                                  for k in range(self.number_of_envs)])
+        self.op_match_job_remain_work = self._expand_job_values_to_ops(
+            np.asarray(self.job_remain_work, dtype=np.float64),
+        )
         # [ADDED] Map true job remain work to operation dimension
-        self.true_op_match_job_remain_work = np.array([np.repeat(self.true_job_remain_work[k], repeats=self.virtual_job_length[k])
-                                                       for k in range(self.number_of_envs)])
+        self.true_op_match_job_remain_work = self._expand_job_values_to_ops(
+            np.asarray(self.true_job_remain_work, dtype=np.float64),
+        )
 
         self.construct_op_features()
 
@@ -665,6 +767,10 @@ class LLFJSPEnv:
         self.old_op_mask = np.copy(self.op_mask)
         self.old_mch_mask = np.copy(self.mch_mask)
         self.old_op_ct_lb = np.copy(self.op_ct_lb)
+        self.old_mch_free_time = np.copy(self.mch_free_time)
+        self.old_true_mch_free_time = np.copy(self.true_mch_free_time)
+        self.old_candidate_free_time = np.copy(self.candidate_free_time)
+        self.old_true_candidate_free_time = np.copy(self.true_candidate_free_time)
         self.old_op_match_job_left_op_nums = np.copy(self.op_match_job_left_op_nums)
         self.old_op_match_job_remain_work = np.copy(self.op_match_job_remain_work)
         self.old_init_quality = np.copy(self.init_quality)
@@ -701,6 +807,10 @@ class LLFJSPEnv:
         self.op_mask = np.copy(self.old_op_mask)
         self.mch_mask = np.copy(self.old_mch_mask)
         self.op_ct_lb = np.copy(self.old_op_ct_lb)
+        self.mch_free_time = np.copy(self.old_mch_free_time)
+        self.true_mch_free_time = np.copy(self.old_true_mch_free_time)
+        self.candidate_free_time = np.copy(self.old_candidate_free_time)
+        self.true_candidate_free_time = np.copy(self.old_true_candidate_free_time)
         self.op_match_job_left_op_nums = np.copy(self.old_op_match_job_left_op_nums)
         self.op_match_job_remain_work = np.copy(self.old_op_match_job_remain_work)
         self.init_quality = np.copy(self.old_init_quality)
@@ -936,9 +1046,11 @@ class LLFJSPEnv:
         self.unscheduled_op_nums[self.incomplete_env_idx] -= 1
 
         diff = self.op_ct[self.incomplete_env_idx, chosen_op] - self.op_ct_lb[self.incomplete_env_idx, chosen_op]
-        op_job_idx = np.repeat(np.arange(self.number_of_jobs), self.virtual_job_length[0])
-        op_job_idx_expanded = op_job_idx[np.newaxis, :]
-        target_job_mask = (op_job_idx_expanded == chosen_job[:, np.newaxis])
+        op_job_idx = self.op_job_idx[self.incomplete_env_idx]
+        target_job_mask = (
+            (op_job_idx == chosen_job[:, np.newaxis])
+            & (~self.mask_dummy_node[self.incomplete_env_idx])
+        )
         
         self.op_match_job_left_op_nums[self.incomplete_env_idx] -= target_job_mask
         self.op_match_job_remain_work[self.incomplete_env_idx] -= target_job_mask * self.op_mean_pt[self.incomplete_env_idx, chosen_op][:, np.newaxis]
@@ -1179,8 +1291,8 @@ class LLFJSPEnv:
 
     def construct_op_features(self):
         # Calculate Due Date related features
-        # Expand due_date to op dimension: [E, N] using np.repeat along axis=1
-        op_due_date = np.repeat(self.due_date, self.virtual_job_length[0], axis=1)
+        # Expand job-level values with each environment's own OP-to-job mapping.
+        op_due_date = self._expand_job_values_to_ops(self.due_date)
         
         # Current time reference: using next_schedule_time (earliest next event)
         # [E, 1] -> [E, N]
@@ -1199,7 +1311,9 @@ class LLFJSPEnv:
         feat_is_tardy = (feat_rem_time < 0).astype(float)
 
         job_current_tardiness = np.maximum(0.0, self.true_candidate_free_time - self.true_due_date)
-        feat_job_current_tardiness = np.repeat(self._log1p_scaled(job_current_tardiness), self.virtual_job_length[0], axis=1)
+        feat_job_current_tardiness = self._expand_job_values_to_ops(
+            self._log1p_scaled(job_current_tardiness),
+        )
 
         current_job_remain_work = self.op_match_job_remain_work[self.env_job_idx, self.candidate]
         job_slack = (self.due_date - self.next_schedule_time[:, np.newaxis]) - current_job_remain_work
@@ -1211,47 +1325,48 @@ class LLFJSPEnv:
         ranks = np.argsort(np.argsort(slack_masked, axis=1), axis=1).astype(np.float32)
         job_slack_rank = np.where(self.mask, 1.0, ranks / denom)
         
-        feat_slack_rank = np.repeat(job_slack_rank, self.virtual_job_length[0], axis=1)
+        feat_slack_rank = self._expand_job_values_to_ops(job_slack_rank)
 
         min_job_slack = np.min(np.where(self.mask, np.inf, job_slack), axis=1)
         min_job_slack = np.where(np.isfinite(min_job_slack), min_job_slack, 0.0)
         job_slack_gap_to_min = np.maximum(0.0, job_slack - min_job_slack[:, np.newaxis])
-        feat_slack_gap_to_min = np.repeat(np.log1p(job_slack_gap_to_min), self.virtual_job_length[0], axis=1)
+        feat_slack_gap_to_min = self._expand_job_values_to_ops(
+            np.log1p(job_slack_gap_to_min),
+        )
 
         op_flex_counts = self.compatible_op.astype(np.float32)
         remaining_flex_min = np.ones((self.number_of_envs, self.number_of_jobs), dtype=np.float32)
         remaining_flex_mean = np.ones((self.number_of_envs, self.number_of_jobs), dtype=np.float32)
         
-        # Build mappings from op to job
-        op_job_idx = np.repeat(np.arange(self.number_of_jobs), self.virtual_job_length[0])
-        op_job_idx_expanded = op_job_idx[np.newaxis, :]
-        
-        # Determine valid remaining ops per env
-        current_candidate = self.candidate[np.arange(self.number_of_envs)[:, np.newaxis], op_job_idx_expanded]
-        current_last_op = self.job_last_op_id[np.arange(self.number_of_envs)[:, np.newaxis], op_job_idx_expanded]
-        current_mask = self.mask[np.arange(self.number_of_envs)[:, np.newaxis], op_job_idx_expanded]
-        
-        op_idx = np.arange(self.max_number_of_ops)[np.newaxis, :]
-        valid_remaining = (op_idx >= current_candidate + 1) & (op_idx <= current_last_op) & (~current_mask)
-        
         op_flex = op_flex_counts / max(float(self.number_of_machines), 1.0)
-        
-        indices = self.job_first_op_id[0].astype(np.int32)
-        
-        # Min flex
-        flex_for_min = np.where(valid_remaining, op_flex, 1.0)
-        remaining_flex_min = np.minimum.reduceat(flex_for_min, indices, axis=1)
-        
-        # Mean flex
-        flex_for_sum = np.where(valid_remaining, op_flex, 0.0)
-        sum_j = np.add.reduceat(flex_for_sum, indices, axis=1)
-        count_j = np.add.reduceat(valid_remaining.astype(np.int32), indices, axis=1)
-        remaining_flex_mean = np.where(count_j > 0, sum_j / np.maximum(count_j, 1), 1.0)
+        op_indices = np.arange(self.max_number_of_ops)
+        for env_idx in range(self.number_of_envs):
+            op_job_idx = self.op_job_idx[env_idx]
+            current_candidate = self.candidate[env_idx, op_job_idx]
+            current_last_op = self.job_last_op_id[env_idx, op_job_idx]
+            current_mask = self.mask[env_idx, op_job_idx]
+            valid_remaining = (
+                (op_indices >= current_candidate + 1)
+                & (op_indices <= current_last_op)
+                & (~current_mask)
+                & (~self.mask_dummy_node[env_idx])
+            )
+            indices = self.job_first_op_id[env_idx].astype(np.int32)
+            flex_for_min = np.where(valid_remaining, op_flex[env_idx], 1.0)
+            remaining_flex_min[env_idx] = np.minimum.reduceat(flex_for_min, indices)
+            flex_for_sum = np.where(valid_remaining, op_flex[env_idx], 0.0)
+            sum_by_job = np.add.reduceat(flex_for_sum, indices)
+            count_by_job = np.add.reduceat(valid_remaining.astype(np.int32), indices)
+            remaining_flex_mean[env_idx] = np.where(
+                count_by_job > 0,
+                sum_by_job / np.maximum(count_by_job, 1),
+                1.0,
+            )
             
-        feat_remaining_flex_min = np.repeat(remaining_flex_min, self.virtual_job_length[0], axis=1)
-        feat_remaining_flex_mean = np.repeat(remaining_flex_mean, self.virtual_job_length[0], axis=1)
+        feat_remaining_flex_min = self._expand_job_values_to_ops(remaining_flex_min)
+        feat_remaining_flex_mean = self._expand_job_values_to_ops(remaining_flex_mean)
         overdue_weight = np.log1p(np.maximum(0.0, -self.due_date))
-        feat_overdue_weight = np.repeat(overdue_weight, self.virtual_job_length[0], axis=1)
+        feat_overdue_weight = self._expand_job_values_to_ops(overdue_weight)
 
         op_feature_list = [self.op_scheduled_flag,
                                self.op_ct_lb,
