@@ -75,7 +75,9 @@ def clone_policy_config(configured, stability):
         cfg.fea_j_input_dim = 22
         cfg.fea_pair_input_dim = 12
         cfg.ll_stability_enable = True
-        cfg.ll_stability_critic_summary = True
+        cfg.ll_stability_critic_summary = bool(
+            getattr(configured, "ll_stability_critic_summary", False)
+        )
     else:
         cfg.fea_j_input_dim = 20
         cfg.fea_pair_input_dim = 8
@@ -172,21 +174,23 @@ def make_fresh_sample(
     target_jobs,
     seed,
     due_mode,
-    allow_overdue=True,
+    allow_overdue=False,
 ):
     import numpy as np
 
     job_lengths, op_pt, _ = generate_instance(configured, target_jobs, seed)
+    # Fresh samples contain only new jobs, so they must never receive an
+    # overdue injection regardless of the caller's old-job setting.
     due = generate_due(
         configured,
         job_lengths,
         op_pt,
         due_mode,
         seed,
-        allow_overdue_injection=allow_overdue,
+        allow_overdue_injection=False,
     )
-    if not allow_overdue:
-        due = np.maximum(np.asarray(due, dtype=np.float64), 0.0)
+    due = np.maximum(np.asarray(due, dtype=np.float64), 0.0)
+    total_op_count = int(np.sum(job_lengths))
     return {
         "job_lengths": np.asarray(job_lengths, dtype=np.int64),
         "op_pt": np.asarray(op_pt, dtype=np.float64),
@@ -195,6 +199,9 @@ def make_fresh_sample(
         "machine_free": np.zeros(int(configured.n_m), dtype=np.float64),
         "reference": empty_reference(int(np.sum(job_lengths))),
         "kind": "fresh",
+        "new_op_count": total_op_count,
+        "total_op_count": total_op_count,
+        "new_op_ratio": 1.0 if total_op_count > 0 else 0.0,
     }
 
 
@@ -260,7 +267,9 @@ def make_reschedule_sample(
     """Create a relative-time virtual-cut subproblem from an old schedule."""
     import numpy as np
 
-    base_jobs = int(getattr(configured, "ll_stability_initial_jobs", 30))
+    # Build the frozen reference from the same target size that will be used
+    # by the final sample. This keeps Fresh and Reschedule job counts aligned.
+    base_jobs = int(target_jobs)
     base_lengths, base_pt, _ = generate_instance(configured, base_jobs, seed)
     base_due = generate_due(
         configured,
@@ -279,7 +288,7 @@ def make_reschedule_sample(
             target_jobs,
             seed + 1,
             due_mode,
-            allow_overdue=allow_overdue,
+            allow_overdue=False,
         )
 
     reference_makespan = max(float(row["end"]) for row in rows)
@@ -382,8 +391,9 @@ def make_reschedule_sample(
             int(seed) * 1013 + 11,
             allow_overdue_injection=False,
         )
-        if not allow_overdue:
-            new_due = np.maximum(np.asarray(new_due, dtype=np.float64), 0.0)
+        # New jobs must never start as overdue. Existing retained jobs keep
+        # their relative due date, which may already be negative after cut.
+        new_due = np.maximum(np.asarray(new_due, dtype=np.float64), 0.0)
         for job_length, block, due in zip(new_lengths, np.split(new_pt, np.cumsum(new_lengths)[:-1]), new_due):
             job_lengths.append(int(job_length))
             op_blocks.append(np.asarray(block, dtype=np.float64))
@@ -401,11 +411,15 @@ def make_reschedule_sample(
             target_jobs,
             seed + 2,
             due_mode,
-            allow_overdue=allow_overdue,
+            allow_overdue=False,
         )
 
+    job_lengths_array = np.asarray(job_lengths, dtype=np.int64)
+    new_flags_array = np.asarray(new_flags, dtype=np.float32)
+    total_op_count = int(np.sum(job_lengths_array))
+    new_op_count = int(np.count_nonzero(new_flags_array > 0.5))
     return {
-        "job_lengths": np.asarray(job_lengths, dtype=np.int64),
+        "job_lengths": job_lengths_array,
         "op_pt": np.concatenate(op_blocks, axis=0),
         "due": np.asarray(due_dates, dtype=np.float64),
         "release": np.asarray(release_times, dtype=np.float64),
@@ -420,6 +434,13 @@ def make_reschedule_sample(
         "kind": "reschedule",
         "cut_time": cut_time,
         "retained_jobs": len(retained),
+        "new_op_count": new_op_count,
+        "total_op_count": total_op_count,
+        "new_op_ratio": (
+            float(new_op_count) / float(total_op_count)
+            if total_op_count > 0
+            else 0.0
+        ),
     }
 
 
@@ -467,7 +488,7 @@ def generate_batch(
                 target_jobs,
                 sample_seed,
                 due_mode,
-                allow_overdue=allow_overdue,
+                allow_overdue=False,
             )
         else:
             sample = make_reschedule_sample(
@@ -860,7 +881,9 @@ def main():
     configs.fea_j_input_dim = 22
     configs.fea_pair_input_dim = 12
     configs.ll_stability_enable = True
-    configs.ll_stability_critic_summary = True
+    configs.ll_stability_critic_summary = bool(
+        getattr(configs, "ll_stability_critic_summary", False)
+    )
     configs.ll_reward_divisor = float(getattr(configs, "ll_reward_divisor", 10.0))
     set_seed(int(getattr(configs, "seed_train", 3)))
 
@@ -899,6 +922,7 @@ def main():
     validate_every = max(1, int(getattr(configs, "validate_timestep", 10)))
     cached_stage = None
     cached_samples = None
+    cached_new_op_ratio = 0.0
     target_jobs = None
 
     print(f"[CONFIG] {config_path}")
@@ -942,11 +966,18 @@ def main():
             )
             cached_stage = stage
             kinds = {kind: sum(sample["kind"] == kind for sample in cached_samples) for kind in ("fresh", "reschedule")}
+            # Compute each instance's new-OP ratio first, then average across
+            # instances. This avoids a large instance dominating the metric.
+            cached_new_op_ratio = (
+                sum(float(sample.get("new_op_ratio", 0.0)) for sample in cached_samples)
+                / max(len(cached_samples), 1)
+            )
             progress.write(
                 f"[SAMPLE] update={update + 1} size_cycle={size_cycle + 1} "
                 f"due={due_mode} ({due_slot + 1}/3) "
                 f"target_jobs={target_jobs} fresh={kinds['fresh']} "
                 f"reschedule={kinds['reschedule']} "
+                f"new_op_avg={cached_new_op_ratio * 100:4.1f}% "
                 f"hold={due_hold}/{size_hold}"
             )
 
@@ -970,6 +1001,7 @@ def main():
             f"({rollout_stats['flip_rate'] * 100:4.1f}%) | "
             f"MChg: {rollout_stats['machine_change_count']: .2f} "
             f"({rollout_stats['machine_change_rate'] * 100:4.1f}%) | "
+            f"NewOp: {cached_new_op_ratio * 100:4.1f}% | "
             f"Steps: {rollout_stats['steps']}"
         )
         progress.write(log_line)
@@ -996,6 +1028,7 @@ def main():
             f"flip_rate={rollout_stats['flip_rate']:.8f},"
             f"machine_change_count={rollout_stats['machine_change_count']:.8f},"
             f"machine_change_rate={rollout_stats['machine_change_rate']:.8f},"
+            f"new_op_ratio={cached_new_op_ratio:.8f},"
             f"train_makespan={rollout_stats['train_makespan']:.8f},"
             f"train_tardiness={rollout_stats['train_tardiness']:.8f}"
         )

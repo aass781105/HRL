@@ -10,7 +10,7 @@ n_m: 5
 low: 1
 high: 99
 op_per_job: 5
-enable_op_mixture: true
+enable_op_mixture: false
 data_suffix: mix
 op_per_mch_min: 1
 op_per_mch_max: 5
@@ -21,6 +21,10 @@ ll_num_envs: 50
 ll_due_date_mode: range3_hold
 ll_val_due_date_mode: range3
 ll_due_range_scale: 0.7
+ll_due_range_upper_factor: 1.5
+ll_due_range_loose_low_factor: 0.3
+ll_due_range_mixed_low_factor: 0.1
+ll_due_range_tight_low_factor: -0.1
 ll_range3_overdue_prob: 0.3
 ll_range3_overdue_factor_low: -2.0
 ll_range3_overdue_factor_high: -0.5
@@ -49,13 +53,12 @@ validate_timestep: 10
 
 # Stability objective.
 ll_stability_enable: true
-ll_stability_critic_summary: true
+ll_stability_critic_summary: false
 ll_stability_flip_coef: 2.0
 ll_stability_machine_change_coef: 6.0
 ll_reward_divisor: 10.0
 ll_stability_fresh_ratio: 0.30
 ll_stability_reschedule_ratio: 0.70
-ll_stability_initial_jobs: 30
 ll_stability_target_jobs_low: 30
 ll_stability_target_jobs_high: 40
 ll_stability_cut_low: 0.10

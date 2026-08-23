@@ -17,6 +17,32 @@ dynamic event timing
 high-level reward components
 ```
 
+## 0.1 Current Implementation Snapshot
+
+The current robust/stability implementation uses the following settings:
+
+- Due-date ranges: Loose `[0.3a, 1.5a]`, Mixed `[0.1a, 1.5a]`, Tight `[-0.1a, 1.5a]`.
+- `enable_op_mixture: false`; every generated job has exactly five operations.
+- The six-dimensional critic stability summary is disabled with
+  `ll_stability_critic_summary: false`.
+- Reschedule generation uses one target count `x`: generate `x` reference jobs,
+  schedule them with the frozen old PPO, cut the schedule randomly, retain
+  unfinished future operations, and add new jobs until the final job count is
+  exactly `x`.
+- New jobs never enter overdue: their due dates are clipped to zero or above.
+  Retained old jobs may still have negative relative due after the virtual cut.
+- The training log records `NewOp` as the mean of each instance's
+  `new_op_count / total_op_count`, rather than one global OP count ratio.
+
+The implementation files for this snapshot are:
+
+- `data_utils.py`
+- `train_ll_stability_finetune.py`
+- The four `train_ll_stability_finetune*.yml` robust/stability configs
+
+Python syntax checking and `git diff --check` have been completed. Training has
+not started for this snapshot.
+
 The old lower-level policy is used only as a frozen reference-policy generator
 for the old schedule. It is not the high-level policy and it is not being
 optimized in this stage. Objective and reward decisions below therefore refer
@@ -375,18 +401,10 @@ version.
 
 ### 9.3 Critic-Only Global Stability Context
 
-Because pair features are used by the actor, the critic should receive a small
-global summary if stability reward is later enabled:
-
-```text
-reference_op_ratio
-same_machine_pair_ratio
-machine_change_pressure
-inversion_pressure
-```
-
-These summarize the stability difficulty of the current subproblem without
-exposing an episode-specific absolute event count to the actor.
+The current robust training configuration does not pass a stability summary
+to the critic. Stability information is restricted to the actor's candidate
+pair features; the critic keeps only the ordinary global operation and
+machine embeddings.
 
 ### 9.4 Fresh and Reschedule Values
 
@@ -797,53 +815,9 @@ Therefore `append_inversion_log` is currently an actor-side, action-specific
 feature. The critic continues to estimate `V(s)` from state-level operation
 and machine information rather than from one selected operation-machine pair.
 
-For the first stability-aware critic version, the critic receives a masked
-summary of the legal candidate set. The raw pair matrix is not passed to the
-critic. The summary uses these six scalar features:
-
-```text
-log1p(legal_pair_count)
-new_job_pair_ratio
-machine_change_pair_ratio
-comparable_pair_ratio
-log1p(inversion_sum)
-log1p(inversion_max)
-```
-
-These six values are directly concatenated with the existing global operation
-and global machine embeddings:
-
-```text
-critic_input = concat(
-    global_operation_embedding,
-    global_machine_embedding,
-    stability_summary
-)
-```
-
-No additional summary projection is used in the first version. With the
-current default embedding size of 64, the critic input size is:
-
-```text
-64 + 64 + 6 = 134
-```
-
-More generally:
-
-```text
-critic_input_dim = 2 * embedding_output_dim + 6
-```
-
-The six summary values are state-level information about available actions;
-they are not post-action rewards and do not reveal which action will be
-selected. Count-like values use the confirmed `log1p` input transformation,
-while ratios remain in their bounded range. The summary is computed only over
-legal candidates, with the comparable-pair mask applied to inversion
-statistics.
-
-If a later ablation shows that direct concatenation is insufficient, a small
-summary projection may be tested separately. It is not part of the first
-version and must not be introduced together with other architecture changes.
+The six-feature legal-pair summary (`legal_pair_count`, pair ratios, and
+inversion summaries) is disabled for this training run. It remains available
+in the model code only as an explicit opt-in for a separate ablation.
 
 ### 9.12 Coexistence of Reference and Trainable Policies (Confirmed)
 
@@ -999,10 +973,11 @@ The target is sampled once when a training batch is generated and is held for
 the existing configured sample-hold lifetime. The hold duration is controlled
 by the YAML configuration and is not changed by this section.
 
-The validation data generation must use the same 30% Fresh / 70% Reschedule
-mix, target-job configuration, due-date rules, and rescheduling protocol as
-training. Validation should therefore measure the same stability-focused
-distribution rather than reverting to a Fresh-only static validation set.
+Validation is intentionally Reschedule-only: it uses target sizes 30, 35, and
+40, each with loose/mixed/tight due settings and five samples per group. The
+validation suite contains 45 samples, does not inject overdue jobs, and is
+cached after its first construction. It therefore measures the rescheduling
+behavior separately from the 30% Fresh / 70% Reschedule training mixture.
 
 The purpose of Fresh mode is to preserve the original Makespan/Tardiness
 scheduling ability. The purpose of Reschedule mode is to teach the policy to
@@ -1010,22 +985,21 @@ handle old schedules, new jobs, and stability constraints.
 
 ## 11. First Reschedule Sample-Generation Protocol (Confirmed for First Version)
 
-The first stability fine-tuning version uses a fixed base problem size and
-variable virtual-cut points. The purpose is to keep the PPO batch shape
-compatible while exposing the policy to different amounts of retained old
-work.
+The first stability fine-tuning version uses the sampled target size as both
+the reference problem size and the final rescheduling size. The virtual cut
+changes the retained-old/new-job composition without changing the final job
+count.
 
 ### 11.1 Base and target job counts
 
-The base instance uses:
+For every generated batch and environment, the base instance uses:
 
 ```text
-initial_n_jobs = 30
+base_n_jobs = target_jobs
 ```
 
 This is the number of jobs generated before the old reference schedule is
-created. It is not necessarily the final number of jobs in the rescheduling
-instance.
+created and is also the target size after rescheduling.
 
 When a new instance batch is generated, sample one target job count for the
 whole batch:
@@ -1043,9 +1017,9 @@ the batch target:
 new_jobs = max(target_jobs - retained_old_jobs, 0)
 ```
 
-Because `initial_n_jobs` is 30 and the minimum target is also 30, the target
-does not require deleting retained old jobs. A target below the possible
-retained old-job count is not valid for this protocol.
+Because the reference problem itself contains exactly `target_jobs`, the
+number of retained old jobs cannot exceed the final target. No separate
+`initial_jobs` setting is used by the reschedule generator.
 
 ### 11.2 Per-environment virtual cut
 
@@ -1071,9 +1045,7 @@ reference schedule is reproducible for a fixed environment seed.
 The first version samples cuts from 10% to 50% of the reference makespan
 rather than 0% to 80%. This avoids cuts at the exact initial state and keeps
 the experiment from becoming too close to either a fully retained schedule or
-a Fresh problem. If a sampled cut leaves more retained old jobs than the
-batch target, the cut is rejected and resampled while keeping the same
-`target_jobs` value.
+a Fresh problem.
 
 The virtual cut follows the current dynamic-environment rescheduling rule:
 
@@ -1126,7 +1098,7 @@ must not change while the underlying batch is only being reset and reused.
 Each generated rescheduling sample should record at least:
 
 ```text
-initial_n_jobs
+base_n_jobs
 target_jobs
 t_cut
 reference_makespan
@@ -1144,10 +1116,12 @@ rescheduling samples.
 
 ### 11.5 New-job due-date generation (Confirmed)
 
-New jobs use the tight due-date distribution relative to the virtual cut:
+New jobs use the active due-date setting relative to the virtual cut:
 
 ```text
-due_new_rel ~ Uniform(-0.1 * a_new, 1.2 * a_new)
+loose: Uniform( 0.3 * a_new, 1.5 * a_new)
+mixed: Uniform( 0.1 * a_new, 1.5 * a_new)
+tight: Uniform(-0.1 * a_new, 1.5 * a_new)
 ```
 
 The scale is based on the batch target size, not on the number of newly added
@@ -1161,9 +1135,12 @@ a_new = ll_due_range_scale * target_jobs * mean_pt
 Here `mean_pt` follows the fixed global scale already used by the current
 generator, rather than being recalculated per job or per instance. `target_jobs`
 is the same batch-level target defined in Section 11.1. Each new job samples
-its own due date from the same interval. No additional overdue injection is
-applied to new jobs; any negative relative due date comes only from the
-`-0.1 * a_new` lower bound of the tight distribution itself.
+its own due date from the corresponding interval. No additional overdue
+injection is applied to new jobs. The generated new-job due date is clipped to
+`max(due_new_rel, 0)`, so a new job never enters the subproblem already
+overdue. The tight distribution may generate a negative raw sample, but that
+raw value is clipped before it is assigned to the new job. A retained
+old job can still have a negative relative due date after the virtual cut.
 
 The dynamic representation keeps both time frames conceptually distinct:
 
@@ -1177,6 +1154,14 @@ generated with `due_new_rel` at `t_cut`; if an absolute value is required for
 the dynamic environment or exported JSON, it is
 `t_cut + due_new_rel`.
 
+The training log records `NewOp` as the mean of per-instance ratios, not as a
+global OP count ratio:
+
+```text
+new_op_ratio_i = new_op_count_i / total_op_count_i
+NewOp = mean(new_op_ratio_i over all training environments)
+```
+
 Old jobs keep their original absolute due dates and are converted to the
 rescheduling frame by subtracting `t_cut`. Their due dates are not regenerated
 and an overdue perturbation must not be applied to them a second time.
@@ -1184,7 +1169,7 @@ and an overdue perturbation must not be applied to them a second time.
 Using `new_jobs` instead of `target_jobs` to calculate `a_new` is explicitly
 not used in the first version. With the current example
 `ll_due_range_scale=0.7` and `mean_pt=50`, a target of 35 jobs gives
-`a_new=1225` and an interval of `[-122.5, 1470]`. If only five new jobs were
+`a_new=1225` and an interval of `[-122.5, 1837.5]`. If only five new jobs were
 used as the denominator, `a_new` would become 175 and the interval would shrink
 to `[-17.5, 210]`. Thus the burst size itself would change urgency and could
 make a one-job arrival artificially more urgent than a five-job arrival.
@@ -1207,32 +1192,16 @@ The final rescheduling instance must contain exactly `target_jobs` jobs. The
 generation procedure is therefore:
 
 ```text
-1. generate the old reference schedule
-2. sample t_cut in the 10%-50% range
-3. if retained_old_jobs > target_jobs, resample t_cut once
-4. if the second sample still exceeds target, set t_cut = 50% of reference makespan
-5. if 50% MK still exceeds target, remove all old jobs from the rescheduling sample
+1. sample target_jobs for the batch
+2. generate exactly target_jobs reference jobs
+3. generate the old reference schedule
+4. sample t_cut in the 10%-50% range
+5. retain future old operations after the cut
 6. add new jobs until final_jobs == target_jobs
 ```
 
-The three-attempt rule is formal:
-
-```text
-attempt 1: random t_cut in [0.1 * MK, 0.5 * MK]
-attempt 2: resample random t_cut in [0.1 * MK, 0.5 * MK]
-attempt 3: force t_cut = 0.5 * MK
-```
-
-If attempt 3 still leaves more retained old jobs than `target_jobs`, all old
-jobs are removed from the rescheduling candidate and the sample is filled with
-new jobs. The generator must print a warning containing at least
-`target_jobs`, `retained_old_jobs`, `t_cut`, and the fallback action. It must
-not silently return a variable-size batch, because the current PPO update path
-expects compatible job and operation dimensions.
-
 With the current fixed five operations per job, enforcing the job count also
 keeps the operation count aligned at `target_jobs * 5` for a generated batch.
-When the third-attempt fallback removes all old jobs, fixed history and
-in-progress machine intervals remain part of the timeline bookkeeping; the
-old jobs are removed from the rescheduling candidate set, not silently counted
-as active rescheduling jobs.
+Fixed history and in-progress machine intervals remain part of the timeline
+bookkeeping, while only retained future operations and newly added jobs enter
+the rescheduling candidate set.

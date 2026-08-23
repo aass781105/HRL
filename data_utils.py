@@ -244,21 +244,22 @@ def generate_due_dates(
 
     def maybe_inject_range3_overdue(due_dates, due_range):
         from params import configs
+        cfg = due_config if due_config is not None else configs
         if not allow_overdue_injection:
             return due_dates
-        prob = float(getattr(configs, "ll_range3_overdue_prob", 0.0))
+        prob = float(getattr(cfg, "ll_range3_overdue_prob", 0.0))
         if prob <= 0.0 or n_j <= 0:
             return due_dates
         draw = float(rng.random()) if hasattr(rng, "random") else float(rng.rand())
         if draw >= prob:
             return due_dates
         due_dates = np.asarray(due_dates, dtype=float).copy()
-        factor_low = float(getattr(configs, "ll_range3_overdue_factor_low", -1.5))
-        factor_high = float(getattr(configs, "ll_range3_overdue_factor_high", -0.7))
+        factor_low = float(getattr(cfg, "ll_range3_overdue_factor_low", -1.5))
+        factor_high = float(getattr(cfg, "ll_range3_overdue_factor_high", -0.7))
         lo = float(min(factor_low, factor_high))
         hi = float(max(factor_low, factor_high))
-        frac_low = float(getattr(configs, "ll_range3_overdue_job_frac_low", 0.01))
-        frac_high = float(getattr(configs, "ll_range3_overdue_job_frac_high", 0.20))
+        frac_low = float(getattr(cfg, "ll_range3_overdue_job_frac_low", 0.01))
+        frac_high = float(getattr(cfg, "ll_range3_overdue_job_frac_high", 0.20))
         frac_lo = max(0.0, min(frac_low, frac_high))
         frac_hi = max(frac_lo, max(frac_low, frac_high))
         frac = float(rng.uniform(frac_lo, frac_hi)) if frac_hi > frac_lo else frac_hi
@@ -276,18 +277,27 @@ def generate_due_dates(
     if due_date_mode == 'range':
         # Custom range mode: Uniform(-a, a), a = due_range_scale * n_j * mean_pt.
         from params import configs
-        mean_pt = (float(configs.low) + float(configs.high)) / 2.0
-        due_range = float(getattr(configs, "ll_due_range_scale", 0.7)) * n_j * mean_pt
+        cfg = due_config if due_config is not None else configs
+        mean_pt = (float(cfg.low) + float(cfg.high)) / 2.0
+        due_range = float(getattr(cfg, "ll_due_range_scale", 0.7)) * n_j * mean_pt
         return rng.uniform(-due_range, due_range, size=n_j)
 
     if due_date_mode == 'range3':
         # One instance is either:
-        # tight=[-0.1a,1.2a], mixed=[0.1a,1.2a], loose=[0.3a,1.2a],
-        # where a = due_range_scale * n_j * mean_pt.
+        # loose=[0.3a,U*a], mixed=[0.1a,U*a], tight=[-0.1a,U*a],
+        # where U is ll_due_range_upper_factor and
+        # a = due_range_scale * n_j * mean_pt.
         from params import configs
-        mean_pt = (float(configs.low) + float(configs.high)) / 2.0
-        due_range = float(getattr(configs, "ll_due_range_scale", 0.7)) * n_j * mean_pt
-        ranges = ((-0.1 * due_range, 1.2 * due_range), (0.1 * due_range, 1.2 * due_range), (0.3 * due_range, 1.2 * due_range))
+        cfg = due_config if due_config is not None else configs
+        mean_pt = (float(cfg.low) + float(cfg.high)) / 2.0
+        due_range = float(getattr(cfg, "ll_due_range_scale", 0.7)) * n_j * mean_pt
+        upper_factor = float(getattr(cfg, "ll_due_range_upper_factor", 1.2))
+        loose_low = float(getattr(cfg, "ll_due_range_loose_low_factor", 0.3))
+        mixed_low = float(getattr(cfg, "ll_due_range_mixed_low_factor", 0.1))
+        tight_low = float(getattr(cfg, "ll_due_range_tight_low_factor", -0.1))
+        ranges = ((tight_low * due_range, upper_factor * due_range),
+                  (mixed_low * due_range, upper_factor * due_range),
+                  (loose_low * due_range, upper_factor * due_range))
         idx = int(rng.integers(0, len(ranges))) if hasattr(rng, "integers") else int(rng.randint(0, len(ranges)))
         low, high = ranges[idx]
         due_dates = rng.uniform(low, high, size=n_j)
@@ -295,12 +305,17 @@ def generate_due_dates(
 
     if due_date_mode in ('range3_loose', 'range3_mixed', 'range3_tight'):
         from params import configs
-        mean_pt = (float(configs.low) + float(configs.high)) / 2.0
-        due_range = float(getattr(configs, "ll_due_range_scale", 0.7)) * n_j * mean_pt
+        cfg = due_config if due_config is not None else configs
+        mean_pt = (float(cfg.low) + float(cfg.high)) / 2.0
+        due_range = float(getattr(cfg, "ll_due_range_scale", 0.7)) * n_j * mean_pt
+        upper_factor = float(getattr(cfg, "ll_due_range_upper_factor", 1.2))
+        loose_low = float(getattr(cfg, "ll_due_range_loose_low_factor", 0.3))
+        mixed_low = float(getattr(cfg, "ll_due_range_mixed_low_factor", 0.1))
+        tight_low = float(getattr(cfg, "ll_due_range_tight_low_factor", -0.1))
         ranges = {
-            'range3_loose': (0.3 * due_range, 1.2 * due_range),
-            'range3_mixed': (0.1 * due_range, 1.2 * due_range),
-            'range3_tight': (-0.1 * due_range, 1.2 * due_range),
+            'range3_loose': (loose_low * due_range, upper_factor * due_range),
+            'range3_mixed': (mixed_low * due_range, upper_factor * due_range),
+            'range3_tight': (tight_low * due_range, upper_factor * due_range),
         }
         low, high = ranges[due_date_mode]
         due_dates = rng.uniform(low, high, size=n_j)
