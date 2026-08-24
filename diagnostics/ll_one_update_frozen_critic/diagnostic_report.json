@@ -1,0 +1,3424 @@
+{
+  "config": "C:\\Users\\123\\Desktop\\李信翰\\碩一\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\yaml_config\\train_ll_fresh100_nostab_20_30.yml",
+  "reference_checkpoint": "C:\\Users\\123\\Desktop\\李信翰\\碩一\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\lower_level\\ll_u1030_esttd_odprog_ptscale.pth",
+  "loaded_checkpoint": "C:\\Users\\123\\Desktop\\李信翰\\碩一\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\lower_level\\ll_u1030_esttd_odprog_ptscale.pth",
+  "num_envs": 3,
+  "state_enabled": false,
+  "separate_actor_critic_encoder": true,
+  "freeze_critic": true,
+  "target_jobs": 28,
+  "due_mode": "range3_loose",
+  "sample_kinds": [
+    "fresh",
+    "fresh",
+    "fresh"
+  ],
+  "sample_op_counts": [
+    140,
+    140,
+    140
+  ],
+  "sample_job_counts": [
+    28,
+    28,
+    28
+  ],
+  "state_snapshots": {
+    "rollout_step_000": {
+      "before": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 5970,
+          "min": -3.624447822570801,
+          "max": 4.130335330963135,
+          "mean": 0.5818018174982336,
+          "abs_max": 4.130335330963135
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 114,
+          "min": -2.000004768371582,
+          "max": 3.367295742034912,
+          "mean": 0.9193154164762408,
+          "abs_max": 3.367295742034912
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 176,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41904761904761906,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 81,
+          "min": 0.0,
+          "max": 135.0,
+          "mean": 67.5,
+          "abs_max": 135.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1748,
+          "min": 0.0,
+          "max": 3.5516202449798584,
+          "mean": 0.3232470990003397,
+          "abs_max": 3.5516202449798584
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "after": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 6393,
+          "min": -3.624447822570801,
+          "max": 11.789824485778809,
+          "mean": 0.5823582520116802,
+          "abs_max": 11.789824485778809
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 112,
+          "min": -2.000004768371582,
+          "max": 3.36037540435791,
+          "mean": 0.9153509306410949,
+          "abs_max": 3.36037540435791
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 224,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.5333333333333333,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 81,
+          "min": 0.0,
+          "max": 135.0,
+          "mean": 67.53571428571429,
+          "abs_max": 135.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1720,
+          "min": 0.0,
+          "max": 3.5516202449798584,
+          "mean": 0.3206472789714878,
+          "abs_max": 3.5516202449798584
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "model_inputs": {
+        "fea_j": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 6393,
+          "min": -3.624447822570801,
+          "max": 11.789824485778809,
+          "mean": 0.5823582520116802,
+          "abs_max": 11.789824485778809
+        },
+        "op_mask": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 81,
+          "min": 0.0,
+          "max": 135.0,
+          "mean": 67.53571428571429,
+          "abs_max": 135.0
+        },
+        "fea_m": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 112,
+          "min": -2.000004768371582,
+          "max": 3.36037540435791,
+          "mean": 0.9153509306410949,
+          "abs_max": 3.36037540435791
+        },
+        "mch_mask": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "comp_idx": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 224,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.5333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_pairs": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1720,
+          "min": 0.0,
+          "max": 3.5516202449798584,
+          "mean": 0.3206472789714878,
+          "abs_max": 3.5516202449798584
+        }
+      },
+      "probability_sums": [
+        1.0,
+        1.0,
+        0.9999999403953552
+      ],
+      "invalid_action_probability_mass": 0.0,
+      "action_legal": [
+        true,
+        true,
+        true
+      ],
+      "candidate_transition_ok": true,
+      "state_sync_ok": true,
+      "execution": [
+        {
+          "pt": 0.12,
+          "start": 0.0,
+          "end": 0.12,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.58,
+          "start": 0.0,
+          "end": 0.58,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.96,
+          "start": 0.0,
+          "end": 0.96,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        }
+      ]
+    },
+    "rollout_step_001": {
+      "before": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 6393,
+          "min": -3.624447822570801,
+          "max": 11.789824485778809,
+          "mean": 0.5823582520116802,
+          "abs_max": 11.789824485778809
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 112,
+          "min": -2.000004768371582,
+          "max": 3.36037540435791,
+          "mean": 0.9153509306410949,
+          "abs_max": 3.36037540435791
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 224,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.5333333333333333,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 81,
+          "min": 0.0,
+          "max": 135.0,
+          "mean": 67.53571428571429,
+          "abs_max": 135.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1720,
+          "min": 0.0,
+          "max": 3.5516202449798584,
+          "mean": 0.3206472789714878,
+          "abs_max": 3.5516202449798584
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "after": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 6396,
+          "min": -3.624447822570801,
+          "max": 11.782817840576172,
+          "mean": 0.5826594534688048,
+          "abs_max": 11.782817840576172
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 106,
+          "min": -2.000004768371582,
+          "max": 3.3534066677093506,
+          "mean": 0.9106745545510893,
+          "abs_max": 3.3534066677093506
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 285,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.6785714285714286,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 81,
+          "min": 0.0,
+          "max": 135.0,
+          "mean": 67.57142857142857,
+          "abs_max": 135.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1692,
+          "min": 0.0,
+          "max": 3.5516202449798584,
+          "mean": 0.32178389406666,
+          "abs_max": 3.5516202449798584
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "model_inputs": {
+        "fea_j": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 6396,
+          "min": -3.624447822570801,
+          "max": 11.782817840576172,
+          "mean": 0.5826594534688048,
+          "abs_max": 11.782817840576172
+        },
+        "op_mask": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 81,
+          "min": 0.0,
+          "max": 135.0,
+          "mean": 67.57142857142857,
+          "abs_max": 135.0
+        },
+        "fea_m": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 106,
+          "min": -2.000004768371582,
+          "max": 3.3534066677093506,
+          "mean": 0.9106745545510893,
+          "abs_max": 3.3534066677093506
+        },
+        "mch_mask": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "comp_idx": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 285,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.6785714285714286,
+          "abs_max": 1.0
+        },
+        "fea_pairs": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1692,
+          "min": 0.0,
+          "max": 3.5516202449798584,
+          "mean": 0.32178389406666,
+          "abs_max": 3.5516202449798584
+        }
+      },
+      "probability_sums": [
+        0.9999998807907104,
+        1.0,
+        0.9999998807907104
+      ],
+      "invalid_action_probability_mass": 0.0,
+      "action_legal": [
+        true,
+        true,
+        true
+      ],
+      "candidate_transition_ok": true,
+      "state_sync_ok": true,
+      "execution": [
+        {
+          "pt": 0.04,
+          "start": 0.0,
+          "end": 0.04,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.02,
+          "start": 0.0,
+          "end": 0.02,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.44,
+          "start": 0.0,
+          "end": 0.44,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        }
+      ]
+    },
+    "rollout_step_025": {
+      "before": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 5778,
+          "min": -3.6379547119140625,
+          "max": 10.260093688964844,
+          "mean": 0.49410536758293305,
+          "abs_max": 10.260093688964844
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 106,
+          "min": -2.000004768371582,
+          "max": 3.178053855895996,
+          "mean": 0.8763345299495591,
+          "abs_max": 3.178053855895996
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 381,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9071428571428571,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 83,
+          "min": 0.0,
+          "max": 137.0,
+          "mean": 68.39285714285714,
+          "abs_max": 137.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1657,
+          "min": 0.0,
+          "max": 3.611721992492676,
+          "mean": 0.3486445164809647,
+          "abs_max": 3.611721992492676
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "after": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 5724,
+          "min": -14.78592300415039,
+          "max": 10.798328399658203,
+          "mean": 0.48514784900125096,
+          "abs_max": 14.78592300415039
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 103,
+          "min": -2.000004768371582,
+          "max": 3.1696856021881104,
+          "mean": 0.8704800298092542,
+          "abs_max": 3.1696856021881104
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 381,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9071428571428571,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 83,
+          "min": 0.0,
+          "max": 137.0,
+          "mean": 68.41666666666667,
+          "abs_max": 137.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1699,
+          "min": 0.0,
+          "max": 164000000.0,
+          "mean": 138690.8323435899,
+          "abs_max": 164000000.0
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "model_inputs": {
+        "fea_j": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 5724,
+          "min": -14.78592300415039,
+          "max": 10.798328399658203,
+          "mean": 0.48514784900125096,
+          "abs_max": 14.78592300415039
+        },
+        "op_mask": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 83,
+          "min": 0.0,
+          "max": 137.0,
+          "mean": 68.41666666666667,
+          "abs_max": 137.0
+        },
+        "fea_m": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 103,
+          "min": -2.000004768371582,
+          "max": 3.1696856021881104,
+          "mean": 0.8704800298092542,
+          "abs_max": 3.1696856021881104
+        },
+        "mch_mask": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "comp_idx": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 381,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9071428571428571,
+          "abs_max": 1.0
+        },
+        "fea_pairs": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1699,
+          "min": 0.0,
+          "max": 164000000.0,
+          "mean": 138690.8323435899,
+          "abs_max": 164000000.0
+        }
+      },
+      "probability_sums": [
+        0.9999999403953552,
+        1.0,
+        1.0000001192092896
+      ],
+      "invalid_action_probability_mass": 0.0,
+      "action_legal": [
+        true,
+        true,
+        true
+      ],
+      "candidate_transition_ok": true,
+      "state_sync_ok": true,
+      "execution": [
+        {
+          "pt": 1.9,
+          "start": 1.48,
+          "end": 3.38,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.68,
+          "start": 1.88,
+          "end": 2.56,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.44,
+          "start": 2.9400000000000004,
+          "end": 3.3800000000000003,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        }
+      ]
+    },
+    "rollout_step_050": {
+      "before": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 4519,
+          "min": -3.6582658290863037,
+          "max": 6.710795879364014,
+          "mean": 0.3734527099666282,
+          "abs_max": 6.710795879364014
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 105,
+          "min": -2.000004768371582,
+          "max": 2.944438934326172,
+          "mean": 0.8121888230244318,
+          "abs_max": 2.944438934326172
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 385,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9166666666666666,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 1.0,
+          "max": 137.0,
+          "mean": 69.1547619047619,
+          "abs_max": 137.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1776,
+          "min": 0.0,
+          "max": 184000000.0,
+          "mean": 882738.4390485068,
+          "abs_max": 184000000.0
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "after": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 4470,
+          "min": -3.665969133377075,
+          "max": 8.939560890197754,
+          "mean": 0.3687946550125759,
+          "abs_max": 8.939560890197754
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 105,
+          "min": -2.000004768371582,
+          "max": 2.933856964111328,
+          "mean": 0.8078749890680667,
+          "abs_max": 2.933856964111328
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 389,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9261904761904762,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 1.0,
+          "max": 137.0,
+          "mean": 69.19047619047619,
+          "abs_max": 137.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1790,
+          "min": 0.0,
+          "max": 184000000.0,
+          "mean": 882738.4421669362,
+          "abs_max": 184000000.0
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "model_inputs": {
+        "fea_j": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 4470,
+          "min": -3.665969133377075,
+          "max": 8.939560890197754,
+          "mean": 0.3687946550125759,
+          "abs_max": 8.939560890197754
+        },
+        "op_mask": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 1.0,
+          "max": 137.0,
+          "mean": 69.19047619047619,
+          "abs_max": 137.0
+        },
+        "fea_m": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 105,
+          "min": -2.000004768371582,
+          "max": 2.933856964111328,
+          "mean": 0.8078749890680667,
+          "abs_max": 2.933856964111328
+        },
+        "mch_mask": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "comp_idx": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 389,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9261904761904762,
+          "abs_max": 1.0
+        },
+        "fea_pairs": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1790,
+          "min": 0.0,
+          "max": 184000000.0,
+          "mean": 882738.4421669362,
+          "abs_max": 184000000.0
+        }
+      },
+      "probability_sums": [
+        1.0,
+        1.0,
+        1.0000001192092896
+      ],
+      "invalid_action_probability_mass": 0.0,
+      "action_legal": [
+        true,
+        true,
+        true
+      ],
+      "candidate_transition_ok": true,
+      "state_sync_ok": true,
+      "execution": [
+        {
+          "pt": 1.08,
+          "start": 5.1,
+          "end": 6.18,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.2,
+          "start": 5.46,
+          "end": 5.66,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.88,
+          "start": 5.48,
+          "end": 6.36,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        }
+      ]
+    },
+    "rollout_step_075": {
+      "before": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 3311,
+          "min": -2.6585350036621094,
+          "max": 10.142172813415527,
+          "mean": 0.2543926062099109,
+          "abs_max": 10.142172813415527
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 105,
+          "min": -2.000004768371582,
+          "max": 2.6390573978424072,
+          "mean": 0.7442034922816135,
+          "abs_max": 2.6390573978424072
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 385,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9166666666666666,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 1.0,
+          "max": 137.0,
+          "mean": 69.95238095238095,
+          "abs_max": 137.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1799,
+          "min": 0.0,
+          "max": 184000000.0,
+          "mean": 1458928.9229346898,
+          "abs_max": 184000000.0
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "after": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 3264,
+          "min": -2.566699504852295,
+          "max": 7.621083736419678,
+          "mean": 0.25066294592908456,
+          "abs_max": 7.621083736419678
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 106,
+          "min": -2.000004768371582,
+          "max": 2.624668598175049,
+          "mean": 0.7422360585243614,
+          "abs_max": 2.624668598175049
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 387,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9214285714285714,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 1.0,
+          "max": 137.0,
+          "mean": 69.98809523809524,
+          "abs_max": 137.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1802,
+          "min": 0.0,
+          "max": 184000000.0,
+          "mean": 1458928.9225958392,
+          "abs_max": 184000000.0
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "model_inputs": {
+        "fea_j": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 3264,
+          "min": -2.566699504852295,
+          "max": 7.621083736419678,
+          "mean": 0.25066294592908456,
+          "abs_max": 7.621083736419678
+        },
+        "op_mask": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 1.0,
+          "max": 137.0,
+          "mean": 69.98809523809524,
+          "abs_max": 137.0
+        },
+        "fea_m": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 106,
+          "min": -2.000004768371582,
+          "max": 2.624668598175049,
+          "mean": 0.7422360585243614,
+          "abs_max": 2.624668598175049
+        },
+        "mch_mask": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "comp_idx": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 387,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9214285714285714,
+          "abs_max": 1.0
+        },
+        "fea_pairs": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1802,
+          "min": 0.0,
+          "max": 184000000.0,
+          "mean": 1458928.9225958392,
+          "abs_max": 184000000.0
+        }
+      },
+      "probability_sums": [
+        1.0,
+        0.9999999403953552,
+        1.0
+      ],
+      "invalid_action_probability_mass": 0.0,
+      "action_legal": [
+        true,
+        true,
+        true
+      ],
+      "candidate_transition_ok": true,
+      "state_sync_ok": true,
+      "execution": [
+        {
+          "pt": 0.34,
+          "start": 7.84,
+          "end": 8.18,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 1.94,
+          "start": 8.299999999999999,
+          "end": 10.239999999999998,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.3,
+          "start": 9.36,
+          "end": 9.66,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        }
+      ]
+    },
+    "rollout_step_100": {
+      "before": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 2105,
+          "min": -11.702393531799316,
+          "max": 12.178085327148438,
+          "mean": 0.15474051778511022,
+          "abs_max": 12.178085327148438
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 104,
+          "min": -2.000004768371582,
+          "max": 2.1972246170043945,
+          "mean": 0.6594388129534545,
+          "abs_max": 2.1972246170043945
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 395,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9404761904761905,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 2.0,
+          "max": 138.0,
+          "mean": 70.70238095238095,
+          "abs_max": 138.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1763,
+          "min": 0.0,
+          "max": 198000016.0,
+          "mean": 2753571.7995662717,
+          "abs_max": 198000016.0
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "after": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 2057,
+          "min": -2.8369579315185547,
+          "max": 12.157303810119629,
+          "mean": 0.15457446050521131,
+          "abs_max": 12.157303810119629
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 103,
+          "min": -2.000004768371582,
+          "max": 2.1747517585754395,
+          "mean": 0.6549408476109858,
+          "abs_max": 2.1747517585754395
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 394,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9380952380952381,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 2.0,
+          "max": 138.0,
+          "mean": 70.72619047619048,
+          "abs_max": 138.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1742,
+          "min": 0.0,
+          "max": 198000016.0,
+          "mean": 2788690.8435337907,
+          "abs_max": 198000016.0
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "model_inputs": {
+        "fea_j": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 2057,
+          "min": -2.8369579315185547,
+          "max": 12.157303810119629,
+          "mean": 0.15457446050521131,
+          "abs_max": 12.157303810119629
+        },
+        "op_mask": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 2.0,
+          "max": 138.0,
+          "mean": 70.72619047619048,
+          "abs_max": 138.0
+        },
+        "fea_m": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 103,
+          "min": -2.000004768371582,
+          "max": 2.1747517585754395,
+          "mean": 0.6549408476109858,
+          "abs_max": 2.1747517585754395
+        },
+        "mch_mask": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "comp_idx": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 394,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9380952380952381,
+          "abs_max": 1.0
+        },
+        "fea_pairs": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1742,
+          "min": 0.0,
+          "max": 198000016.0,
+          "mean": 2788690.8435337907,
+          "abs_max": 198000016.0
+        }
+      },
+      "probability_sums": [
+        0.9999999403953552,
+        1.0000001192092896,
+        1.0
+      ],
+      "invalid_action_probability_mass": 0.0,
+      "action_legal": [
+        true,
+        true,
+        true
+      ],
+      "candidate_transition_ok": true,
+      "state_sync_ok": true,
+      "execution": [
+        {
+          "pt": 1.18,
+          "start": 10.819999999999999,
+          "end": 11.999999999999998,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.42,
+          "start": 12.86,
+          "end": 13.28,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.82,
+          "start": 13.480000000000002,
+          "end": 14.300000000000002,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        }
+      ]
+    },
+    "rollout_step_125": {
+      "before": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 913,
+          "min": -2.8185815811157227,
+          "max": 14.065020561218262,
+          "mean": 0.07514841071573929,
+          "abs_max": 14.065020561218262
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 104,
+          "min": -2.000004768371582,
+          "max": 2.1139042377471924,
+          "mean": 0.5404115680743147,
+          "abs_max": 2.1139042377471924
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 408,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9714285714285714,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 4.0,
+          "max": 139.0,
+          "mean": 71.3452380952381,
+          "abs_max": 139.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1812,
+          "min": 0.0,
+          "max": 198000016.0,
+          "mean": 4613690.865279681,
+          "abs_max": 198000016.0
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "after": {
+        "fea_j_tensor": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 862,
+          "min": -3.0514283180236816,
+          "max": 14.058767318725586,
+          "mean": 0.07110847059169363,
+          "abs_max": 14.058767318725586
+        },
+        "op_mask_tensor": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "fea_m_tensor": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 104,
+          "min": -2.000004768371582,
+          "max": 2.1450414657592773,
+          "mean": 0.5347819941463294,
+          "abs_max": 2.1450414657592773
+        },
+        "mch_mask_tensor": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask_tensor": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 405,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9642857142857143,
+          "abs_max": 1.0
+        },
+        "comp_idx_tensor": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate_tensor": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 4.0,
+          "max": 139.0,
+          "mean": 71.36904761904762,
+          "abs_max": 139.0
+        },
+        "fea_pairs_tensor": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1818,
+          "min": 0.0,
+          "max": 198000016.0,
+          "mean": 4739286.104158442,
+          "abs_max": 198000016.0
+        },
+        "fea_glo_tensor": {
+          "shape": [
+            3,
+            64
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 192,
+          "size": 192,
+          "nonzero_count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "abs_max": 0.0
+        }
+      },
+      "model_inputs": {
+        "fea_j": {
+          "shape": [
+            3,
+            140,
+            20
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 8400,
+          "size": 8400,
+          "nonzero_count": 862,
+          "min": -3.0514283180236816,
+          "max": 14.058767318725586,
+          "mean": 0.07110847059169363,
+          "abs_max": 14.058767318725586
+        },
+        "op_mask": {
+          "shape": [
+            3,
+            140,
+            3
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 1260,
+          "size": 1260,
+          "nonzero_count": 168,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.13333333333333333,
+          "abs_max": 1.0
+        },
+        "candidate": {
+          "shape": [
+            3,
+            28
+          ],
+          "dtype": "int64",
+          "finite": true,
+          "finite_count": 84,
+          "size": 84,
+          "nonzero_count": 84,
+          "min": 4.0,
+          "max": 139.0,
+          "mean": 71.36904761904762,
+          "abs_max": 139.0
+        },
+        "fea_m": {
+          "shape": [
+            3,
+            5,
+            9
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 135,
+          "size": 135,
+          "nonzero_count": 104,
+          "min": -2.000004768371582,
+          "max": 2.1450414657592773,
+          "mean": 0.5347819941463294,
+          "abs_max": 2.1450414657592773
+        },
+        "mch_mask": {
+          "shape": [
+            3,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 75,
+          "size": 75,
+          "nonzero_count": 75,
+          "min": 1.0,
+          "max": 1.0,
+          "mean": 1.0,
+          "abs_max": 1.0
+        },
+        "comp_idx": {
+          "shape": [
+            3,
+            5,
+            5,
+            28
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 2100,
+          "size": 2100,
+          "nonzero_count": 868,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.41333333333333333,
+          "abs_max": 1.0
+        },
+        "dynamic_pair_mask": {
+          "shape": [
+            3,
+            28,
+            5
+          ],
+          "dtype": "bool",
+          "finite": true,
+          "finite_count": 420,
+          "size": 420,
+          "nonzero_count": 405,
+          "min": 0.0,
+          "max": 1.0,
+          "mean": 0.9642857142857143,
+          "abs_max": 1.0
+        },
+        "fea_pairs": {
+          "shape": [
+            3,
+            28,
+            5,
+            8
+          ],
+          "dtype": "float32",
+          "finite": true,
+          "finite_count": 3360,
+          "size": 3360,
+          "nonzero_count": 1818,
+          "min": 0.0,
+          "max": 198000016.0,
+          "mean": 4739286.104158442,
+          "abs_max": 198000016.0
+        }
+      },
+      "probability_sums": [
+        1.0,
+        1.0,
+        0.9999999403953552
+      ],
+      "invalid_action_probability_mass": 0.0,
+      "action_legal": [
+        true,
+        true,
+        true
+      ],
+      "candidate_transition_ok": true,
+      "state_sync_ok": true,
+      "execution": [
+        {
+          "pt": 0.06,
+          "start": 14.419999999999998,
+          "end": 14.479999999999999,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.48,
+          "start": 15.579999999999998,
+          "end": 16.06,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        },
+        {
+          "pt": 0.24,
+          "start": 15.9,
+          "end": 16.14,
+          "candidate_free_ok": true,
+          "machine_free_ok": true,
+          "queue_increment_ok": true,
+          "start_formula_ok": true,
+          "execution_ok": true
+        }
+      ]
+    }
+  },
+  "memory": {
+    "rollout_steps": 140,
+    "num_envs": 3,
+    "raw_transitions": 420,
+    "valid_transitions": 420,
+    "masked_transitions": 0,
+    "advantage": {
+      "shape": [
+        420
+      ],
+      "dtype": "float32",
+      "finite": true,
+      "finite_count": 420,
+      "size": 420,
+      "nonzero_count": 420,
+      "min": -2.5128841400146484,
+      "max": 2.0603835582733154,
+      "mean": -7.3352739924476264e-09,
+      "abs_max": 2.5128841400146484
+    },
+    "value_target": {
+      "shape": [
+        420
+      ],
+      "dtype": "float32",
+      "finite": true,
+      "finite_count": 420,
+      "size": 420,
+      "nonzero_count": 418,
+      "min": -29.179447174072266,
+      "max": 0.0,
+      "mean": -9.194624485217389,
+      "abs_max": 29.179447174072266
+    },
+    "gae_ok": true
+  },
+  "update": {
+    "loss": -0.022744756191968918,
+    "v_loss": 0.4931653141975403,
+    "p_loss": -0.044443897902965546,
+    "entropy": 0.9205805510282516,
+    "clip_frac": 0.22142858430743217,
+    "adv_std": 0.9964221715927124,
+    "grad_stats": {
+      "shared_grad_norm": 1.5845990410244286,
+      "actor_grad_norm": 0.40398776687030713,
+      "critic_grad_norm": 0.0,
+      "critic_actor_ratio": 0.0
+    },
+    "critic_stats": {
+      "delta_threshold": 1.0,
+      "over_delta_ratio": 0.2666666805744171,
+      "error_mean": 0.5406715869903564,
+      "error_std": 1.0421091318130493
+    },
+    "parameter_l2_delta": 0.4872443377971649,
+    "changed_parameter_count": 415991,
+    "parameter_count": 535682,
+    "finite": true,
+    "frozen_critic": true,
+    "frozen_critic_modules": [
+      "critic_feature_exact",
+      "critic"
+    ],
+    "frozen_critic_parameter_count": 235906,
+    "critic_requires_grad_ok": true,
+    "critic_parameter_l2_delta": 0.0,
+    "actor_parameter_l2_delta": 0.4872443377971649,
+    "critic_probe_value_before": [
+      [
+        -25.899700164794922
+      ],
+      [
+        -17.389347076416016
+      ],
+      [
+        -13.212273597717285
+      ]
+    ],
+    "critic_probe_value_after": [
+      [
+        -25.899700164794922
+      ],
+      [
+        -17.389347076416016
+      ],
+      [
+        -13.212273597717285
+      ]
+    ],
+    "critic_probe_max_abs_delta": 0.0
+  },
+  "reward_error_max": 2.220446049250313e-16,
+  "checks": {
+    "state_and_model_finite": true,
+    "action_is_legal": true,
+    "policy_probability_and_logprob": true,
+    "reward_reconstruction": true,
+    "candidate_transition": true,
+    "environment_execution": true,
+    "state_internal_sync": true,
+    "gae_and_transition_mask": true,
+    "ppo_update_finite_and_nonzero": true,
+    "critic_freeze_invariant": true
+  },
+  "overall_pass": true
+}

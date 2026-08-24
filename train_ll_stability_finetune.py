@@ -1,10 +1,9 @@
 """Fine-tune the lower-level PPO with schedule-stability supervision.
 
-The script deliberately keeps the legacy lower-level checkpoint frozen as a
-reference-policy generator.  Trainable rollouts use the confirmed 30% fresh /
-70% virtual-cut reschedule mixture and the confirmed incremental stability
-penalty.  It is intentionally separate from ``train_ll_curriculum.py`` so the
-legacy training path remains unchanged.
+The script loads the legacy lower-level checkpoint as a reference-policy
+generator. Trainable rollouts use the configured fresh/reschedule mixture and
+stability settings. It is intentionally separate from
+``train_ll_curriculum.py`` so the legacy training path remains unchanged.
 """
 
 from __future__ import annotations
@@ -573,11 +572,34 @@ class StabilityMemory:
         else:
             setattr(self._base, name, value)
 
+    def _active_before_mask(self, done_arr):
+        """Return [T, E] mask for transitions whose action was actually taken.
+
+        ``done_seq[t]`` is the done flag after transition t. Therefore the
+        transition immediately setting done=True remains valid, while rows
+        after it are rollout padding and must be excluded.
+        """
+        import torch
+
+        active_before = torch.ones_like(done_arr, dtype=torch.bool)
+        if active_before.shape[0] > 1:
+            active_before[1:] = ~done_arr[:-1]
+        return active_before
+
+    def get_transition_mask(self):
+        """Return the valid-transition mask in the same flattened order as PPO data."""
+        import torch
+
+        done_arr = torch.stack(self.done_seq, dim=0).to(dtype=torch.bool)
+        active_before = self._active_before_mask(done_arr)
+        return active_before.transpose(0, 1).flatten(0, 1)
+
     def get_gae_advantages(self, normalize_vtarget=False):
         import torch
 
         reward_arr = torch.stack(self.reward_seq, dim=0)
-        done_arr = torch.stack(self.done_seq, dim=0).to(dtype=reward_arr.dtype)
+        done_bool = torch.stack(self.done_seq, dim=0).to(dtype=torch.bool)
+        done_arr = done_bool.to(dtype=reward_arr.dtype)
         values = self.t_old_val_seq.transpose(0, 1)
         len_trajectory = reward_arr.shape[0]
         advantage = torch.zeros(reward_arr.shape[1], device=values.device)
@@ -593,14 +615,27 @@ class StabilityMemory:
             advantage_seq.insert(0, advantage)
 
         advantages = torch.stack(advantage_seq, dim=0).transpose(0, 1).float()
+        active_env = self._active_before_mask(done_bool).transpose(0, 1)
+
+        def masked_normalize(values_to_normalize):
+            mask = active_env.to(dtype=values_to_normalize.dtype)
+            count = mask.sum(dim=1, keepdim=True)
+            safe_count = count.clamp_min(1.0)
+            mean = (values_to_normalize * mask).sum(dim=1, keepdim=True) / safe_count
+            centered = values_to_normalize - mean
+            # Match torch.std's default unbiased estimate while avoiding a
+            # division-by-zero result for a one-transition environment.
+            variance = (centered.square() * mask).sum(dim=1, keepdim=True) / (
+                count - 1.0
+            ).clamp_min(1.0)
+            std = variance.sqrt().clamp_min(1e-8)
+            return torch.where(active_env, centered / std, torch.zeros_like(centered))
+
         v_targets = advantages + self.t_old_val_seq
+        v_targets = torch.where(active_env, v_targets, torch.zeros_like(v_targets))
         if normalize_vtarget:
-            v_targets = (v_targets - v_targets.mean(dim=1, keepdim=True)) / (
-                v_targets.std(dim=1, keepdim=True) + 1e-8
-            )
-        advantages = (advantages - advantages.mean(dim=1, keepdim=True)) / (
-            advantages.std(dim=1, keepdim=True) + 1e-8
-        )
+            v_targets = masked_normalize(v_targets)
+        advantages = masked_normalize(advantages)
         return advantages.flatten(0, 1), v_targets.flatten(0, 1)
 
 
@@ -938,7 +973,6 @@ def main():
 
     train_ppo = LLPPO(train_config)
     loaded_path = load_policy_checkpoint(train_ppo, reference_path, torch)
-
     output_path = Path(getattr(configs, "ll_stability_output_model_path"))
     if not output_path.is_absolute():
         output_path = ROOT / output_path
@@ -973,7 +1007,6 @@ def main():
         f"machine_change={getattr(configs, 'll_stability_machine_change_coef', 3.0):.2f} "
         f"divisor={getattr(configs, 'll_reward_divisor', 10.0):.2f}"
     )
-
     if not local_args.skip_validation:
         print(
             "[REFERENCE VALI] building 45 reschedule + 45 fresh instances"
@@ -1083,14 +1116,26 @@ def main():
             cached_samples,
             stability_enabled=state_enabled,
         )
-        memory, rollout_stats = collect_rollout(train_ppo, env, LLMemory)
+        memory, rollout_stats = collect_rollout(
+            train_ppo,
+            env,
+            LLMemory,
+        )
         # Pass the wrapper so LLPPO.update uses done-aware GAE.
-        loss, v_loss, _ = train_ppo.update(memory)
+        loss, v_loss, p_loss = train_ppo.update(memory)
+        policy_stats = getattr(train_ppo, "last_policy_stats", {})
+        grad_stats = getattr(train_ppo, "last_grad_stats", {})
+        entropy = float(policy_stats.get("entropy", 0.0))
+        clip_frac = float(policy_stats.get("clip_frac", 0.0))
+        critic_grad_norm = float(grad_stats.get("critic_grad_norm", 0.0))
         memory.clear_memory()
 
         log_line = (
             f"Update {update + 1}/{max_updates} | R: {rollout_stats['reward']: .4f} | "
             f"Loss: {float(loss): .4f} | V-Loss: {float(v_loss): .4f} | "
+            f"P-Loss: {float(p_loss): .4f} | Entropy: {entropy: .4f} | "
+            f"ClipFrac: {clip_frac * 100:4.1f}% | "
+            f"CriticGrad: {critic_grad_norm:.3e} | "
             f"MK_r: {rollout_stats['mk_share'] * 100:4.1f}% | "
             f"TD_r: {rollout_stats['td_share'] * 100:4.1f}% | "
             f"OD_r: {rollout_stats['od_share'] * 100:4.1f}% | "
@@ -1118,6 +1163,12 @@ def main():
             f"target_jobs={target_jobs},fresh_ratio="
             f"{getattr(configs, 'll_stability_fresh_ratio', 0.3):.4f},"
             f"reward={rollout_stats['reward']:.8f},"
+            f"loss={float(loss):.8f},"
+            f"v_loss={float(v_loss):.8f},"
+            f"p_loss={float(p_loss):.8f},"
+            f"entropy={entropy:.8f},"
+            f"clip_frac={clip_frac:.8f},"
+            f"critic_grad_norm={critic_grad_norm:.8e},"
             f"mk_share={rollout_stats['mk_share']:.8f},"
             f"td_share={rollout_stats['td_share']:.8f},"
             f"od_share={rollout_stats['od_share']:.8f},"

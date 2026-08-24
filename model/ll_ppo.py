@@ -192,6 +192,13 @@ class LLPPO:
         t_data = memory.transpose_data()
 
         t_advantage_seq, v_target_seq = memory.get_gae_advantages(normalize_vtarget=self.normalize_vtarget)
+        transition_mask = None
+        get_transition_mask = getattr(memory, "get_transition_mask", None)
+        if callable(get_transition_mask):
+            transition_mask = get_transition_mask().to(
+                device=t_advantage_seq.device,
+                dtype=torch.bool,
+            )
 
         full_batch_size = len(t_data[-1])
         num_batch = np.ceil(full_batch_size / self.minibatch_size)
@@ -225,17 +232,22 @@ class LLPPO:
 
                 batch_dynamic_mask = t_data[4][start_idx:end_idx]
                 valid_rows = ~batch_dynamic_mask.reshape(batch_dynamic_mask.size(0), -1).all(dim=1)
+                if transition_mask is not None:
+                    valid_rows = valid_rows & transition_mask[start_idx:end_idx]
                 if not valid_rows.any():
                     continue
 
-                pis, vals = self.policy(fea_j=t_data[0][start_idx:end_idx][valid_rows],
-                                        op_mask=t_data[1][start_idx:end_idx][valid_rows],
-                                        candidate=t_data[6][start_idx:end_idx][valid_rows],
-                                        fea_m=t_data[2][start_idx:end_idx][valid_rows],
-                                        mch_mask=t_data[3][start_idx:end_idx][valid_rows],
-                                        comp_idx=t_data[5][start_idx:end_idx][valid_rows],
-                                        dynamic_pair_mask=batch_dynamic_mask[valid_rows],
-                                        fea_pairs=t_data[7][start_idx:end_idx][valid_rows])
+                policy_inputs = {
+                    "fea_j": t_data[0][start_idx:end_idx][valid_rows],
+                    "op_mask": t_data[1][start_idx:end_idx][valid_rows],
+                    "candidate": t_data[6][start_idx:end_idx][valid_rows],
+                    "fea_m": t_data[2][start_idx:end_idx][valid_rows],
+                    "mch_mask": t_data[3][start_idx:end_idx][valid_rows],
+                    "comp_idx": t_data[5][start_idx:end_idx][valid_rows],
+                    "dynamic_pair_mask": batch_dynamic_mask[valid_rows],
+                    "fea_pairs": t_data[7][start_idx:end_idx][valid_rows],
+                }
+                pis, vals = self.policy(**policy_inputs)
 
                 action_batch = t_data[8][start_idx: end_idx][valid_rows]
                 logprobs, entropy = eval_actions(pis, action_batch)

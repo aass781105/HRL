@@ -713,7 +713,6 @@ class LLFJSPEnv:
         # Fixed per-job total workload (absolute scale) for reward normalization.
         # Keep this constant across steps, unlike remaining-work tensors.
         self.true_job_total_work = np.array(self.true_job_remain_work, dtype=np.float64)
-        self.overdue_job_progress_ct = np.zeros((self.number_of_envs, self.number_of_jobs), dtype=np.float64)
 
         self.op_match_job_remain_work = self._expand_job_values_to_ops(
             np.asarray(self.job_remain_work, dtype=np.float64),
@@ -1167,13 +1166,18 @@ class LLFJSPEnv:
         reward_od = np.zeros(self.number_of_envs, dtype=np.float64)
         if od_coef != 0.0:
             base_scale = max(float(self.mean_op_pt), 1e-6)
-            prev_progress = self.overdue_job_progress_ct[self.incomplete_env_idx, chosen_job]
-            new_progress = np.maximum(prev_progress, relevant_completion_times)
-            progress_delta = np.maximum(0.0, new_progress - prev_progress)
             overdue_weight = np.log1p(np.maximum(0.0, -relevant_due_dates) / base_scale)
-            reward_od_local = -(overdue_weight * progress_delta / base_scale)
+            od_ct_power = max(
+                float(getattr(configs, "ll_overdue_ct_power", 1.25)),
+                1e-6,
+            )
+            completion_time_scaled = np.maximum(0.0, relevant_completion_times) / base_scale
+            reward_od_local = -(
+                overdue_weight
+                * np.power(completion_time_scaled, od_ct_power)
+                * is_last_op
+            )
             reward_od[self.incomplete_env_idx] = reward_od_local
-            self.overdue_job_progress_ct[self.incomplete_env_idx, chosen_job] = new_progress
 
         wait_od_coef = float(getattr(configs, "ll_ready_overdue_wait_coef", 0.0))
         reward_wait_od = np.zeros(self.number_of_envs, dtype=np.float64)

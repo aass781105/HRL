@@ -1,0 +1,50 @@
+{
+  "config": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\yaml_config\\train_ll_fresh100_nostab_20_30.yml",
+  "seed": 3,
+  "target_jobs": 30,
+  "due_mode": "range3_tight",
+  "action_mode": "greedy",
+  "old_model": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\lower_level\\ll_u1030_esttd_odprog_ptscale.pth",
+  "new_model": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\lower_level\\ll_fresh100_nostab_20_30.pth",
+  "old_policy_steps": 150,
+  "new_policy_steps": 150,
+  "same_action_count": 7,
+  "compared_action_steps": 150,
+  "same_action_rate": 0.04666666666666667,
+  "old_policy_reward": {
+    "reward": -17.355088603418146,
+    "reward_mk_step": -14.220000000000002,
+    "reward_td_step": -2.9132066420428755,
+    "reward_od_step": -0.22188196137526844,
+    "reward_stability_step": 0.0
+  },
+  "new_policy_reward": {
+    "reward": -17.07085460579505,
+    "reward_mk_step": -13.119999999999997,
+    "reward_td_step": -3.5965196603091782,
+    "reward_od_step": -0.3543349454858772,
+    "reward_stability_step": 0.0
+  },
+  "old_action_replay_reward": {
+    "reward": -17.355088603418146,
+    "reward_mk_step": -14.220000000000002,
+    "reward_td_step": -2.9132066420428755,
+    "reward_od_step": -0.22188196137526844,
+    "reward_stability_step": 0.0
+  },
+  "new_action_replay_reward": {
+    "reward": -17.07085460579505,
+    "reward_mk_step": -13.119999999999997,
+    "reward_td_step": -3.5965196603091782,
+    "reward_od_step": -0.3543349454858772,
+    "reward_stability_step": 0.0
+  },
+  "old_same_action_max_abs_reward_diff": 0.0,
+  "old_same_action_max_abs_mk_diff": 0.0,
+  "old_same_action_max_abs_td_diff": 0.0,
+  "old_same_action_max_abs_od_diff": 0.0,
+  "new_same_action_max_abs_reward_diff": 0.0,
+  "new_same_action_max_abs_mk_diff": 0.0,
+  "new_same_action_max_abs_td_diff": 0.0,
+  "new_same_action_max_abs_od_diff": 0.0
+}
