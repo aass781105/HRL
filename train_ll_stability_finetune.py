@@ -755,11 +755,15 @@ def collect_rollout(ppo, env, ll_memory_cls):
     }
 
 
-def evaluate_batch(ppo, configured, samples):
+def evaluate_batch(ppo, configured, samples, stability_enabled=True):
     import numpy as np
     import torch
 
-    env, state = build_env(configured, samples, stability_enabled=True)
+    env, state = build_env(
+        configured,
+        samples,
+        stability_enabled=bool(stability_enabled),
+    )
     number_of_envs = len(samples)
     total_stability = np.zeros(number_of_envs, dtype=np.float64)
     total_flips = np.zeros(number_of_envs, dtype=np.float64)
@@ -814,10 +818,45 @@ def evaluate_batch(ppo, configured, samples):
     ]
 
 
-def build_validation_suite(configured, reference_ppo):
-    """Build 3 vectorized batches with 9 logged due-date subgroups."""
+def summarize_validation_results(results):
+    """Aggregate one fixed validation suite into the standard log metrics."""
+    import numpy as np
+
+    return {
+        "makespan": float(np.mean([result["makespan"] for result in results])),
+        "tardiness": float(np.mean([result["tardiness"] for result in results])),
+        "objective": float(np.mean([result["objective"] for result in results])),
+        "flip": float(np.mean([result["flip_count"] for result in results])),
+        "flip_rate": float(np.mean([result["flip_rate"] for result in results])),
+        "machine_change": float(
+            np.mean([result["machine_change_count"] for result in results])
+        ),
+        "machine_change_rate": float(
+            np.mean([result["machine_change_rate"] for result in results])
+        ),
+    }
+
+
+def format_validation_line(prefix, summary, sample_kind):
+    return (
+        f"{prefix} n=45 {sample_kind} | MK: {summary['makespan']:.3f} | "
+        f"TD: {summary['tardiness']:.3f} | Vali Obj: {summary['objective']:.3f} | "
+        f"Vali Flip: {summary['flip']:.3f} "
+        f"({summary['flip_rate'] * 100:.1f}%) | Vali MChg: "
+        f"{summary['machine_change']:.3f} "
+        f"({summary['machine_change_rate'] * 100:.1f}%)"
+    )
+
+
+def build_validation_suite(configured, reference_ppo, sample_kind="reschedule"):
+    """Build 45 fixed instances for either reschedule or fresh validation."""
+    if sample_kind not in {"reschedule", "fresh"}:
+        raise ValueError(f"Unsupported validation sample kind: {sample_kind}")
+
     target_sizes = (30, 35, 40)
     due_modes = ("range3_loose", "range3_mixed", "range3_tight")
+    pattern = [False] if sample_kind == "reschedule" else [True]
+    sample_offset = 0 if sample_kind == "reschedule" else 10000
     suite = []
     group_index = 0
     for target_jobs in target_sizes:
@@ -827,9 +866,9 @@ def build_validation_suite(configured, reference_ppo):
             samples = generate_batch(
                 configured,
                 reference_ppo,
-                sample_index=900000 + group_index,
+                sample_index=900000 + sample_offset + group_index,
                 target_jobs=target_jobs,
-                pattern=[False],
+                pattern=pattern,
                 due_mode=due_mode,
                 num_envs=5,
                 allow_overdue=False,
@@ -846,6 +885,7 @@ def build_validation_suite(configured, reference_ppo):
             group_index += 1
         suite.append(
             {
+                "sample_kind": sample_kind,
                 "target_jobs": target_jobs,
                 "samples": batch_samples,
                 "groups": groups,
@@ -872,12 +912,18 @@ def main():
     if local_args.num_envs is not None:
         configs.ll_num_envs = int(local_args.num_envs)
 
-    # The new trainable policy consumes the confirmed stability state.
-    configs.fea_j_input_dim = 22
-    configs.fea_pair_input_dim = 12
-    configs.ll_stability_enable = True
+    # The trainable policy follows the YAML so ablations can disable the
+    # stability state without being silently overwritten here.
+    state_enabled = bool(getattr(configs, "ll_stability_enable", True))
+    configs.ll_stability_enable = state_enabled
     configs.ll_stability_critic_summary = bool(
         getattr(configs, "ll_stability_critic_summary", False)
+    ) if state_enabled else False
+    configs.ll_stability_flip_coef = float(
+        getattr(configs, "ll_stability_flip_coef", 0.0)
+    )
+    configs.ll_stability_machine_change_coef = float(
+        getattr(configs, "ll_stability_machine_change_coef", 0.0)
     )
     configs.ll_reward_divisor = float(getattr(configs, "ll_reward_divisor", 10.0))
     set_seed(int(getattr(configs, "seed_train", 3)))
@@ -885,7 +931,7 @@ def main():
     from model.ll_ppo import LLPPO, LLMemory
     from common_utils import lower_level_log_dir
 
-    train_config = clone_policy_config(configs, stability=True)
+    train_config = clone_policy_config(configs, stability=state_enabled)
     reference_config = clone_policy_config(configs, stability=False)
     reference_ppo = LLPPO(reference_config)
     reference_path = load_policy_checkpoint(
@@ -911,7 +957,7 @@ def main():
 
     start_clock = time.perf_counter()
     start_time = dt.datetime.now().isoformat(timespec="seconds")
-    validation_suite = None
+    validation_suites = None
     size_hold, due_hold, due_modes = stability_hold_schedule(configs)
     max_updates = int(getattr(configs, "ll_max_updates", 1))
     validate_every = max(1, int(getattr(configs, "validate_timestep", 10)))
@@ -924,12 +970,64 @@ def main():
     print(f"[REFERENCE] {reference_path}")
     print(f"[TRAIN OUTPUT] {output_path}")
     print(
-        f"[STABILITY] fresh={getattr(configs, 'll_stability_fresh_ratio', 0.3):.2f} "
+        f"[STABILITY] state={state_enabled} "
+        f"fresh={getattr(configs, 'll_stability_fresh_ratio', 0.3):.2f} "
         f"reschedule={getattr(configs, 'll_stability_reschedule_ratio', 0.7):.2f} "
         f"flip={getattr(configs, 'll_stability_flip_coef', 1.0):.2f} "
         f"machine_change={getattr(configs, 'll_stability_machine_change_coef', 3.0):.2f} "
         f"divisor={getattr(configs, 'll_reward_divisor', 10.0):.2f}"
     )
+
+    if not local_args.skip_validation:
+        print(
+            "[REFERENCE VALI] building 45 reschedule + 45 fresh instances"
+        )
+        validation_suites = {
+            "Reschedule": build_validation_suite(
+                configs,
+                reference_ppo,
+                sample_kind="reschedule",
+            ),
+            "Fresh": build_validation_suite(
+                configs,
+                reference_ppo,
+                sample_kind="fresh",
+            ),
+        }
+        for sample_kind, validation_suite in validation_suites.items():
+            reference_val_results = []
+            for batch in validation_suite:
+                reference_val_results.extend(
+                    evaluate_batch(
+                        reference_ppo,
+                        configs,
+                        batch["samples"],
+                        stability_enabled=False,
+                    )
+                )
+            reference_val_summary = summarize_validation_results(
+                reference_val_results
+            )
+            reference_val_line = format_validation_line(
+                "[REFERENCE VALI - Update 0 (Old PPO)]",
+                reference_val_summary,
+                sample_kind,
+            )
+            print(reference_val_line)
+            save_line(reward_log, reference_val_line)
+            save_line(
+                detail_log,
+                f"validation_reference=old_ppo,sample_kind={sample_kind},"
+                "update=0,n=45,"
+                f"mk={reference_val_summary['makespan']:.8f},"
+                f"td={reference_val_summary['tardiness']:.8f},"
+                f"obj={reference_val_summary['objective']:.8f},"
+                f"flip={reference_val_summary['flip']:.8f},"
+                f"flip_rate={reference_val_summary['flip_rate']:.8f},"
+                f"machine_change={reference_val_summary['machine_change']:.8f},"
+                f"machine_change_rate="
+                f"{reference_val_summary['machine_change_rate']:.8f}",
+            )
 
     progress = tqdm(
         range(max_updates),
@@ -976,7 +1074,11 @@ def main():
                 f"hold={due_hold}/{size_hold}"
             )
 
-        env, _ = build_env(configs, cached_samples, stability_enabled=True)
+        env, _ = build_env(
+            configs,
+            cached_samples,
+            stability_enabled=state_enabled,
+        )
         memory, rollout_stats = collect_rollout(train_ppo, env, LLMemory)
         # Pass the wrapper so LLPPO.update uses done-aware GAE.
         loss, v_loss, _ = train_ppo.update(memory)
@@ -1029,56 +1131,94 @@ def main():
         )
 
         if not local_args.skip_validation and (update + 1) % validate_every == 0:
-            if validation_suite is None:
-                progress.write("[VAL] building 3 batches x 15 reschedule instances")
-                validation_suite = build_validation_suite(configs, reference_ppo)
+            if validation_suites is None:
+                progress.write(
+                    "[VAL] building 45 reschedule + 45 fresh instances"
+                )
+                validation_suites = {
+                    "Reschedule": build_validation_suite(
+                        configs,
+                        reference_ppo,
+                        sample_kind="reschedule",
+                    ),
+                    "Fresh": build_validation_suite(
+                        configs,
+                        reference_ppo,
+                        sample_kind="fresh",
+                    ),
+                }
 
-            val_results = []
-            for batch in validation_suite:
-                batch_results = evaluate_batch(train_ppo, configs, batch["samples"])
-                val_results.extend(batch_results)
-                for subgroup in batch["groups"]:
-                    group_results = batch_results[subgroup["start"] : subgroup["end"]]
-                    group_mk = float(np.mean([result["makespan"] for result in group_results]))
-                    group_td = float(np.mean([result["tardiness"] for result in group_results]))
-                    group_obj = 0.5 * group_mk + 0.5 * group_td
-                    group_flip = float(np.mean([result["flip_count"] for result in group_results]))
-                    group_mchg = float(
-                        np.mean([result["machine_change_count"] for result in group_results])
+            for sample_kind, validation_suite in validation_suites.items():
+                val_results = []
+                for batch in validation_suite:
+                    batch_results = evaluate_batch(
+                        train_ppo,
+                        configs,
+                        batch["samples"],
+                        stability_enabled=state_enabled,
                     )
-                    group_flip_rate = float(
-                        np.mean([result["flip_rate"] for result in group_results])
-                    )
-                    group_mchg_rate = float(
-                        np.mean([result["machine_change_rate"] for result in group_results])
-                    )
-                    save_line(
-                        detail_log,
-                        f"validation_group=jobs_{batch['target_jobs']}_{subgroup['due_mode']},"
-                        f"update={update + 1},n=5,mk={group_mk:.8f},td={group_td:.8f},"
-                        f"obj={group_obj:.8f},flip={group_flip:.8f},"
-                        f"flip_rate={group_flip_rate:.8f},"
-                        f"machine_change={group_mchg:.8f},"
-                        f"machine_change_rate={group_mchg_rate:.8f}",
-                    )
+                    val_results.extend(batch_results)
+                    for subgroup in batch["groups"]:
+                        group_results = batch_results[
+                            subgroup["start"] : subgroup["end"]
+                        ]
+                        group_mk = float(
+                            np.mean(
+                                [result["makespan"] for result in group_results]
+                            )
+                        )
+                        group_td = float(
+                            np.mean(
+                                [result["tardiness"] for result in group_results]
+                            )
+                        )
+                        group_obj = 0.5 * group_mk + 0.5 * group_td
+                        group_flip = float(
+                            np.mean(
+                                [result["flip_count"] for result in group_results]
+                            )
+                        )
+                        group_mchg = float(
+                            np.mean(
+                                [
+                                    result["machine_change_count"]
+                                    for result in group_results
+                                ]
+                            )
+                        )
+                        group_flip_rate = float(
+                            np.mean(
+                                [result["flip_rate"] for result in group_results]
+                            )
+                        )
+                        group_mchg_rate = float(
+                            np.mean(
+                                [
+                                    result["machine_change_rate"]
+                                    for result in group_results
+                                ]
+                            )
+                        )
+                        save_line(
+                            detail_log,
+                            f"validation_group={sample_kind.lower()}_jobs_"
+                            f"{batch['target_jobs']}_{subgroup['due_mode']},"
+                            f"update={update + 1},n=5,mk={group_mk:.8f},"
+                            f"td={group_td:.8f},obj={group_obj:.8f},"
+                            f"flip={group_flip:.8f},"
+                            f"flip_rate={group_flip_rate:.8f},"
+                            f"machine_change={group_mchg:.8f},"
+                            f"machine_change_rate={group_mchg_rate:.8f}",
+                        )
 
-            val_mk = float(np.mean([result["makespan"] for result in val_results]))
-            val_td = float(np.mean([result["tardiness"] for result in val_results]))
-            val_obj = 0.5 * val_mk + 0.5 * val_td
-            val_flip = float(np.mean([r["flip_count"] for r in val_results]))
-            val_flip_rate = float(np.mean([r["flip_rate"] for r in val_results]))
-            val_mchg = float(np.mean([r["machine_change_count"] for r in val_results]))
-            val_mchg_rate = float(
-                np.mean([r["machine_change_rate"] for r in val_results])
-            )
-            val_line = (
-                f"Vali n=45 Reschedule | MK: {val_mk:.3f} | TD: {val_td:.3f} | "
-                f"Vali Obj: {val_obj:.3f} | Vali Flip: {val_flip:.3f} "
-                f"({val_flip_rate * 100:.1f}%) | Vali MChg: {val_mchg:.3f} "
-                f"({val_mchg_rate * 100:.1f}%)"
-            )
-            progress.write(val_line)
-            save_line(reward_log, val_line)
+                val_summary = summarize_validation_results(val_results)
+                val_line = format_validation_line(
+                    "Vali",
+                    val_summary,
+                    sample_kind,
+                )
+                progress.write(val_line)
+                save_line(reward_log, val_line)
 
     # Keep the final policy, not the validation-best policy.
     torch.save(train_ppo.policy.state_dict(), str(output_path))
