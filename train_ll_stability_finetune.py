@@ -179,17 +179,15 @@ def make_fresh_sample(
     import numpy as np
 
     job_lengths, op_pt, _ = generate_instance(configured, target_jobs, seed)
-    # Fresh samples contain only new jobs, so they must never receive an
-    # overdue injection regardless of the caller's old-job setting.
     due = generate_due(
         configured,
         job_lengths,
         op_pt,
         due_mode,
         seed,
-        allow_overdue_injection=False,
+        allow_overdue_injection=allow_overdue,
     )
-    due = np.maximum(np.asarray(due, dtype=np.float64), 0.0)
+    due = np.asarray(due, dtype=np.float64)
     total_op_count = int(np.sum(job_lengths))
     return {
         "job_lengths": np.asarray(job_lengths, dtype=np.int64),
@@ -389,11 +387,9 @@ def make_reschedule_sample(
             new_pt,
             due_mode,
             int(seed) * 1013 + 11,
-            allow_overdue_injection=False,
+            allow_overdue_injection=allow_overdue,
         )
-        # New jobs must never start as overdue. Existing retained jobs keep
-        # their relative due date, which may already be negative after cut.
-        new_due = np.maximum(np.asarray(new_due, dtype=np.float64), 0.0)
+        new_due = np.asarray(new_due, dtype=np.float64)
         for job_length, block, due in zip(new_lengths, np.split(new_pt, np.cumsum(new_lengths)[:-1]), new_due):
             job_lengths.append(int(job_length))
             op_blocks.append(np.asarray(block, dtype=np.float64))
@@ -488,7 +484,7 @@ def generate_batch(
                 target_jobs,
                 sample_seed,
                 due_mode,
-                allow_overdue=False,
+                allow_overdue=allow_overdue,
             )
         else:
             sample = make_reschedule_sample(
@@ -1059,11 +1055,19 @@ def main():
             )
             cached_stage = stage
             kinds = {kind: sum(sample["kind"] == kind for sample in cached_samples) for kind in ("fresh", "reschedule")}
-            # Compute each instance's new-OP ratio first, then average across
-            # instances. This avoids a large instance dominating the metric.
+            # Report the new-OP ratio only for reschedule instances. Fresh
+            # instances are not part of this metric and therefore contribute
+            # neither numerator nor denominator.
+            reschedule_samples = [
+                sample for sample in cached_samples
+                if sample.get("kind") == "reschedule"
+            ]
             cached_new_op_ratio = (
-                sum(float(sample.get("new_op_ratio", 0.0)) for sample in cached_samples)
-                / max(len(cached_samples), 1)
+                sum(
+                    float(sample.get("new_op_ratio", 0.0))
+                    for sample in reschedule_samples
+                )
+                / max(len(reschedule_samples), 1)
             )
             progress.write(
                 f"[SAMPLE] update={update + 1} size_cycle={size_cycle + 1} "
