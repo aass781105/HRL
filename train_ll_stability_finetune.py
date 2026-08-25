@@ -71,8 +71,8 @@ def set_seed(seed):
 def clone_policy_config(configured, stability):
     cfg = copy.deepcopy(configured)
     if stability:
-        cfg.fea_j_input_dim = 22
-        cfg.fea_pair_input_dim = 12
+        cfg.fea_j_input_dim = 20
+        cfg.fea_pair_input_dim = 13
         cfg.ll_stability_enable = True
         cfg.ll_stability_critic_summary = bool(
             getattr(configured, "ll_stability_critic_summary", False)

@@ -90,11 +90,11 @@ class LLFJSPEnv:
             stability_enabled = getattr(configs, "ll_stability_enable", False)
         self.stability_enabled = bool(stability_enabled)
 
-        # feature dims (keep your original settings)
-        # 14 legacy dims + tardiness/rank/gap/flexibility/overdue-weight features.
-        self.op_fea_dim = 22 if self.stability_enabled else 20
+        # Stability metadata is exposed at pair level, not as extra operation
+        # features. This keeps the operation encoder input identical to legacy.
+        self.op_fea_dim = 20
         self.mch_fea_dim = 9
-        self.pair_fea_dim = 12 if self.stability_enabled else 8
+        self.pair_fea_dim = 13 if self.stability_enabled else 8
 
         self.stability_ref_mask = None
         self.stability_is_new_job = None
@@ -346,12 +346,13 @@ class LLFJSPEnv:
     def _stability_pair_features(self):
         """Return confirmed candidate-level stability features.
 
-        Pair columns are: same old machine, machine-change flag, old-rank
-        position, and log1p append inversion count.
+        Pair columns are: new-job flag, machine-change flag, old-rank
+        position, log1p append inversion count, and log1p potential future
+        flips from unscheduled earlier reference operations.
         """
         shape = (self.number_of_envs, self.number_of_jobs, self.number_of_machines)
         if not self.stability_enabled:
-            return np.zeros(shape + (4,), dtype=np.float32)
+            return np.zeros(shape + (5,), dtype=np.float32)
 
         # ``candidate`` already stores the global operation ID per job.
         candidate_ops = self.candidate
@@ -365,6 +366,7 @@ class LLFJSPEnv:
         pair_old_rank_norm = np.where(same_old_machine, old_rank_norm[:, :, None], 0.0)
 
         append_inversion_count = np.zeros(shape, dtype=np.float32)
+        unscheduled_earlier_old_ops = np.zeros(shape, dtype=np.float32)
         for env_idx in range(self.number_of_envs):
             for job_idx in range(self.number_of_jobs):
                 op_id = int(candidate_ops[env_idx, job_idx])
@@ -376,6 +378,20 @@ class LLFJSPEnv:
                 old_rank = int(self.stability_old_rank[env_idx, op_id])
                 if old_mch < 0 or old_rank < 0 or old_mch >= self.number_of_machines:
                     continue
+
+                # Count earlier reference operations that are still
+                # unscheduled. If this candidate remains on its old machine,
+                # those operations may later be appended after it and create
+                # potential future flips. A machine change gets zero here.
+                earlier_count = np.count_nonzero(
+                    self.stability_ref_mask[env_idx]
+                    & (self.stability_old_machine[env_idx] == old_mch)
+                    & (self.stability_old_rank[env_idx] >= 0)
+                    & (self.stability_old_rank[env_idx] < old_rank)
+                    & (self.op_scheduled_flag[env_idx] == 0)
+                )
+                unscheduled_earlier_old_ops[env_idx, job_idx, old_mch] = float(earlier_count)
+
                 queue_len = int(self.mch_queue_len[env_idx, old_mch])
                 queued_ops = self.mch_queue[env_idx, old_mch, :queue_len]
                 count = 0
@@ -391,10 +407,15 @@ class LLFJSPEnv:
                         count += 1
                 append_inversion_count[env_idx, job_idx, old_mch] = float(count)
 
-        return np.stack((same_old_machine.astype(np.float32),
+        is_new_job_pair = np.broadcast_to(
+            self.stability_is_new_job[self.env_job_idx, candidate_ops][..., None],
+            shape,
+        )
+        return np.stack((is_new_job_pair.astype(np.float32),
                          machine_change.astype(np.float32),
                          pair_old_rank_norm.astype(np.float32),
-                         np.log1p(append_inversion_count)), axis=-1)
+                         np.log1p(append_inversion_count),
+                         np.log1p(unscheduled_earlier_old_ops)), axis=-1)
 
     def _stability_step_increments(self, env_indices, chosen_job, chosen_op, chosen_mch):
         """Count only violations newly finalized by the current append action."""
@@ -1392,12 +1413,6 @@ class LLFJSPEnv:
                                feat_remaining_flex_min,
                                feat_remaining_flex_mean,
                                feat_overdue_weight]
-        if self.stability_enabled:
-            # Binary reference/new-job indicators are intentionally appended
-            # after the protected raw feature block and are never z-scored.
-            op_feature_list.extend((self.stability_is_new_job,
-                                    self.stability_ref_mask.astype(np.float32)))
-
         self.fea_j = np.stack(op_feature_list, axis=2).astype(np.float32, copy=False)
 
         # [NEW] Store RAW features before normalization for debugging
