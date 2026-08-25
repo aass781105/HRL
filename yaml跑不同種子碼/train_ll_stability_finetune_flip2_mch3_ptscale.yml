@@ -1,7 +1,7 @@
 # Lower-level PPO stability fine-tuning: flip=2, machine-change=3.
 eval_model_name: ll_stability_finetune_flip2_mch3_ptscale
 ll_ppo_model_path: trained_weights\lower_level\ll_stability_finetune_flip2_mch3_ptscale.pth
-ll_stability_reference_model_path: trained_weights\lower_level\ll_u1030_esttd_odprog_ptscale.pth
+ll_stability_reference_model_path: trained_weights\lower_level\referencePPO.pth
 ll_stability_output_model_path: trained_weights\lower_level\ll_stability_finetune_flip2_mch3_ptscale.pth
 
 # Static instance generation.

@@ -3,7 +3,7 @@
 
 hl_gate_policy: ppo
 scheduler_type: PPO
-ll_ppo_model_path: trained_weights\lower_level\ll_u1030_esttd_odprog.pth
+ll_ppo_model_path: trained_weights\lower_level\referencePPO.pth
 hl_ppo_model_path: trained_weights\high_level\hlgate_custom_seedenv_newstate_immediate_s01_e8.pth
 
 # --- Dynamic environment: matches yaml_config/eval_baseline_seed{1..10}_*.yml ---

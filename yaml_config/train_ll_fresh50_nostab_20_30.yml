@@ -1,7 +1,7 @@
 # Lower-level PPO ablation: 50% fresh / 50% reschedule, no stability state/reward.
 eval_model_name: ll_fresh50_nostab_20_30
 ll_ppo_model_path: trained_weights\lower_level\ll_fresh50_nostab_20_30.pth
-ll_stability_reference_model_path: trained_weights\lower_level\ll_u1030_esttd_odprog_ptscale.pth
+ll_stability_reference_model_path: trained_weights\lower_level\referencePPO.pth
 ll_stability_output_model_path: trained_weights\lower_level\ll_fresh50_nostab_20_30.pth
 
 # Static instance generation.
@@ -33,8 +33,8 @@ ll_range3_overdue_job_frac_high: 0.20
 ll_schedule_type: u10_30
 ll_mixed_size_hold_updates: 60
 ll_due_setting_hold_updates: 20
-ll_max_updates: 1000
-ll_mk_coef: 10.0
+ll_max_updates: 500
+ll_mk_coef: 3.0
 ll_td_coef: 1.0
 ll_overdue_progress_coef: 0.3
 ll_overdue_ct_power: 1.25

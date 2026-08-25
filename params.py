@@ -329,6 +329,10 @@ parser.add_argument('--hl_ppo_instance_episodes', type=int, default=10, help='Ep
 # ============================
 # 兩段式解析（最小化寫法）：
 # 第一次：只拿 --config
+parser.set_defaults(
+    ll_ppo_model_path=r'trained_weights\lower_level\referencePPO.pth',
+    ll_stability_reference_model_path=r'trained_weights\lower_level\referencePPO.pth',
+)
 _tmp, _ = parser.parse_known_args()
 
 # 若有 YAML，就把 YAML 內容設為新的 defaults

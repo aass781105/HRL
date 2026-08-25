@@ -1,7 +1,7 @@
 # Lower-level PPO: 50% fresh / 50% reschedule, stability state only, MK=5.
 eval_model_name: ll_fresh50_stabstate_mk5_c10_80_h10_20_30
 ll_ppo_model_path: trained_weights\lower_level\ll_fresh50_stabstate_mk5_c10_80_h10_20_30.pth
-ll_stability_reference_model_path: trained_weights\lower_level\ll_u1030_esttd_odprog_ptscale.pth
+ll_stability_reference_model_path: trained_weights\lower_level\referencePPO.pth
 ll_stability_output_model_path: trained_weights\lower_level\ll_fresh50_stabstate_mk5_c10_80_h10_20_30.pth
 
 # Static instance generation.

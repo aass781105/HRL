@@ -4,7 +4,7 @@
 # --- Scheduler ---
 hl_gate_policy: ppo
 scheduler_type: PPO
-ll_ppo_model_path: trained_weights\lower_level\ll_u1030_esttd_odprog.pth
+ll_ppo_model_path: trained_weights\lower_level\referencePPO.pth
 hl_ppo_model_path: trained_weights\high_level\hlgate_seedenv_current_stab05_newstate.pth
 
 # --- Dynamic Environment ---

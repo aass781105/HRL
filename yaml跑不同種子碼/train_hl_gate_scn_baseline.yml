@@ -2,7 +2,7 @@
 
 hl_gate_policy: ppo
 scheduler_type: PPO
-ll_ppo_model_path: trained_network\SD2\ll_u1030_esttd_odprog.pth
+ll_ppo_model_path: trained_weights\lower_level\referencePPO.pth
 hl_ppo_model_path: ppo_ckpt\hlgate_scn_base_s05_e4.pth
 
 n_m: 5
