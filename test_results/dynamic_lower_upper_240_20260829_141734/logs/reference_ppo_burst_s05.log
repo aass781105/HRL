@@ -1,0 +1,38 @@
+C:\Users\123\anaconda3\envs\newest_environment\lib\site-packages\torch\cuda\__init__.py:61: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+-------------------- Dynamic FJSP HRL Evaluation --------------------
+[PPO-GATE] Loaded weights: trained_weights\high_level\hlgate_mix_ref_e16.pth
+[INFO] Skipping main cadence baseline simulation (disable_main_baseline=True).
+[Reschedule] Event ID=10 | Jobs=49 | Operations=217 | K=1 | MK=2191.00 | TD=85.51 | SolveTime=0.812s
+[Reschedule] Event ID=16 | Jobs=49 | Operations=207 | K=1 | MK=2500.00 | TD=18.48 | SolveTime=0.800s
+[Reschedule] Event ID=24 | Jobs=49 | Operations=196 | K=1 | MK=2941.00 | TD=0.00 | SolveTime=0.732s
+[Reschedule] Event ID=32 | Jobs=48 | Operations=187 | K=1 | MK=3596.00 | TD=0.00 | SolveTime=0.700s
+[Reschedule] Event ID=40 | Jobs=49 | Operations=184 | K=1 | MK=4006.00 | TD=0.00 | SolveTime=0.698s
+[Reschedule] Event ID=48 | Jobs=46 | Operations=163 | K=1 | MK=4425.00 | TD=0.00 | SolveTime=0.588s
+[Reschedule] Event ID=52 | Jobs=47 | Operations=160 | K=1 | MK=4658.00 | TD=0.00 | SolveTime=0.622s
+[Reschedule] Event ID=58 | Jobs=41 | Operations=148 | K=1 | MK=4960.00 | TD=37.74 | SolveTime=0.671s
+[Reschedule] Event ID=64 | Jobs=39 | Operations=153 | K=1 | MK=5366.00 | TD=0.00 | SolveTime=0.650s
+[Reschedule] Event ID=74 | Jobs=36 | Operations=146 | K=1 | MK=6202.00 | TD=0.00 | SolveTime=0.633s
+[Reschedule] Event ID=78 | Jobs=35 | Operations=145 | K=1 | MK=6459.00 | TD=0.00 | SolveTime=0.643s
+[Reschedule] Event ID=82 | Jobs=38 | Operations=140 | K=1 | MK=6775.00 | TD=0.00 | SolveTime=0.642s
+[Reschedule] Event ID=86 | Jobs=43 | Operations=147 | K=1 | MK=7137.00 | TD=0.00 | SolveTime=0.621s
+[Reschedule] Event ID=94 | Jobs=36 | Operations=128 | K=1 | MK=7356.00 | TD=28.74 | SolveTime=0.605s
+[Reschedule] Event ID=98 | Jobs=30 | Operations=102 | K=1 | MK=7528.00 | TD=0.00 | SolveTime=0.456s
+[Reschedule] Event ID=104 | Jobs=29 | Operations=110 | K=1 | MK=7990.00 | TD=0.00 | SolveTime=0.481s
+[Reschedule] Event ID=110 | Jobs=32 | Operations=122 | K=1 | MK=8351.00 | TD=0.00 | SolveTime=0.511s
+[Reschedule] Event ID=118 | Jobs=33 | Operations=128 | K=1 | MK=8746.00 | TD=0.00 | SolveTime=0.551s
+[Reschedule] Event ID=122 | Jobs=35 | Operations=113 | K=1 | MK=9029.00 | TD=85.40 | SolveTime=0.507s
+[Reschedule] Event ID=130 | Jobs=21 | Operations=83 | K=1 | MK=9285.00 | TD=17.43 | SolveTime=0.357s
+[Reschedule] Event ID=132 | Jobs=23 | Operations=82 | K=1 | MK=9463.00 | TD=0.00 | SolveTime=0.362s
+[Reschedule] Event ID=136 | Jobs=19 | Operations=62 | K=1 | MK=9779.00 | TD=0.00 | SolveTime=0.263s
+[Reschedule] Event ID=140 | Jobs=17 | Operations=71 | K=1 | MK=9915.70 | TD=0.00 | SolveTime=0.338s
+[Reschedule] Event ID=142 | Jobs=18 | Operations=63 | K=1 | MK=10082.00 | TD=0.00 | SolveTime=0.267s
+[Reschedule] Event ID=146 | Jobs=22 | Operations=76 | K=1 | MK=10350.00 | TD=0.00 | SolveTime=0.350s
+[Reschedule] Event ID=152 | Jobs=25 | Operations=88 | K=1 | MK=10766.00 | TD=0.00 | SolveTime=0.388s
+[Reschedule] Event ID=158 | Jobs=15 | Operations=71 | K=1 | MK=11397.89 | TD=0.00 | SolveTime=0.297s
+[Reschedule] Event ID=160 | Jobs=18 | Operations=68 | K=1 | MK=11906.89 | TD=0.00 | SolveTime=0.295s
+[CSV Export] Env jobs: C:\Users\123\Desktop\李信翰\碩一\PPO_FJSP\FJSP-DRL-main_NO_GNN\test_results\dynamic_lower_upper_240_20260829_141734\runs\reference_ppo_burst_s05\20260829_142620_reference_ppo_burst_s05_seed005\reference_ppo_burst_s05_env_jobs.csv
+Run 01/1 env_seed=5 sample_seed=5 | MK=11906.888, TD=169.308, Releases=29, Flip=2472, MCh=532, Elapsed=17.856s
+
+Sample x1 | MK mean/std: 11906.888/0.000, TD mean/std: 169.308/0.000, Obj mean/std: 6038.098/0.000, Releases mean/std: 29.000/0.000, Flip mean/std: 2472.000/0.000, MCh mean/std: 532.000/0.000, Elapsed total: 17.856s (mean/std: 17.856/0.000s)
+Sample run CSV: C:\Users\123\Desktop\李信翰\碩一\PPO_FJSP\FJSP-DRL-main_NO_GNN\test_results\dynamic_lower_upper_240_20260829_141734\runs\reference_ppo_burst_s05\20260829_142620_reference_ppo_burst_s05_seed005\sample_runs_summary.csv

@@ -1,0 +1,26 @@
+C:\Users\123\anaconda3\envs\newest_environment\lib\site-packages\torch\cuda\__init__.py:61: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+-------------------- Dynamic FJSP HRL Evaluation --------------------
+[PPO-GATE] Loaded weights: trained_weights\high_level\hlgate_mix_ref_e16.pth
+[INFO] Skipping main cadence baseline simulation (disable_main_baseline=True).
+[Reschedule] Event ID=10 | Jobs=54 | Operations=236 | K=1 | MK=1825.00 | TD=30.22 | SolveTime=1.051s
+[Reschedule] Event ID=20 | Jobs=51 | Operations=228 | K=1 | MK=2153.00 | TD=26.99 | SolveTime=1.052s
+[Reschedule] Event ID=28 | Jobs=50 | Operations=212 | K=1 | MK=2288.00 | TD=0.00 | SolveTime=0.937s
+[Reschedule] Event ID=38 | Jobs=51 | Operations=198 | K=1 | MK=2601.00 | TD=0.00 | SolveTime=0.846s
+[Reschedule] Event ID=48 | Jobs=51 | Operations=180 | K=1 | MK=2909.00 | TD=139.78 | SolveTime=0.900s
+[Reschedule] Event ID=56 | Jobs=53 | Operations=194 | K=1 | MK=3164.00 | TD=0.00 | SolveTime=0.991s
+[Reschedule] Event ID=70 | Jobs=45 | Operations=183 | K=1 | MK=3586.00 | TD=0.00 | SolveTime=1.193s
+[Reschedule] Event ID=82 | Jobs=43 | Operations=180 | K=1 | MK=4009.00 | TD=0.00 | SolveTime=0.868s
+[Reschedule] Event ID=92 | Jobs=44 | Operations=190 | K=1 | MK=4277.00 | TD=22.60 | SolveTime=1.001s
+[Reschedule] Event ID=106 | Jobs=43 | Operations=164 | K=1 | MK=4682.00 | TD=79.43 | SolveTime=0.869s
+[Reschedule] Event ID=116 | Jobs=41 | Operations=161 | K=1 | MK=5033.00 | TD=34.46 | SolveTime=0.782s
+[Reschedule] Event ID=124 | Jobs=43 | Operations=159 | K=1 | MK=5337.00 | TD=33.05 | SolveTime=0.821s
+[Reschedule] Event ID=134 | Jobs=41 | Operations=157 | K=1 | MK=5643.00 | TD=11.70 | SolveTime=0.767s
+[Reschedule] Event ID=146 | Jobs=38 | Operations=157 | K=1 | MK=5948.00 | TD=0.00 | SolveTime=0.784s
+[Reschedule] Event ID=154 | Jobs=39 | Operations=158 | K=1 | MK=6234.00 | TD=95.06 | SolveTime=0.756s
+[Reschedule] Event ID=160 | Jobs=40 | Operations=156 | K=1 | MK=6422.00 | TD=111.65 | SolveTime=0.739s
+[CSV Export] Env jobs: C:\Users\123\Desktop\李信翰\碩一\PPO_FJSP\FJSP-DRL-main_NO_GNN\test_results\dynamic_lower_upper_240_20260829_141734\runs\reference_ppo_baseline_s03\20260829_141821_reference_ppo_baseline_s03_seed003\reference_ppo_baseline_s03_env_jobs.csv
+Run 01/1 env_seed=3 sample_seed=3 | MK=6422.000, TD=293.032, Releases=17, Flip=3299, MCh=370, Elapsed=17.438s
+
+Sample x1 | MK mean/std: 6422.000/0.000, TD mean/std: 293.032/0.000, Obj mean/std: 3357.516/0.000, Releases mean/std: 17.000/0.000, Flip mean/std: 3299.000/0.000, MCh mean/std: 370.000/0.000, Elapsed total: 17.438s (mean/std: 17.438/0.000s)
+Sample run CSV: C:\Users\123\Desktop\李信翰\碩一\PPO_FJSP\FJSP-DRL-main_NO_GNN\test_results\dynamic_lower_upper_240_20260829_141734\runs\reference_ppo_baseline_s03\20260829_141821_reference_ppo_baseline_s03_seed003\sample_runs_summary.csv

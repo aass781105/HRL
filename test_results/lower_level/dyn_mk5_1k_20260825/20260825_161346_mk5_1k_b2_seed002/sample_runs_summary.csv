@@ -1,0 +1,5 @@
+run,ppo_model_name,ppo_model_path,env_seed,sample_seed,makespan,total_tardiness,obj,release_count,elapsed_time_sec,pair_flip_count,machine_change_count
+1,ll_fresh50_stabstate_mk5_c10_80_h10_20_30,trained_weights\lower_level\ll_fresh50_stabstate_mk5_c10_80_h10_20_30.pth,2,2,12758.000000,4081.289306,8419.644653,81,89.136853,29571,2744
+mean,ll_fresh50_stabstate_mk5_c10_80_h10_20_30,trained_weights\lower_level\ll_fresh50_stabstate_mk5_c10_80_h10_20_30.pth,2,,12758.000000,4081.289306,8419.644653,81.000000,89.136853,29571.000000,2744.000000
+std,ll_fresh50_stabstate_mk5_c10_80_h10_20_30,trained_weights\lower_level\ll_fresh50_stabstate_mk5_c10_80_h10_20_30.pth,2,,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+total,ll_fresh50_stabstate_mk5_c10_80_h10_20_30,trained_weights\lower_level\ll_fresh50_stabstate_mk5_c10_80_h10_20_30.pth,2,,,,,81.000000,89.136853,29571.000000,2744.000000

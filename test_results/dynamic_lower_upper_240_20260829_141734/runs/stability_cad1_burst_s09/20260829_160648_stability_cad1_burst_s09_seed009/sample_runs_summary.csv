@@ -1,0 +1,5 @@
+run,ppo_model_name,ppo_model_path,env_seed,sample_seed,makespan,total_tardiness,obj,release_count,elapsed_time_sec,pair_flip_count,machine_change_count
+1,stabilityPPO,trained_weights\lower_level\stabilityPPO.pth,9,9,11715.000000,2355.337287,7035.168644,81,54.265908,13189,1839
+mean,stabilityPPO,trained_weights\lower_level\stabilityPPO.pth,9,,11715.000000,2355.337287,7035.168644,81.000000,54.265908,13189.000000,1839.000000
+std,stabilityPPO,trained_weights\lower_level\stabilityPPO.pth,9,,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+total,stabilityPPO,trained_weights\lower_level\stabilityPPO.pth,9,,,,,81.000000,54.265908,13189.000000,1839.000000

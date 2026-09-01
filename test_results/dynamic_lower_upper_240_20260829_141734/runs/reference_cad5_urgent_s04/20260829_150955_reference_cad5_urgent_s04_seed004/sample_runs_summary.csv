@@ -1,0 +1,5 @@
+run,ppo_model_name,ppo_model_path,env_seed,sample_seed,makespan,total_tardiness,obj,release_count,elapsed_time_sec,pair_flip_count,machine_change_count
+1,referencePPO,trained_weights\lower_level\referencePPO.pth,4,4,6505.000000,3378.587227,4941.793614,17,16.258518,5182,432
+mean,referencePPO,trained_weights\lower_level\referencePPO.pth,4,,6505.000000,3378.587227,4941.793614,17.000000,16.258518,5182.000000,432.000000
+std,referencePPO,trained_weights\lower_level\referencePPO.pth,4,,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+total,referencePPO,trained_weights\lower_level\referencePPO.pth,4,,,,,17.000000,16.258518,5182.000000,432.000000

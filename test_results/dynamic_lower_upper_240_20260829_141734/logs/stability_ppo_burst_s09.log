@@ -1,0 +1,36 @@
+C:\Users\123\anaconda3\envs\newest_environment\lib\site-packages\torch\cuda\__init__.py:61: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+-------------------- Dynamic FJSP HRL Evaluation --------------------
+[PPO-GATE] Loaded weights: trained_weights\high_level\hlgate_mix_stab_e16.pth
+[INFO] Skipping main cadence baseline simulation (disable_main_baseline=True).
+[Reschedule] Event ID=8 | Jobs=54 | Operations=209 | K=1 | MK=2054.00 | TD=495.44 | SolveTime=0.787s
+[Reschedule] Event ID=14 | Jobs=49 | Operations=163 | K=1 | MK=2356.00 | TD=786.57 | SolveTime=0.627s
+[Reschedule] Event ID=22 | Jobs=53 | Operations=177 | K=1 | MK=2917.00 | TD=610.33 | SolveTime=0.651s
+[Reschedule] Event ID=28 | Jobs=53 | Operations=181 | K=1 | MK=3343.00 | TD=188.32 | SolveTime=0.676s
+[Reschedule] Event ID=36 | Jobs=58 | Operations=225 | K=1 | MK=4034.00 | TD=170.89 | SolveTime=0.831s
+[Reschedule] Event ID=48 | Jobs=64 | Operations=204 | K=1 | MK=4763.00 | TD=331.68 | SolveTime=0.784s
+[Reschedule] Event ID=54 | Jobs=59 | Operations=176 | K=1 | MK=5115.00 | TD=614.77 | SolveTime=0.786s
+[Reschedule] Event ID=62 | Jobs=49 | Operations=155 | K=1 | MK=5646.00 | TD=473.73 | SolveTime=0.678s
+[Reschedule] Event ID=66 | Jobs=52 | Operations=148 | K=1 | MK=5785.00 | TD=250.15 | SolveTime=0.635s
+[Reschedule] Event ID=74 | Jobs=53 | Operations=159 | K=1 | MK=6244.00 | TD=1002.78 | SolveTime=0.746s
+[Reschedule] Event ID=78 | Jobs=58 | Operations=163 | K=1 | MK=6823.00 | TD=1452.92 | SolveTime=0.750s
+[Reschedule] Event ID=82 | Jobs=60 | Operations=166 | K=1 | MK=6856.00 | TD=1507.25 | SolveTime=0.756s
+[Reschedule] Event ID=90 | Jobs=52 | Operations=143 | K=1 | MK=7280.00 | TD=749.32 | SolveTime=0.645s
+[Reschedule] Event ID=94 | Jobs=46 | Operations=146 | K=1 | MK=7417.00 | TD=52.36 | SolveTime=0.672s
+[Reschedule] Event ID=102 | Jobs=53 | Operations=177 | K=1 | MK=8358.00 | TD=180.05 | SolveTime=0.827s
+[Reschedule] Event ID=106 | Jobs=50 | Operations=135 | K=1 | MK=8455.00 | TD=121.58 | SolveTime=0.594s
+[Reschedule] Event ID=112 | Jobs=34 | Operations=120 | K=1 | MK=8925.00 | TD=165.44 | SolveTime=0.551s
+[Reschedule] Event ID=114 | Jobs=36 | Operations=116 | K=1 | MK=8860.00 | TD=165.44 | SolveTime=0.515s
+[Reschedule] Event ID=118 | Jobs=41 | Operations=136 | K=1 | MK=9271.00 | TD=0.00 | SolveTime=0.620s
+[Reschedule] Event ID=124 | Jobs=34 | Operations=104 | K=1 | MK=9401.00 | TD=0.00 | SolveTime=0.490s
+[Reschedule] Event ID=132 | Jobs=31 | Operations=122 | K=1 | MK=9802.00 | TD=0.00 | SolveTime=0.521s
+[Reschedule] Event ID=138 | Jobs=28 | Operations=86 | K=1 | MK=10035.00 | TD=0.00 | SolveTime=0.378s
+[Reschedule] Event ID=144 | Jobs=31 | Operations=105 | K=1 | MK=10600.00 | TD=181.99 | SolveTime=0.487s
+[Reschedule] Event ID=148 | Jobs=26 | Operations=100 | K=1 | MK=10890.00 | TD=136.99 | SolveTime=0.418s
+[Reschedule] Event ID=156 | Jobs=20 | Operations=86 | K=1 | MK=11485.00 | TD=26.76 | SolveTime=0.369s
+[Reschedule] Event ID=160 | Jobs=24 | Operations=87 | K=1 | MK=11764.67 | TD=0.00 | SolveTime=0.456s
+[CSV Export] Env jobs: C:\Users\123\Desktop\李信翰\碩一\PPO_FJSP\FJSP-DRL-main_NO_GNN\test_results\dynamic_lower_upper_240_20260829_141734\runs\stability_ppo_burst_s09\20260829_153413_stability_ppo_burst_s09_seed009\stability_ppo_burst_s09_env_jobs.csv
+Run 01/1 env_seed=9 sample_seed=9 | MK=11764.668, TD=4539.648, Releases=27, Flip=2630, MCh=462, Elapsed=19.225s
+
+Sample x1 | MK mean/std: 11764.668/0.000, TD mean/std: 4539.648/0.000, Obj mean/std: 8152.158/0.000, Releases mean/std: 27.000/0.000, Flip mean/std: 2630.000/0.000, MCh mean/std: 462.000/0.000, Elapsed total: 19.225s (mean/std: 19.225/0.000s)
+Sample run CSV: C:\Users\123\Desktop\李信翰\碩一\PPO_FJSP\FJSP-DRL-main_NO_GNN\test_results\dynamic_lower_upper_240_20260829_141734\runs\stability_ppo_burst_s09\20260829_153413_stability_ppo_burst_s09_seed009\sample_runs_summary.csv

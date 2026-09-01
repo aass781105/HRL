@@ -1,0 +1,90 @@
+C:\Users\123\anaconda3\envs\newest_environment\lib\site-packages\torch\cuda\__init__.py:61: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+-------------------- Dynamic FJSP HRL Evaluation --------------------
+Adapted legacy checkpoint tensor actor.linears.0.weight: (512, 269) -> (512, 264)
+[INFO] Skipping main cadence baseline simulation (disable_main_baseline=True).
+[Reschedule] Event ID=2 | Jobs=52 | Operations=243 | K=1 | MK=1632.00 | TD=498.78 | SolveTime=1.006s
+[Reschedule] Event ID=4 | Jobs=54 | Operations=237 | K=1 | MK=1664.00 | TD=835.73 | SolveTime=1.035s
+[Reschedule] Event ID=6 | Jobs=56 | Operations=234 | K=1 | MK=1752.00 | TD=724.79 | SolveTime=0.983s
+[Reschedule] Event ID=8 | Jobs=54 | Operations=226 | K=1 | MK=1858.00 | TD=676.53 | SolveTime=0.982s
+[Reschedule] Event ID=10 | Jobs=53 | Operations=223 | K=1 | MK=1864.00 | TD=734.63 | SolveTime=1.052s
+[Reschedule] Event ID=12 | Jobs=52 | Operations=225 | K=1 | MK=1940.00 | TD=639.89 | SolveTime=1.121s
+[Reschedule] Event ID=14 | Jobs=51 | Operations=227 | K=1 | MK=1931.00 | TD=528.85 | SolveTime=1.154s
+[Reschedule] Event ID=16 | Jobs=50 | Operations=222 | K=1 | MK=1932.00 | TD=328.70 | SolveTime=1.049s
+[Reschedule] Event ID=18 | Jobs=48 | Operations=212 | K=1 | MK=2031.00 | TD=94.32 | SolveTime=1.005s
+[Reschedule] Event ID=20 | Jobs=50 | Operations=210 | K=1 | MK=2155.00 | TD=54.32 | SolveTime=1.041s
+[Reschedule] Event ID=22 | Jobs=49 | Operations=202 | K=1 | MK=2264.00 | TD=124.53 | SolveTime=1.010s
+[Reschedule] Event ID=24 | Jobs=50 | Operations=198 | K=1 | MK=2326.00 | TD=71.59 | SolveTime=0.944s
+[Reschedule] Event ID=26 | Jobs=52 | Operations=191 | K=1 | MK=2352.00 | TD=51.53 | SolveTime=0.917s
+[Reschedule] Event ID=28 | Jobs=54 | Operations=184 | K=1 | MK=2393.00 | TD=187.53 | SolveTime=0.896s
+[Reschedule] Event ID=30 | Jobs=55 | Operations=185 | K=1 | MK=2460.00 | TD=0.00 | SolveTime=0.942s
+[Reschedule] Event ID=32 | Jobs=55 | Operations=180 | K=1 | MK=2430.00 | TD=0.00 | SolveTime=0.891s
+[Reschedule] Event ID=34 | Jobs=57 | Operations=182 | K=1 | MK=2471.00 | TD=0.00 | SolveTime=0.874s
+[Reschedule] Event ID=36 | Jobs=59 | Operations=179 | K=1 | MK=2573.00 | TD=28.02 | SolveTime=0.893s
+[Reschedule] Event ID=38 | Jobs=60 | Operations=179 | K=1 | MK=2523.00 | TD=102.69 | SolveTime=0.876s
+[Reschedule] Event ID=40 | Jobs=58 | Operations=177 | K=1 | MK=2657.00 | TD=97.81 | SolveTime=0.827s
+[Reschedule] Event ID=42 | Jobs=57 | Operations=180 | K=1 | MK=2712.00 | TD=139.46 | SolveTime=0.870s
+[Reschedule] Event ID=44 | Jobs=59 | Operations=178 | K=1 | MK=2763.00 | TD=79.65 | SolveTime=0.891s
+[Reschedule] Event ID=46 | Jobs=60 | Operations=180 | K=1 | MK=2799.00 | TD=52.88 | SolveTime=0.832s
+[Reschedule] Event ID=48 | Jobs=62 | Operations=180 | K=1 | MK=2860.00 | TD=107.88 | SolveTime=0.894s
+[Reschedule] Event ID=50 | Jobs=62 | Operations=177 | K=1 | MK=2929.00 | TD=10.79 | SolveTime=0.871s
+[Reschedule] Event ID=52 | Jobs=60 | Operations=169 | K=1 | MK=2995.00 | TD=984.41 | SolveTime=0.787s
+[Reschedule] Event ID=54 | Jobs=58 | Operations=161 | K=1 | MK=3070.00 | TD=81.26 | SolveTime=0.822s
+[Reschedule] Event ID=56 | Jobs=58 | Operations=160 | K=1 | MK=3131.00 | TD=350.33 | SolveTime=0.754s
+[Reschedule] Event ID=58 | Jobs=54 | Operations=153 | K=1 | MK=3201.00 | TD=372.62 | SolveTime=0.747s
+[Reschedule] Event ID=60 | Jobs=55 | Operations=150 | K=1 | MK=3220.00 | TD=313.81 | SolveTime=0.790s
+[Reschedule] Event ID=62 | Jobs=56 | Operations=150 | K=1 | MK=3322.00 | TD=459.31 | SolveTime=0.734s
+[Reschedule] Event ID=64 | Jobs=57 | Operations=156 | K=1 | MK=3397.00 | TD=676.14 | SolveTime=0.734s
+[Reschedule] Event ID=66 | Jobs=58 | Operations=153 | K=1 | MK=3480.00 | TD=595.41 | SolveTime=0.749s
+[Reschedule] Event ID=68 | Jobs=58 | Operations=153 | K=1 | MK=3536.00 | TD=557.48 | SolveTime=0.725s
+[Reschedule] Event ID=70 | Jobs=57 | Operations=148 | K=1 | MK=3568.00 | TD=588.04 | SolveTime=0.763s
+[Reschedule] Event ID=72 | Jobs=56 | Operations=151 | K=1 | MK=3628.00 | TD=711.36 | SolveTime=0.757s
+[Reschedule] Event ID=74 | Jobs=54 | Operations=154 | K=1 | MK=3696.00 | TD=494.68 | SolveTime=0.725s
+[Reschedule] Event ID=76 | Jobs=52 | Operations=152 | K=1 | MK=3815.00 | TD=573.39 | SolveTime=0.751s
+[Reschedule] Event ID=78 | Jobs=54 | Operations=154 | K=1 | MK=3906.00 | TD=509.71 | SolveTime=0.791s
+[Reschedule] Event ID=80 | Jobs=52 | Operations=154 | K=1 | MK=3907.00 | TD=1544.22 | SolveTime=0.756s
+[Reschedule] Event ID=82 | Jobs=51 | Operations=153 | K=1 | MK=3986.00 | TD=932.69 | SolveTime=0.815s
+[Reschedule] Event ID=84 | Jobs=51 | Operations=153 | K=1 | MK=3997.00 | TD=1246.29 | SolveTime=0.768s
+[Reschedule] Event ID=86 | Jobs=51 | Operations=157 | K=1 | MK=4086.00 | TD=491.77 | SolveTime=0.743s
+[Reschedule] Event ID=88 | Jobs=49 | Operations=152 | K=1 | MK=4177.00 | TD=445.92 | SolveTime=0.752s
+[Reschedule] Event ID=90 | Jobs=51 | Operations=150 | K=1 | MK=4327.00 | TD=384.45 | SolveTime=0.722s
+[Reschedule] Event ID=92 | Jobs=51 | Operations=149 | K=1 | MK=4299.00 | TD=567.74 | SolveTime=0.686s
+[Reschedule] Event ID=94 | Jobs=53 | Operations=149 | K=1 | MK=4381.00 | TD=720.92 | SolveTime=0.746s
+[Reschedule] Event ID=96 | Jobs=49 | Operations=150 | K=1 | MK=4382.00 | TD=583.22 | SolveTime=0.790s
+[Reschedule] Event ID=98 | Jobs=49 | Operations=150 | K=1 | MK=4469.00 | TD=646.95 | SolveTime=0.751s
+[Reschedule] Event ID=100 | Jobs=50 | Operations=153 | K=1 | MK=4479.00 | TD=688.08 | SolveTime=0.719s
+[Reschedule] Event ID=102 | Jobs=52 | Operations=148 | K=1 | MK=4536.00 | TD=743.39 | SolveTime=0.706s
+[Reschedule] Event ID=104 | Jobs=50 | Operations=144 | K=1 | MK=4601.00 | TD=944.22 | SolveTime=0.693s
+[Reschedule] Event ID=106 | Jobs=50 | Operations=147 | K=1 | MK=4675.00 | TD=715.69 | SolveTime=0.749s
+[Reschedule] Event ID=108 | Jobs=50 | Operations=145 | K=1 | MK=4788.00 | TD=688.61 | SolveTime=0.668s
+[Reschedule] Event ID=110 | Jobs=50 | Operations=146 | K=1 | MK=4774.00 | TD=466.35 | SolveTime=0.677s
+[Reschedule] Event ID=112 | Jobs=50 | Operations=142 | K=1 | MK=4870.00 | TD=391.76 | SolveTime=0.720s
+[Reschedule] Event ID=114 | Jobs=51 | Operations=144 | K=1 | MK=4946.00 | TD=4.07 | SolveTime=0.723s
+[Reschedule] Event ID=116 | Jobs=52 | Operations=143 | K=1 | MK=5018.00 | TD=545.88 | SolveTime=0.664s
+[Reschedule] Event ID=118 | Jobs=50 | Operations=139 | K=1 | MK=5123.00 | TD=554.48 | SolveTime=0.770s
+[Reschedule] Event ID=120 | Jobs=52 | Operations=138 | K=1 | MK=5151.00 | TD=746.51 | SolveTime=0.688s
+[Reschedule] Event ID=122 | Jobs=54 | Operations=139 | K=1 | MK=5228.00 | TD=205.12 | SolveTime=0.655s
+[Reschedule] Event ID=124 | Jobs=55 | Operations=140 | K=1 | MK=5277.00 | TD=251.00 | SolveTime=0.730s
+[Reschedule] Event ID=126 | Jobs=56 | Operations=133 | K=1 | MK=5309.00 | TD=258.36 | SolveTime=0.646s
+[Reschedule] Event ID=128 | Jobs=56 | Operations=130 | K=1 | MK=5379.00 | TD=566.55 | SolveTime=0.623s
+[Reschedule] Event ID=130 | Jobs=54 | Operations=134 | K=1 | MK=5492.00 | TD=635.54 | SolveTime=0.673s
+[Reschedule] Event ID=132 | Jobs=53 | Operations=133 | K=1 | MK=5521.00 | TD=619.89 | SolveTime=0.668s
+[Reschedule] Event ID=134 | Jobs=54 | Operations=132 | K=1 | MK=5559.00 | TD=570.16 | SolveTime=0.630s
+[Reschedule] Event ID=136 | Jobs=56 | Operations=136 | K=1 | MK=5583.00 | TD=295.89 | SolveTime=0.694s
+[Reschedule] Event ID=138 | Jobs=58 | Operations=132 | K=1 | MK=5639.00 | TD=237.18 | SolveTime=0.650s
+[Reschedule] Event ID=140 | Jobs=57 | Operations=128 | K=1 | MK=5730.00 | TD=424.87 | SolveTime=0.654s
+[Reschedule] Event ID=142 | Jobs=57 | Operations=126 | K=1 | MK=5800.00 | TD=369.36 | SolveTime=0.628s
+[Reschedule] Event ID=144 | Jobs=56 | Operations=124 | K=1 | MK=5806.00 | TD=288.17 | SolveTime=0.602s
+[Reschedule] Event ID=146 | Jobs=57 | Operations=124 | K=1 | MK=5868.00 | TD=468.56 | SolveTime=0.556s
+[Reschedule] Event ID=148 | Jobs=56 | Operations=124 | K=1 | MK=5932.00 | TD=657.43 | SolveTime=0.566s
+[Reschedule] Event ID=150 | Jobs=55 | Operations=120 | K=1 | MK=6025.00 | TD=1130.51 | SolveTime=0.621s
+[Reschedule] Event ID=152 | Jobs=55 | Operations=126 | K=1 | MK=6108.00 | TD=1239.96 | SolveTime=0.674s
+[Reschedule] Event ID=154 | Jobs=56 | Operations=123 | K=1 | MK=6150.00 | TD=1359.05 | SolveTime=0.555s
+[Reschedule] Event ID=156 | Jobs=56 | Operations=124 | K=1 | MK=6226.00 | TD=793.08 | SolveTime=0.628s
+[Reschedule] Event ID=158 | Jobs=56 | Operations=123 | K=1 | MK=6296.00 | TD=661.38 | SolveTime=0.617s
+[Reschedule] Event ID=160 | Jobs=56 | Operations=124 | K=1 | MK=6347.00 | TD=717.63 | SolveTime=0.646s
+[CSV Export] Env jobs: plots/global\20260826_110636_stabilityPPO_mch2_urgent_seed03_seed003\stabilityPPO_mch2_urgent_seed03_env_jobs.csv
+Run 01/1 env_seed=3 sample_seed=3 | MK=6347.000, TD=2436.099, Releases=81, Flip=11673, MCh=1329, Elapsed=65.456s
+
+Sample x1 | MK mean/std: 6347.000/0.000, TD mean/std: 2436.099/0.000, Obj mean/std: 4391.550/0.000, Releases mean/std: 81.000/0.000, Flip mean/std: 11673.000/0.000, MCh mean/std: 1329.000/0.000, Elapsed total: 65.456s (mean/std: 65.456/0.000s)
+Sample run CSV: plots/global\20260826_110636_stabilityPPO_mch2_urgent_seed03_seed003\sample_runs_summary.csv

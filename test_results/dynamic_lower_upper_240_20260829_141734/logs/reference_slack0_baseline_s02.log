@@ -1,0 +1,23 @@
+C:\Users\123\anaconda3\envs\newest_environment\lib\site-packages\torch\cuda\__init__.py:61: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+-------------------- Dynamic FJSP HRL Evaluation --------------------
+[INFO] Skipping main cadence baseline simulation (disable_main_baseline=True).
+[Reschedule] Event ID=12 | Jobs=55 | Operations=239 | K=1 | MK=2087.00 | TD=116.94 | SolveTime=0.868s
+[Reschedule] Event ID=20 | Jobs=54 | Operations=237 | K=1 | MK=2244.00 | TD=320.32 | SolveTime=0.885s
+[Reschedule] Event ID=30 | Jobs=59 | Operations=240 | K=1 | MK=2600.00 | TD=371.18 | SolveTime=0.916s
+[Reschedule] Event ID=44 | Jobs=56 | Operations=232 | K=1 | MK=3018.00 | TD=0.00 | SolveTime=0.851s
+[Reschedule] Event ID=54 | Jobs=57 | Operations=225 | K=1 | MK=3584.00 | TD=509.15 | SolveTime=0.879s
+[Reschedule] Event ID=64 | Jobs=57 | Operations=224 | K=1 | MK=3990.00 | TD=1123.89 | SolveTime=0.930s
+[Reschedule] Event ID=72 | Jobs=53 | Operations=221 | K=1 | MK=4149.00 | TD=2254.18 | SolveTime=0.949s
+[Reschedule] Event ID=92 | Jobs=50 | Operations=231 | K=1 | MK=4756.00 | TD=644.16 | SolveTime=0.952s
+[Reschedule] Event ID=106 | Jobs=51 | Operations=236 | K=1 | MK=5204.00 | TD=336.22 | SolveTime=1.036s
+[Reschedule] Event ID=114 | Jobs=54 | Operations=239 | K=1 | MK=5438.00 | TD=368.65 | SolveTime=1.050s
+[Reschedule] Event ID=128 | Jobs=56 | Operations=244 | K=1 | MK=5899.00 | TD=185.33 | SolveTime=1.076s
+[Reschedule] Event ID=138 | Jobs=59 | Operations=234 | K=1 | MK=6184.00 | TD=142.43 | SolveTime=1.036s
+[Reschedule] Event ID=152 | Jobs=54 | Operations=242 | K=1 | MK=6801.00 | TD=475.45 | SolveTime=1.074s
+[Reschedule] Event ID=160 | Jobs=58 | Operations=242 | K=1 | MK=6983.00 | TD=259.31 | SolveTime=1.055s
+[CSV Export] Env jobs: C:\Users\123\Desktop\李信翰\碩一\PPO_FJSP\FJSP-DRL-main_NO_GNN\test_results\dynamic_lower_upper_240_20260829_141734\runs\reference_slack0_baseline_s02\20260829_151531_reference_slack0_baseline_s02_seed002\reference_slack0_baseline_s02_env_jobs.csv
+Run 01/1 env_seed=2 sample_seed=2 | MK=6983.000, TD=3947.488, Releases=15, Flip=3672, MCh=433, Elapsed=16.123s
+
+Sample x1 | MK mean/std: 6983.000/0.000, TD mean/std: 3947.488/0.000, Obj mean/std: 5465.244/0.000, Releases mean/std: 15.000/0.000, Flip mean/std: 3672.000/0.000, MCh mean/std: 433.000/0.000, Elapsed total: 16.123s (mean/std: 16.123/0.000s)
+Sample run CSV: C:\Users\123\Desktop\李信翰\碩一\PPO_FJSP\FJSP-DRL-main_NO_GNN\test_results\dynamic_lower_upper_240_20260829_141734\runs\reference_slack0_baseline_s02\20260829_151531_reference_slack0_baseline_s02_seed002\sample_runs_summary.csv
