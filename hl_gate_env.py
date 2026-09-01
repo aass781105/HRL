@@ -186,11 +186,12 @@ def compute_cadence_baseline_for_seed(
     event_horizon: int,
     init_jobs: int,
     cadence: int = 1,
+    scenario: Optional[str] = None,
 ) -> Dict[str, float]:
     setup_seed(int(instance_seed))
     setattr(configs, "ll_eval_action_selection", "greedy")
     rng = np.random.default_rng(int(instance_seed))
-    scenario = resolve_hl_env_scenario(configs, rng)
+    scenario = str(scenario).strip().lower() if scenario else resolve_hl_env_scenario(configs, rng)
     base_cfg = scenario_config(configs, scenario)
     gen = EventBurstGenerator(
         SD2_instance_generator,
@@ -267,13 +268,20 @@ class HLGateEnv(gym.Env):
                  burst_K: int = 10,
                  event_horizon: int = 200,
                  init_jobs: int = 0,
-                 obs_buffer_cap: Optional[int] = None):
+                 obs_buffer_cap: Optional[int] = None,
+                 scenario_slot: Optional[int] = None,
+                 scenario_override: Optional[str] = None):
         super().__init__()
         self.M = int(n_machines)
         self.interarrival_mean = float(interarrival_mean)
         self.burst_K = int(burst_K)
         self.event_horizon = int(event_horizon)
         self.init_jobs = int(init_jobs)
+        self.scenario_slot = None if scenario_slot is None else int(scenario_slot)
+        self.scenario_override = (
+            str(scenario_override).strip().lower() if scenario_override is not None else None
+        )
+        self.resolved_hl_env_scenario = ""
         self.mean_pt = (float(configs.low) + float(configs.high)) / 2.0
         self.time_scale = self.mean_pt
         self.reward_base_scale = self.mean_pt
@@ -414,11 +422,15 @@ class HLGateEnv(gym.Env):
             self.gen, self.orch, self.all_job_due_dates, self.t_next
         )
 
-    def _build_simulation(self, instance_seed: int):
+    def _build_simulation(self, instance_seed: int, scenario_index: Optional[int] = None):
         setup_seed(int(instance_seed))
         setattr(configs, "ll_eval_action_selection", "greedy")
         rng = np.random.default_rng(int(instance_seed))
-        scenario = resolve_hl_env_scenario(configs, rng)
+        if self.scenario_override:
+            scenario = self.scenario_override
+        else:
+            scenario = resolve_hl_env_scenario(configs, rng, scenario_index=scenario_index)
+        self.resolved_hl_env_scenario = str(scenario).strip().lower()
         base_cfg = scenario_config(configs, scenario)
         gen = EventBurstGenerator(
             SD2_instance_generator,
@@ -452,7 +464,7 @@ class HLGateEnv(gym.Env):
             int(self.event_horizon),
             float(self.interarrival_mean),
             int(self.burst_K),
-            str(getattr(configs, "hl_env_scenario", "baseline")),
+            str(getattr(self, "resolved_hl_env_scenario", getattr(configs, "hl_env_scenario", "baseline"))),
             str(getattr(configs, "hl_burst_size_mode", "fixed")),
             int(getattr(configs, "hl_burst_size_low", 1)),
             int(getattr(configs, "hl_burst_size_high", 5)),
@@ -505,6 +517,7 @@ class HLGateEnv(gym.Env):
             event_horizon=int(self.event_horizon),
             init_jobs=int(self.init_jobs),
             cadence=int(event_cadence),
+            scenario=str(getattr(self, "resolved_hl_env_scenario", getattr(configs, "hl_env_scenario", "baseline"))),
         )
         result = {
             "td": float(baseline["td"]),
@@ -647,6 +660,10 @@ class HLGateEnv(gym.Env):
         episodes_per_instance = max(1, int(getattr(configs, "hl_ppo_instance_episodes", 10)))
         episode_counter = int(self.internal_episode_counter)
         instance_seed = int(self.master_seed + (episode_counter // episodes_per_instance))
+        instance_index = episode_counter // episodes_per_instance
+        scenario_index = None
+        if self.scenario_slot is not None and str(getattr(configs, "hl_env_scenario", "baseline")).strip().lower() == "mixed_base_urgent_burst":
+            scenario_index = int(self.scenario_slot) + int(instance_index)
         if count_episode:
             self.internal_episode_counter += 1
         self.instance_seed = int(instance_seed)
@@ -654,7 +671,10 @@ class HLGateEnv(gym.Env):
         # Call super().reset for Gymnasium compliance (manages self.np_random)
         super().reset(seed=instance_seed)
         
-        _, self.gen, self.orch, self.all_job_due_dates, self.t_now, self.t_next, self.release_count = self._build_simulation(instance_seed)
+        _, self.gen, self.orch, self.all_job_due_dates, self.t_now, self.t_next, self.release_count = self._build_simulation(
+            instance_seed,
+            scenario_index=scenario_index,
+        )
         self.episode_tardiness, self.events_done = 0.0, 0
         self.agent_release_count = 0
         setattr(configs, "ll_eval_action_selection", "greedy")
@@ -685,7 +705,11 @@ class HLGateEnv(gym.Env):
             if done:
                 break
 
-        return self._observe(), {"t_now": self.t_now, "instance_seed": instance_seed}
+        return self._observe(), {
+            "t_now": self.t_now,
+            "instance_seed": instance_seed,
+            "hl_scenario": self.resolved_hl_env_scenario,
+        }
 
     def step(self, action: int):
         K = int(getattr(configs, "hl_gate_decision_interval", 1))

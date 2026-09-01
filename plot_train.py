@@ -25,6 +25,20 @@ NUM = r"-?\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?"
 PAIR_RE = re.compile(r"\[\s*(" + NUM + r")\s*,\s*(" + NUM + r")\s*\]")
 NUM_LIST_RE = re.compile(NUM)
 
+
+def _center_twin_axes_at_zero(ax, ax_r):
+    """Make zero appear at the same vertical position on both y-axes."""
+    left_min, left_max = ax.get_ylim()
+    right_min, right_max = ax_r.get_ylim()
+    left_limit = max(abs(left_min), abs(left_max))
+    right_limit = max(abs(right_min), abs(right_max))
+    if not np.isfinite(left_limit) or left_limit <= 0:
+        left_limit = 1.0
+    if not np.isfinite(right_limit) or right_limit <= 0:
+        right_limit = 1.0
+    ax.set_ylim(-left_limit, left_limit)
+    ax_r.set_ylim(-right_limit, right_limit)
+
 def parse_content(text: str) -> Union[List[Tuple[float,float]], List[float]]:
     # ... (Keep existing parse logic) ...
     text = text.strip()
@@ -670,6 +684,12 @@ def parse_stability_reward_log(reward_file: Path):
     """
     Parses reward_*.txt for stability fine-tuning runs.
     Extracts step-level loss, reward, shares, and train metrics.
+
+    The stability trainer has emitted two formats over time:
+    1. The pipe-delimited ``Update 1/1000 | ...`` format.
+    2. The comma-delimited ``update=1,...`` format used by the detailed log.
+    Keep both parsers here so plotting an existing run never requires a
+    retraining pass.
     """
     if not reward_file.exists():
         return None
@@ -690,35 +710,82 @@ def parse_stability_reward_log(reward_file: Path):
     train_mchs = []
     train_mch_rates = []
 
-    pattern = re.compile(
-        r"Update\s+(\d+)/\d+\s+\|\s+R:\s*([-\d.]+)\s+\|\s+Loss:\s*([-\d.]+)\s+\|\s+V-Loss:\s*([-\d.]+)\s+\|\s+"
-        r"MK_r:\s*([-\d.]+)%\s+\|\s+TD_r:\s*([-\d.]+)%\s+\|\s+OD_r:\s*([-\d.]+)%\s+\|\s+"
-        r"FlipR:\s*([-\d.]+)%\s+\|\s+MChgR:\s*([-\d.]+)%\s+\|\s+"
-        r"Train MK:\s*([-\d.]+)\s+\|\s+Train TD:\s*([-\d.]+)\s+\|\s+"
-        r"Flip:\s*([-\d.]+)\s*\(\s*([-\d.]+)%\)\s+\|\s+"
-        r"MChg:\s*([-\d.]+)\s*\(\s*([-\d.]+)%\)"
+    pipe_pattern = re.compile(
+        r"Update\s+(?P<update>\d+)/\d+\s+\|\s+R:\s*(?P<reward>" + NUM + r")\s+\|\s+"
+        r"Loss:\s*(?P<loss>" + NUM + r")\s+\|\s+V-Loss:\s*(?P<v_loss>" + NUM + r")\s+\|\s+"
+        r"(?:.*?\|\s+)?"
+        r"MK_r:\s*(?P<mk_share>" + NUM + r")%\s+\|\s+TD_r:\s*(?P<td_share>" + NUM + r")%\s+\|\s+"
+        r"OD_r:\s*(?P<od_share>" + NUM + r")%\s+\|\s+"
+        r"FlipR:\s*(?P<flip_share>" + NUM + r")%\s+\|\s+"
+        r"MChgR:\s*(?P<mchg_share>" + NUM + r")%\s+\|\s+"
+        r"Train MK:\s*(?P<train_mk>" + NUM + r")\s+\|\s+"
+        r"Train TD:\s*(?P<train_td>" + NUM + r")\s+\|\s+"
+        r"Flip:\s*(?P<train_flip>" + NUM + r")\s*\(\s*(?P<train_flip_rate>" + NUM + r")%\)\s+\|\s+"
+        r"MChg:\s*(?P<train_mch>" + NUM + r")\s*\(\s*(?P<train_mch_rate>" + NUM + r")%\)"
     )
+
+    def parse_key_value_update(line):
+        """Parse the comma-delimited update records in detailed logs."""
+        if not line.lstrip().startswith("update="):
+            return None
+
+        fields = {}
+        for item in line.strip().split(","):
+            if "=" not in item:
+                continue
+            key, value = item.split("=", 1)
+            fields[key.strip()] = value.strip()
+
+        try:
+            # Detailed logs store shares/rates in [0, 1]; plots use percent.
+            return {
+                "update": int(fields["update"]),
+                "reward": float(fields["reward"]),
+                "loss": float(fields["loss"]),
+                "v_loss": float(fields["v_loss"]),
+                "mk_share": float(fields["mk_share"]) * 100.0,
+                "td_share": float(fields["td_share"]) * 100.0,
+                "od_share": float(fields["od_share"]) * 100.0,
+                "flip_share": float(fields["flip_stability_share"]) * 100.0,
+                "mchg_share": float(fields["machine_change_stability_share"]) * 100.0,
+                "train_mk": float(fields["train_makespan"]),
+                "train_td": float(fields["train_tardiness"]),
+                "train_flip": float(fields["flip_count"]),
+                "train_flip_rate": float(fields["flip_rate"]) * 100.0,
+                "train_mch": float(fields["machine_change_count"]),
+                "train_mch_rate": float(fields["machine_change_rate"]) * 100.0,
+            }
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    def append_record(record):
+        updates.append(record["update"])
+        rewards.append(record["reward"])
+        losses.append(record["loss"])
+        v_losses.append(record["v_loss"])
+        mk_shares.append(record["mk_share"])
+        td_shares.append(record["td_share"])
+        od_shares.append(record["od_share"])
+        flip_shares.append(record["flip_share"])
+        mchg_shares.append(record["mchg_share"])
+        train_mks.append(record["train_mk"])
+        train_tds.append(record["train_td"])
+        train_flips.append(record["train_flip"])
+        train_flip_rates.append(record["train_flip_rate"])
+        train_mchs.append(record["train_mch"])
+        train_mch_rates.append(record["train_mch_rate"])
 
     with open(reward_file, "r", encoding="utf-8", errors="ignore") as f:
         for line in f:
-            m = pattern.search(line)
+            record = parse_key_value_update(line)
+            if record is not None:
+                append_record(record)
+                continue
+
+            m = pipe_pattern.search(line)
             if m:
-                u, r, l, vl, mkr, tdr, odr, fr, mr, t_mk, t_td, t_flip, t_frate, t_mch, t_mrate = m.groups()
-                updates.append(int(u))
-                rewards.append(float(r))
-                losses.append(float(l))
-                v_losses.append(float(vl))
-                mk_shares.append(float(mkr))
-                td_shares.append(float(tdr))
-                od_shares.append(float(odr))
-                flip_shares.append(float(fr))
-                mchg_shares.append(float(mr))
-                train_mks.append(float(t_mk))
-                train_tds.append(float(t_td))
-                train_flips.append(float(t_flip))
-                train_flip_rates.append(float(t_frate))
-                train_mchs.append(float(t_mch))
-                train_mch_rates.append(float(t_mrate))
+                append_record({key: (int(value) if key == "update" else float(value))
+                               for key, value in m.groupdict().items()})
 
     if not updates:
         return None
@@ -750,18 +817,28 @@ def parse_stability_detailed_log(detailed_file: Path):
     if not detailed_file.exists():
         return None
 
-    val_by_update = {}
+    val_by_group = {
+        "reschedule": {},
+        "fresh": {},
+    }
     with open(detailed_file, "r", encoding="utf-8", errors="ignore") as f:
         for line in f:
             line = line.strip()
             if line.startswith("validation_group="):
                 parts = dict(p.split("=", 1) for p in line.split(",") if "=" in p)
+                group_name = parts.get("validation_group", "").lower()
+                if group_name.startswith("reschedule_"):
+                    group_key = "reschedule"
+                elif group_name.startswith("fresh_"):
+                    group_key = "fresh"
+                else:
+                    continue
                 try:
                     u = int(parts.get("update", 0))
-                    if u not in val_by_update:
-                        val_by_update[u] = []
-                    val_by_update[u].append({
-                        "group": parts.get("validation_group"),
+                    if u not in val_by_group[group_key]:
+                        val_by_group[group_key][u] = []
+                    val_by_group[group_key][u].append({
+                        "group": group_name,
                         "mk": float(parts.get("mk", 0.0)),
                         "td": float(parts.get("td", 0.0)),
                         "obj": float(parts.get("obj", 0.0)),
@@ -773,19 +850,61 @@ def parse_stability_detailed_log(detailed_file: Path):
                 except Exception:
                     continue
 
-    if not val_by_update:
+    if not any(val_by_group[group] for group in val_by_group):
         return None
 
-    sorted_updates = sorted(val_by_update.keys())
+    sorted_updates = sorted({u for group in val_by_group.values() for u in group})
+
+    def aggregate(group_data):
+        def mean_metric(metric):
+            return np.array([
+                np.mean([item[metric] for item in group_data.get(u, [])])
+                if group_data.get(u) else np.nan
+                for u in sorted_updates
+            ])
+
+        return {
+            "mks": mean_metric("mk"),
+            "tds": mean_metric("td"),
+            "objs": mean_metric("obj"),
+            "flips": mean_metric("flip"),
+            "flip_rates": mean_metric("flip_rate"),
+            "mchs": mean_metric("mch"),
+            "mch_rates": mean_metric("mch_rate"),
+        }
+
+    reschedule = aggregate(val_by_group["reschedule"])
+    fresh = aggregate(val_by_group["fresh"])
+    all_by_update = {}
+    for group_data in val_by_group.values():
+        for update, records in group_data.items():
+            all_by_update.setdefault(update, []).extend(records)
+    combined = aggregate(all_by_update)
+
     val_data = {
         "updates": np.array(sorted_updates),
-        "val_mks": np.array([np.mean([x["mk"] for x in val_by_update[u]]) for u in sorted_updates]),
-        "val_tds": np.array([np.mean([x["td"] for x in val_by_update[u]]) for u in sorted_updates]),
-        "val_objs": np.array([np.mean([x["obj"] for x in val_by_update[u]]) for u in sorted_updates]),
-        "val_flips": np.array([np.mean([x["flip"] for x in val_by_update[u]]) for u in sorted_updates]),
-        "val_flip_rates": np.array([np.mean([x["flip_rate"] for x in val_by_update[u]]) for u in sorted_updates]),
-        "val_mchs": np.array([np.mean([x["mch"] for x in val_by_update[u]]) for u in sorted_updates]),
-        "val_mch_rates": np.array([np.mean([x["mch_rate"] for x in val_by_update[u]]) for u in sorted_updates]),
+        # Keep combined fields for existing comparison plots.
+        "val_mks": combined["mks"],
+        "val_tds": combined["tds"],
+        "val_objs": combined["objs"],
+        "val_flips": combined["flips"],
+        "val_flip_rates": combined["flip_rates"],
+        "val_mchs": combined["mchs"],
+        "val_mch_rates": combined["mch_rates"],
+        "reschedule_mks": reschedule["mks"],
+        "reschedule_tds": reschedule["tds"],
+        "reschedule_objs": reschedule["objs"],
+        "reschedule_flips": reschedule["flips"],
+        "reschedule_flip_rates": reschedule["flip_rates"],
+        "reschedule_mchs": reschedule["mchs"],
+        "reschedule_mch_rates": reschedule["mch_rates"],
+        "fresh_mks": fresh["mks"],
+        "fresh_tds": fresh["tds"],
+        "fresh_objs": fresh["objs"],
+        "fresh_flips": fresh["flips"],
+        "fresh_flip_rates": fresh["flip_rates"],
+        "fresh_mchs": fresh["mchs"],
+        "fresh_mch_rates": fresh["mch_rates"],
     }
     return val_data
 
@@ -807,6 +926,11 @@ def plot_stability_finetune_results(model_name: str = None, log_dir: Path = None
     detailed_file = log_dir / f"detailed_reward_{model_name}.txt"
 
     train_data = parse_stability_reward_log(reward_file)
+    # Some runs keep the richer key-value training records only in the
+    # detailed log. Reuse them when the compact reward log has no parseable
+    # update lines instead of reporting empty training plots.
+    if train_data is None:
+        train_data = parse_stability_reward_log(detailed_file)
     val_data = parse_stability_detailed_log(detailed_file)
 
     if train_data is None and val_data is None:
@@ -833,6 +957,7 @@ def plot_stability_finetune_results(model_name: str = None, log_dir: Path = None
         l2 = ax_r.plot(u, train_data["v_losses"], color="#d62728", linewidth=lw, linestyle="--", label="Value Loss (V-Loss)")
         ax_r.set_ylabel("Value Loss", color="#d62728")
         ax_r.tick_params(axis="y", labelcolor="#d62728")
+        _center_twin_axes_at_zero(ax, ax_r)
 
         lns = l1 + l2
         ax.legend(lns, [l.get_label() for l in lns], loc="upper right")
@@ -868,26 +993,26 @@ def plot_stability_finetune_results(model_name: str = None, log_dir: Path = None
     else:
         ax.text(0.5, 0.5, "No Train Data", ha="center", va="center")
 
-    # 4. Train MK vs Train TD
+    # 4. Fresh validation MK & TD
     ax = axes[1, 1]
-    ax.set_title("4. Train Makespan vs. Tardiness", fontsize=13, fontweight="bold")
-    if train_data:
-        u = train_data["updates"]
-        l1 = ax.plot(u, train_data["train_mks"], color="#1f77b4", linewidth=lw, label="Train Makespan")
+    ax.set_title("4. Validation (Fresh): MK & TD", fontsize=13, fontweight="bold")
+    if val_data and np.isfinite(val_data["fresh_mks"]).any():
+        u = val_data["updates"]
+        l1 = ax.plot(u, val_data["fresh_mks"], color="#1f77b4", marker="o", markersize=3, linewidth=lw, label="Fresh MK")
         ax.set_xlabel("Updates")
         ax.set_ylabel("Makespan", color="#1f77b4")
         ax.tick_params(axis="y", labelcolor="#1f77b4")
         ax.grid(True, linestyle="--", alpha=0.5)
 
         ax_r = ax.twinx()
-        l2 = ax_r.plot(u, train_data["train_tds"], color="#ff7f0e", linewidth=lw, linestyle="--", label="Train Tardiness")
-        ax_r.set_ylabel("Tardiness", color="#ff7f0e")
-        ax_r.tick_params(axis="y", labelcolor="#ff7f0e")
+        l2 = ax_r.plot(u, val_data["fresh_tds"], color="#d62728", marker="^", markersize=3, linewidth=lw, linestyle="--", label="Fresh TD")
+        ax_r.set_ylabel("Tardiness", color="#d62728")
+        ax_r.tick_params(axis="y", labelcolor="#d62728")
 
         lns = l1 + l2
-        ax.legend(lns, [l.get_label() for l in lns], loc="upper right")
+        ax.legend(lns, [l.get_label() for l in lns], loc="upper right", fontsize=8)
     else:
-        ax.text(0.5, 0.5, "No Train Data", ha="center", va="center")
+        ax.text(0.5, 0.5, "No Fresh Validation Data", ha="center", va="center")
 
     # 5. Train Flip & MChg
     ax = axes[2, 0]
@@ -910,41 +1035,40 @@ def plot_stability_finetune_results(model_name: str = None, log_dir: Path = None
     else:
         ax.text(0.5, 0.5, "No Train Data", ha="center", va="center")
 
-    # 6. Validation MK & TD & Objective
+    # 6. Reschedule validation MK & TD
     ax = axes[2, 1]
-    ax.set_title("6. Validation: MK, TD & Objective (0.5MK+0.5TD)", fontsize=13, fontweight="bold")
-    if val_data:
+    ax.set_title("6. Validation (Reschedule): MK & TD", fontsize=13, fontweight="bold")
+    if val_data and np.isfinite(val_data["reschedule_mks"]).any():
         u = val_data["updates"]
-        l1 = ax.plot(u, val_data["val_mks"], color="#2ca02c", marker="o", markersize=3, linewidth=lw, label="Val Makespan")
-        l2 = ax.plot(u, val_data["val_objs"], color="#1f77b4", marker="s", markersize=3, linewidth=lw, linestyle=":", label="Val Obj (0.5MK+0.5TD)")
+        l1 = ax.plot(u, val_data["reschedule_mks"], color="#2ca02c", marker="o", markersize=3, linewidth=lw, label="Reschedule MK")
         ax.set_xlabel("Validation Updates")
-        ax.set_ylabel("MK / Objective", color="#1f77b4")
-        ax.tick_params(axis="y", labelcolor="#1f77b4")
+        ax.set_ylabel("Makespan", color="#2ca02c")
+        ax.tick_params(axis="y", labelcolor="#2ca02c")
         ax.grid(True, linestyle="--", alpha=0.5)
 
         ax_r = ax.twinx()
-        l3 = ax_r.plot(u, val_data["val_tds"], color="#d62728", marker="^", markersize=3, linewidth=lw, linestyle="--", label="Val Tardiness")
+        l2 = ax_r.plot(u, val_data["reschedule_tds"], color="#d62728", marker="^", markersize=3, linewidth=lw, linestyle="--", label="Reschedule TD")
         ax_r.set_ylabel("Tardiness", color="#d62728")
         ax_r.tick_params(axis="y", labelcolor="#d62728")
 
-        lns = l1 + l2 + l3
-        ax.legend(lns, [l.get_label() for l in lns], loc="upper right")
+        lns = l1 + l2
+        ax.legend(lns, [l.get_label() for l in lns], loc="upper right", fontsize=8)
     else:
-        ax.text(0.5, 0.5, "No Validation Data", ha="center", va="center")
+        ax.text(0.5, 0.5, "No Reschedule Validation Data", ha="center", va="center")
 
-    # 7. Validation Flip Count & Rate (%)
+    # 7. Validation Flip Count & Rate (%) - Reschedule only
     ax = axes[3, 0]
-    ax.set_title("7. Validation: Sequence Flip Count & Rate (%)", fontsize=13, fontweight="bold")
-    if val_data:
+    ax.set_title("7. Validation (Reschedule Only): Sequence Flip Count & Rate (%)", fontsize=13, fontweight="bold")
+    if val_data and np.isfinite(val_data["reschedule_flips"]).any():
         u = val_data["updates"]
-        l1 = ax.plot(u, val_data["val_flips"], color="#9467bd", marker="o", markersize=3, linewidth=lw, label="Val Flip Count")
+        l1 = ax.plot(u, val_data["reschedule_flips"], color="#9467bd", marker="o", markersize=3, linewidth=lw, label="Reschedule Flip Count")
         ax.set_xlabel("Validation Updates")
         ax.set_ylabel("Flip Count", color="#9467bd")
         ax.tick_params(axis="y", labelcolor="#9467bd")
         ax.grid(True, linestyle="--", alpha=0.5)
 
         ax_r = ax.twinx()
-        l2 = ax_r.plot(u, val_data["val_flip_rates"], color="#9467bd", marker="x", markersize=3, linewidth=lw, linestyle=":", label="Val Flip Rate (%)")
+        l2 = ax_r.plot(u, val_data["reschedule_flip_rates"], color="#9467bd", marker="x", markersize=3, linewidth=lw, linestyle=":", label="Reschedule Flip Rate (%)")
         ax_r.set_ylabel("Flip Rate (%)", color="#9467bd")
         ax_r.tick_params(axis="y", labelcolor="#9467bd")
 
@@ -953,19 +1077,19 @@ def plot_stability_finetune_results(model_name: str = None, log_dir: Path = None
     else:
         ax.text(0.5, 0.5, "No Validation Data", ha="center", va="center")
 
-    # 8. Validation Machine Change Count & Rate (%)
+    # 8. Validation Machine Change Count & Rate (%) - Reschedule only
     ax = axes[3, 1]
-    ax.set_title("8. Validation: Machine Change Count & Rate (%)", fontsize=13, fontweight="bold")
-    if val_data:
+    ax.set_title("8. Validation (Reschedule Only): Machine Change Count & Rate (%)", fontsize=13, fontweight="bold")
+    if val_data and np.isfinite(val_data["reschedule_mchs"]).any():
         u = val_data["updates"]
-        l1 = ax.plot(u, val_data["val_mchs"], color="#8c564b", marker="o", markersize=3, linewidth=lw, label="Val MChg Count")
+        l1 = ax.plot(u, val_data["reschedule_mchs"], color="#8c564b", marker="o", markersize=3, linewidth=lw, label="Reschedule MChg Count")
         ax.set_xlabel("Validation Updates")
         ax.set_ylabel("Machine Change Count", color="#8c564b")
         ax.tick_params(axis="y", labelcolor="#8c564b")
         ax.grid(True, linestyle="--", alpha=0.5)
 
         ax_r = ax.twinx()
-        l2 = ax_r.plot(u, val_data["val_mch_rates"], color="#8c564b", marker="x", markersize=3, linewidth=lw, linestyle=":", label="Val MChg Rate (%)")
+        l2 = ax_r.plot(u, val_data["reschedule_mch_rates"], color="#8c564b", marker="x", markersize=3, linewidth=lw, linestyle=":", label="Reschedule MChg Rate (%)")
         ax_r.set_ylabel("MChg Rate (%)", color="#8c564b")
         ax_r.tick_params(axis="y", labelcolor="#8c564b")
 

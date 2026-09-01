@@ -21,7 +21,7 @@ from params import configs
 from common_utils import high_level_log_dir, high_level_plot_dir, high_level_weight_dir
 
 
-def build_env() -> HLGateEnv:
+def build_env(scenario_slot: int = 0, scenario_override: str = None) -> HLGateEnv:
     return HLGateEnv(
         n_machines=configs.n_m,
         heuristic=configs.scheduler_type,
@@ -29,12 +29,14 @@ def build_env() -> HLGateEnv:
         burst_K=configs.burst_size,
         event_horizon=int(configs.event_horizon),
         init_jobs=int(getattr(configs, "init_jobs", 0)),
+        scenario_slot=int(scenario_slot),
+        scenario_override=scenario_override,
     )
 
 
 def make_env(rank: int):
     def _thunk():
-        return build_env()
+        return build_env(scenario_slot=int(rank))
     return _thunk
 
 
@@ -536,8 +538,13 @@ def eval_same_problem_greedy(model: HLPPOGateNet, device: torch.device, eval_see
     return float(kpi["makespan"]), float(kpi["tardiness"]), int(info.get("release_count", 0))
 
 
-def validate_greedy(model: HLPPOGateNet, device: torch.device, seed: int = 999) -> Tuple[float, float, int]:
-    env = build_env()
+def _validate_one_greedy(
+    model: HLPPOGateNet,
+    device: torch.device,
+    seed: int,
+    scenario_override: str = None,
+) -> Tuple[float, float, int]:
+    env = build_env(scenario_override=scenario_override)
     obs, _ = env.reset(seed=int(seed))
     done = False
     info = {}
@@ -551,6 +558,21 @@ def validate_greedy(model: HLPPOGateNet, device: torch.device, seed: int = 999) 
         done = bool(terminated or truncated)
     kpi = env.orch.get_final_kpi_stats(env.all_job_due_dates)
     return float(kpi["makespan"]), float(kpi["tardiness"]), int(info.get("release_count", 0))
+
+
+def validate_greedy(model: HLPPOGateNet, device: torch.device, seed: int = 999) -> Tuple[float, float, int]:
+    scenario = str(getattr(configs, "hl_env_scenario", "baseline")).strip().lower()
+    if scenario == "mixed_base_urgent_burst":
+        metrics = [
+            _validate_one_greedy(model, device, seed, scenario_override=name)
+            for name in ("baseline", "urgent", "burst_cluster")
+        ]
+        return (
+            float(np.mean([item[0] for item in metrics])),
+            float(np.mean([item[1] for item in metrics])),
+            int(round(float(np.mean([item[2] for item in metrics])))),
+        )
+    return _validate_one_greedy(model, device, seed)
 
 
 def train_hl_ppo_gate():

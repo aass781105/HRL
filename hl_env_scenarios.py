@@ -4,22 +4,50 @@ from typing import Callable
 import numpy as np
 
 
-VALID_HL_ENV_SCENARIOS = ("baseline", "urgent", "custom", "burst_cluster", "bottleneck_order", "mixed3", "mixed_base_bot")
+VALID_HL_ENV_SCENARIOS = (
+    "baseline",
+    "urgent",
+    "custom",
+    "burst_cluster",
+    "bottleneck_order",
+    "mixed3",
+    "mixed_base_bot",
+    "mixed_base_urgent_burst",
+)
 
 
-def resolve_hl_env_scenario(config, rng: np.random.Generator = None) -> str:
+def resolve_hl_env_scenario(
+    config,
+    rng: np.random.Generator = None,
+    scenario_index: int = None,
+) -> str:
     resolved = str(getattr(config, "hl_env_scenario_resolved", "")).strip().lower()
     if resolved:
         return resolved
     scenario = str(getattr(config, "hl_env_scenario", "baseline")).strip().lower()
     if scenario == "mixed3":
         choices = ("baseline", "burst_cluster", "bottleneck_order")
-        rng = rng or np.random.default_rng()
-        scenario = str(rng.choice(choices))
+        if scenario_index is None:
+            rng = rng or np.random.default_rng()
+            scenario = str(rng.choice(choices))
+        else:
+            scenario = choices[int(scenario_index) % len(choices)]
     elif scenario == "mixed_base_bot":
         choices = ("baseline", "bottleneck_order")
-        rng = rng or np.random.default_rng()
-        scenario = str(rng.choice(choices))
+        if scenario_index is None:
+            rng = rng or np.random.default_rng()
+            scenario = str(rng.choice(choices))
+        else:
+            scenario = choices[int(scenario_index) % len(choices)]
+    elif scenario == "mixed_base_urgent_burst":
+        choices = ("baseline", "urgent", "burst_cluster")
+        if scenario_index is None:
+            rng = rng or np.random.default_rng()
+            scenario = str(rng.choice(choices))
+        else:
+            # A deterministic slot gives approximately equal scenario coverage
+            # across vector environments without changing random job generation.
+            scenario = choices[int(scenario_index) % len(choices)]
     if scenario not in VALID_HL_ENV_SCENARIOS:
         raise ValueError(f"Unknown hl_env_scenario={scenario!r}; expected one of {VALID_HL_ENV_SCENARIOS}")
     return scenario
