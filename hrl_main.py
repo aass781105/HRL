@@ -399,7 +399,7 @@ def run_event_driven_until_nevents(
         "Norm_Weighted_Idle", "Norm_Unweighted_Idle",
         "Buffer_NegSlack_Ratio", "Norm_Buf_Min_Slack", "Norm_Buf_Avg_Slack", "Norm_Buf_Slack_Std", "Norm_Buf_Slack_Q25",
         "WIP_Job_Count", "WIP_Tardy_Ratio", "Norm_WIP_Min_Slack", "Norm_WIP_Avg_Slack", "Norm_WIP_Slack_Std",
-        "Clipped_Planned_TD_Ratio", "Avg_WIP_Slack_Per_Job",
+        "Clipped_Planned_TD_Ratio",
         "Scaled_Inter_Arrival", "Log_Steps_Since_Last_Release", "Release_Rate_So_Far",
         "Buffer_Demand_Max_Share", "Buffer_WIP_Load_Overlap", "Is_Last_Step",
         "Baseline_Step_TD", "Baseline_Prev_Release_Event_ID", "Baseline_Prev_Release_TD", "Baseline_TD_Delta",
@@ -412,7 +412,7 @@ def run_event_driven_until_nevents(
         "Tardiness_Mean", "Tardiness_Std", "Obj_Mean", "Obj_Std",
         "Release_Count_Mean", "Release_Count_Std",
     ]
-    obs_csv_order = [0, 1, 2, 15, 10, 3, 17, 4, 5, 6, 12, 23, 14, 9, 7, 8, 13, 11, 16, 18, 19, 20, 21, 22, 24]
+    obs_csv_order = [0, 1, 2, 15, 10, 3, 16, 4, 5, 6, 12, 22, 14, 9, 7, 8, 13, 11, 17, 18, 19, 20, 21, 26]
     if write_outputs:
         raw_csv_writer.writerow(raw_headers)
         obs_csv_writer.writerow(obs_headers)
