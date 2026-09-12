@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / 'analysis_results/insertion_optimization'
+ACTIVE_METHODS = {'inc_all', 'inc_dual_local', 'greedy_insertion', 'frontier2'}
 
 
 def read(path):
@@ -24,7 +25,12 @@ def main():
             continue
         rows = read(directory / 'results.csv')
         groups = {}
-        for row in rows:
+        for raw_row in rows:
+            row = dict(raw_row)
+            if row['method'] == 'insertion':
+                row['method'] = 'greedy_insertion'
+            if row['method'] not in ACTIVE_METHODS:
+                continue
             groups.setdefault(row['method'], []).append(row)
         for method, values in groups.items():
             keys = {key(r) for r in values}
@@ -34,12 +40,6 @@ def main():
                 split = 'development' if keys == expected else 'holdout'
                 chosen[split, method] = [dict(r, split=split, source=directory.name) for r in values]
     rows = [r for values in chosen.values() for r in values]
-    for split in ['development', 'holdout']:
-        reference = {key(r): r for r in chosen.get((split, 'legacy_all'), [])}
-        for method in ['fast_all', 'inc_all']:
-            for row in chosen.get((split, method), []):
-                for metric in ['mk', 'td', 'old_td', 'new_td']:
-                    assert abs(float(row[metric]) - float(reference[key(row)][metric])) < 1e-6, (method, key(row), metric)
     with (BASE / 'comparison_all.csv').open('w', encoding='utf-8-sig', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -51,7 +51,7 @@ def main():
              '- Objective unchanged: 0.5 MK + 0.5 TD. Thus a local objective improvement can trade a small TD increase for MK.',
              '- Fixed old machine assignment and relative order; started operations frozen; future old operations never advanced.',
              '- Wall times exclude case generation, file output and correctness audit. No concurrent benchmark processes launched.',
-             '- Results retain only complete 60-case development or 30-case holdout sweeps per method, latest version per split.',
+             '- Results retain only complete 60-case development or 30-case holdout sweeps for the four retained methods, latest version per split.',
              '- Each completed run has source snapshots, model hash, candidate differential audit and final backbone checks.',
              '- Development seeds 1-10 were used for method design; holdout seeds 11-15 are not used for tuning.', '',
              '## Aggregate Results', '', '| Split | Method | Cases | MK | TD | Mean ms | P90 ms | Source |',
@@ -65,7 +65,7 @@ def main():
               '| Split | Method | TD better / equal / worse | Mean TD delta | Objective worse cases |',
               '|---|---|---|---:|---:|']
     for (split, method), values in sorted(chosen.items()):
-        baseline = chosen.get((split, 'legacy_all'), chosen.get((split, 'inc_all'), []))
+        baseline = chosen.get((split, 'inc_all'), [])
         base = {key(r): r for r in baseline}
         if not base:
             continue
@@ -85,19 +85,10 @@ def main():
                 means = [statistics.mean(float(r[c]) for r in subset) for c in ['mk', 'td', 'runtime_ms']]
                 lines.append(f'| {split} | {due} | {count} | {method} | ' + ' | '.join(f'{v:.2f}' for v in means) + ' |')
     lines += ['', '## Methods', '',
-              '- `legacy_all`: historical full-graph Greedy, all future slots.',
-              '- `fast_all`: identical decisions using a streamlined complete DAG evaluator.',
-              '- `inc_all`: identical decision rule using exact downstream delay propagation.',
-              '- `screen12`: proxy-ranked 12 positions plus best position on each eligible machine; not exhaustive.',
-              '- `_look`: minimum remaining-work suffix estimate for partial new jobs.',
-              '- `multistart`: distinct due-priority, reversed, and shuffled job orders.',
-              '- `beam3`: retains three distinct full machine queues, fixing historical gap-collision deduplication.',
-              '- `portfolio`: choose the best weighted objective across screened Greedy, multistart and Beam.',
-              '- `_local`: up to two shuffled sweeps relocating only new operations.',
-              '- `_escape`: six seeded new-job destroy/repair iterations with decaying-temperature uphill acceptance; best solution retained.',
-              '- `inc_dual_local`: exhaustive incremental Greedy with and without lookahead, followed by local relocation.',
-              '- `inc_multistart_local`: exhaustive incremental multi-start plus local relocation.',
-              '- `frontier2`: two-state beam choosing the next operation across all incomplete new jobs, rather than a fixed whole-job order.', '',
+              '- `inc_all`: exact incremental all-position insertion, prioritizing response time.',
+              '- `inc_dual_local`: dual incremental search followed by restricted local relocation.',
+               '- `greedy_insertion`: official fixed-backbone greedy insertion method; incremental multi-start search followed by restricted local relocation.',
+              '- `frontier2`: width-two frontier search across incomplete new jobs.', '',
               '## Caveats', '',
               '- Historical Beam results had an incomplete deduplication key. Corrected runs are separate, not silently substituted.',
               '- This does not yet integrate insertion into the dynamic high-level environment or change trained PPO models.',

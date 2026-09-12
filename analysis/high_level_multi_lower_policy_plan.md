@@ -11,7 +11,7 @@
 3. 保留舊排程並接續排程
 4. 急單插入
 
-本文件目前只記錄設計與待釐清事項，不代表已經開始實作。
+急單插入下層的演算法已完成基準測試並選定；但尚未整合至動態環境或上層 action space。
 
 ## 下層模式
 
@@ -37,9 +37,9 @@
 
 這不是完整重排的簡化版，而是「固定舊排程、只處理新增工作」的不同下層問題。
 
-### 3. 急單插入
+### 3. 急單插入：`greedy_insertion`
 
-使用另一種插入方法，將急迫或急單工單加入現有排程，但不改變舊排程的機台指派與相對順序。
+正式採用 `greedy_insertion` 作為急單插入下層。它將急迫或急單工單加入現有排程，但不改變舊排程的機台指派與相對順序。
 
 例如舊排程在某台機器上的相對順序為：
 
@@ -71,15 +71,44 @@ B -> A -> X -> C
 - 已開始執行的舊 operation 不應被插入動作移動，仍需依動態環境的實際可重排限制處理。
 - `HOLD` 應維持目前排程，不觸發新的下層排程或插入程序。
 
-## 急單插入候選實驗組合
+## 已定案的急單插入下層
 
-以下五組作為後續比較急單插入方法的候選方案。所有方案都必須遵守固定 Backbone 的限制，只能調整新工單的機台與插入位置。
+### 正式方法：`greedy_insertion`
 
-1. `Greedy`
-2. `Regret-2`
-3. `Regret-2 + Restricted ALNS`
-4. `Regret-2 + Beam-5`
-5. `Regret-2 + Beam-5 + Restricted ALNS`
+`greedy_insertion` 是目前唯一預定提供給上層「急單插入」動作的下層方法。流程如下：
+
+1. 固定全部舊 operation 的 machine assignment 與每台 machine queue 中的相對順序。
+2. 針對多個新工單插入順序建立候選排程；每個新 operation 可選擇任一合法 machine 與 future queue 插入位置。
+3. 以 `0.5 * MK + 0.5 * TD` 選擇完整插入解。
+4. 只對新 operation 執行 restricted local relocation；不移動舊 operation。
+
+因此它結構上保證舊工單 `flip = 0`、`machine change = 0`。舊 operation 可因新單插入而延後，但不會交換彼此順序或更換機台。
+
+### 選定依據
+
+在 `t=0` 插入、初始 50 jobs 使用 `range3_tight` due date、插入 1/3/5 個 urgent 或 normal jobs、共 60 個案例的比較中：
+
+| 方法 | 平均 MK | 平均 TD | 平均時間 (ms) | 舊 Flip / MChg |
+|---|---:|---:|---:|---:|
+| `greedy_insertion` | 1701.7 | 6097.2 | 1531.0 | 0 / 0 |
+| `inc_multistart_order_local` | 1701.0 | 6078.2 | 2418.2 | 0 / 0 |
+| `inc_multistart_oldtd_local` | 1700.9 | 6028.9 | 3050.1 | 0 / 0 |
+| `inc_multistart_diverse_beam2_local` | 1700.6 | 6101.7 | 3741.7 | 0 / 0 |
+
+`greedy_insertion` 相對於 TD 最低的 `inc_multistart_oldtd_local`，平均 TD 僅高 68.3，但求解時間約為其一半；相對於 Order Local，平均 TD 僅高 19.0，時間約少 37%。因此目前以品質、即時性與實作穩定性的平衡，選擇它作為正式插單下層。
+
+`Reference PPO` 不作為此動作的候選方法，因為它屬於完整重排模式，會改變舊工單的 machine assignment 與順序，與固定 backbone 插入的穩定性定義不同。
+
+### 保留但不作為上層動作的方法
+
+- `inc_all`：快速基準。
+- `inc_dual_local`：品質/時間消融基準。
+- `inc_multistart_order_local`：插入順序組合消融。
+- `inc_multistart_oldtd_local`：舊工單 TD 導向消融。
+- `inc_multistart_diverse_beam2_local`：Beam 搜尋消融。
+- `frontier2`：早期 Beam Search 基準。
+
+這些方法可以保留作離線比較，但目前不進入上層的可選 action。
 
 比較時應至少記錄：
 
@@ -105,7 +134,7 @@ B -> A -> X -> C
 ## 目前不納入的內容
 
 - 不在本階段修改現有下層 PPO。
-- 不在本階段實作插入演算法。
+- 不在本階段新增其他插入演算法；先以 `greedy_insertion` 作為後續整合基準。
 - 不在本階段修改上層 action space。
 - 不在本階段新增或調整 reward。
 - 不在本階段決定各模式的訓練資料與訓練比例。

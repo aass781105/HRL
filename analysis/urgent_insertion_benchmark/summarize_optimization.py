@@ -33,9 +33,9 @@ def main():
         for o, w in means.items())]
     lines += ['', '## TD / Runtime Pareto Frontier', '', ', '.join(frontier), '',
               'These are aggregate tradeoffs, not proof of superiority on every case.']
-    baseline = {(r['seed'], r['new_jobs'], r['due']): r for r in rows if r['method'] == 'legacy_all'}
+    baseline = {(r['seed'], r['new_jobs'], r['due']): r for r in rows if r['method'] == 'inc_all'}
     if baseline:
-        lines += ['', '## Paired TD Differences vs Legacy All Slots', '',
+        lines += ['', '## Paired TD Differences vs inc_all', '',
                   '| Method | Pairs | Better / Equal / Worse | Mean TD delta |',
                   '|---|---:|---|---:|']
         for method in methods:

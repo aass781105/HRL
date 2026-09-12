@@ -1,5 +1,4 @@
-"""Search diversification and new-operation-only local improvement."""
-import math
+"""Fixed-backbone insertion methods and their shared greedy helpers."""
 import random
 import sys
 
@@ -10,13 +9,21 @@ if not hasattr(o, 'fast_evaluate'):
 
 LAST_TRACE = []
 
-def portfolio(initial, seed):
-    candidates = [o.search(initial, limit=12), o.multi_start(initial, seed),
-                  o.search(initial, width=3, limit=12, lookahead=True)]
-    return min(candidates, key=lambda item: item[1].objective)
+
+def random_shortlist(state, key, current, limit, rng):
+    """Sample legal positions uniformly, without proxy-score ranking.
+
+    This is an analysis control for the time/delay-ranked shortlist. Machine
+    coverage is intentionally not forced; every sampled position is still
+    structurally legal and is later checked by the exact evaluator.
+    """
+    positions = o.b._candidate_positions(state, key, 0)
+    if not limit or len(positions) <= int(limit):
+        return positions
+    return sorted(rng.sample(positions, k=int(limit)))
 
 
-def relocate(solution, seed, sweeps=2):
+def _relocate(solution, seed, sweeps=2, position_selector=None):
     state, evaluation = solution
     rng = random.Random(seed)
     for _ in range(sweeps):
@@ -31,7 +38,11 @@ def relocate(solution, seed, sweeps=2):
             partial = o.fast_evaluate(removed)
             assert partial.feasible
             best = state, evaluation
-            for machine, position in o.shortlist(removed, key, partial, 12):
+            if position_selector is None:
+                positions = o.shortlist(removed, key, partial, 12)
+            else:
+                positions = position_selector(removed, key, partial, 12)
+            for machine, position in positions:
                 child = removed.clone()
                 child.insert_new_op(key, machine, position)
                 candidate = o.fast_evaluate(child)
@@ -45,24 +56,18 @@ def relocate(solution, seed, sweeps=2):
     return state, evaluation
 
 
-def escape_search(solution, seed, rounds=6):
-    rng = random.Random(seed)
-    current = best = solution
-    for iteration in range(rounds):
-        jobs = rng.sample(current[0].new_job_ids, min(1 + iteration % 2, len(current[0].new_job_ids)))
-        partial = current[0].remove_new_jobs(jobs)
-        candidate = o.search(partial, limit=12, lookahead=bool(iteration % 2), job_order=jobs)
-        delta = candidate[1].objective - current[1].objective
-        temperature = max(1.0, 0.02 * best[1].objective * (1 - iteration / rounds))
-        accepted = delta <= 0 or rng.random() < math.exp(-delta / temperature)
-        if accepted:
-            current = candidate
-        if candidate[1].objective < best[1].objective:
-            best = candidate
-        LAST_TRACE.append(dict(iteration=iteration, candidate_objective=candidate[1].objective,
-                               current_objective=current[1].objective, best_objective=best[1].objective,
-                               accepted=accepted, uphill=delta > 0, temperature=temperature))
-    return best
+def relocate(solution, seed, sweeps=2):
+    return _relocate(solution, seed, sweeps)
+
+
+def relocate_random_shortlist(solution, seed, sweeps=2):
+    """Relocate with a seeded uniform shortlist instead of the time proxy."""
+    position_rng = random.Random(int(seed) + 1_000_003)
+
+    def select(state, key, current, limit):
+        return random_shortlist(state, key, current, limit, position_rng)
+
+    return _relocate(solution, seed, sweeps, position_selector=select)
 
 
 def incremental_multistart(initial, seed):
@@ -110,30 +115,19 @@ def solve_variant(initial, method, seed):
     LAST_TRACE.clear()
     if method == 'inc_all':
         return o.search(initial, incremental=True)
-    if method == 'inc_beam3':
-        return o.search(initial, width=3, incremental=True)
-    if method == 'inc_beam3_look':
-        return o.search(initial, width=3, lookahead=True, incremental=True)
     if method == 'inc_dual_local':
         candidates = [o.search(initial, incremental=True),
                       o.search(initial, lookahead=True, incremental=True)]
         return relocate(min(candidates, key=lambda item: item[1].objective), seed)
-    if method == 'inc_multistart_local':
-        return relocate(incremental_multistart(initial, seed), seed)
+    if method == 'greedy_insertion_no_relocate':
+        return incremental_multistart(initial, seed)
+    if method in {'insertion', 'greedy_insertion'}:
+        return incremental_multistart(initial, seed)
+    if method == 'greedy_insertion_random_shortlist':
+        return relocate_random_shortlist(incremental_multistart(initial, seed), seed)
+    if method in {'tabu_insertion', 'tabu_insertion_random_shortlist'}:
+        from insertion_search_tabu import solve
+        return solve(initial, seed, position_selection='random')[:2]
     if method == 'frontier2':
         return frontier(initial)
-    if method == 'beam3_all':
-        return o.search(initial, width=3)
-    if method == 'beam3_all_look':
-        return o.search(initial, width=3, lookahead=True)
-    if method == 'portfolio':
-        return portfolio(initial, seed)
-    if method == 'portfolio_local':
-        return relocate(portfolio(initial, seed), seed)
-    if method == 'portfolio_escape':
-        return escape_search(portfolio(initial, seed), seed)
-    if method == 'screen_local':
-        return relocate(o.search(initial, limit=12, lookahead=True), seed)
-    if method == 'beam_local':
-        return relocate(o.search(initial, width=3, limit=12, lookahead=True), seed)
     raise ValueError(method)

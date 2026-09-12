@@ -1,8 +1,8 @@
 """Benchmark urgent-job insertion while preserving an old schedule backbone.
 
 The benchmark is intentionally independent from the dynamic HRL environment.
-It generates one fixed old PPO schedule, cuts it at the latest arrival time,
-and compares insertion heuristics against a full lower-level PPO reschedule.
+It generates one fixed old PPO schedule from time zero and compares insertion
+heuristics against a full lower-level PPO reschedule of the same full problem.
 """
 
 from __future__ import annotations
@@ -10,13 +10,14 @@ from __future__ import annotations
 import argparse
 import csv
 import heapq
+import json
 import math
 import os
 import random
 import sys
 import time
 from collections import defaultdict, deque
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Optional
@@ -24,6 +25,25 @@ from typing import Any, Iterable, Optional
 
 ROOT = Path(__file__).resolve().parents[2]
 ORIGINAL_ARGV = list(sys.argv)
+METHOD_ALIASES = {"insertion": "greedy_insertion"}
+DEFAULT_METHODS = (
+    "greedy_insertion",
+    "tabu_insertion",
+    "ga_insertion",
+    "full_ppo_reference",
+)
+ANALYSIS_METHODS = (
+    "greedy_insertion_no_relocate",
+    "greedy_insertion_random_shortlist",
+    "tabu_insertion_random_shortlist",
+)
+KNOWN_METHODS = DEFAULT_METHODS + ANALYSIS_METHODS
+
+
+def _canonical_method(method: object) -> str:
+    """Normalize the retired public method name in CLI and historical rows."""
+    value = str(method)
+    return METHOD_ALIASES.get(value, value)
 
 
 def _default_config_path() -> Path:
@@ -259,6 +279,37 @@ def _job_work(job_lengths: np.ndarray, op_pt: np.ndarray) -> np.ndarray:
     return work
 
 
+def _new_due_schedule(
+    base: BaseCase,
+    group: NewGroup,
+    k_value: float,
+    alpha: Optional[float] = None,
+) -> tuple[dict[int, float], float, dict[int, float]]:
+    """Build one shared absolute due-date schedule for a benchmark case.
+
+    In the new mode, the due date is a shared multiplier of the old schedule
+    horizon.  The same values are passed to every method so the comparison
+    remains paired.  The legacy path keeps the previous ``t_cut + k * work``
+    definition.
+    """
+    if alpha is None:
+        # Legacy mode keeps the historical workload-based due date.
+        due_mk_component = float(base.t_cut)
+        due_work_by_job = {
+            int(jid): float(k_value) * float(work)
+            for jid, work in group.work_by_job.items()
+        }
+    else:
+        # MK-only mode gives every new job in the case the same due date.
+        due_mk_component = float(alpha) * float(base.initial_mk)
+        due_work_by_job = {int(jid): 0.0 for jid in group.work_by_job}
+    due_by_job = {
+        int(jid): due_mk_component + float(work_component)
+        for jid, work_component in due_work_by_job.items()
+    }
+    return due_by_job, due_mk_component, due_work_by_job
+
+
 def _rows_from_env(
     env: LLFJSPEnv,
     job_lengths: np.ndarray,
@@ -294,13 +345,13 @@ def _rows_from_env(
     return rows
 
 
-def _initial_case(ppo, seed: int, init_jobs: int, tcut_fraction: float) -> BaseCase:
+def _initial_case(ppo, seed: int, init_jobs: int) -> BaseCase:
     configs.n_j = int(init_jobs)
     job_lengths, op_pt, _ = SD2_instance_generator(configs, seed=int(seed), mode="uniform")
     due_dates = generate_due_dates(
         job_lengths,
         op_pt,
-        due_date_mode="range3_mixed",
+        due_date_mode="range3_tight",
         seed=int(seed),
         due_config=configs,
         allow_overdue_injection=False,
@@ -335,7 +386,9 @@ def _initial_case(ppo, seed: int, init_jobs: int, tcut_fraction: float) -> BaseC
     for machine in range(int(op_pt.shape[1])):
         for row in sorted((row for row in rows if int(row["machine"]) == machine), key=lambda row: (row["start"], row["end"], row["job_id"], row["op_idx"])):
             old_machine_sequences[machine].append((int(row["job_id"]), int(row["op_idx"])))
-    t_cut = float(initial_mk * float(tcut_fraction))
+    # The insertion benchmark now starts at time zero.  The full reference
+    # schedule is therefore the old backbone; no completed prefix is removed.
+    t_cut = 0.0
     return BaseCase(
         seed=int(seed),
         init_jobs=int(init_jobs),
@@ -367,7 +420,7 @@ def _new_group(seed: int, init_jobs: int, new_jobs: int) -> NewGroup:
     )
 
 
-def _make_state(base: BaseCase, group: NewGroup, k_value: float) -> ScheduleState:
+def _make_state(base: BaseCase, group: NewGroup, due_by_job: dict[int, float]) -> ScheduleState:
     ops = dict(base.old_ops)
     job_sequences = {jid: list(seq) for jid, seq in base.old_job_sequences.items()}
     machine_sequences = [list(seq) for seq in base.old_machine_sequences]
@@ -381,7 +434,7 @@ def _make_state(base: BaseCase, group: NewGroup, k_value: float) -> ScheduleStat
     for local_jid, length in enumerate(group.job_lengths.astype(int)):
         jid = int(base.init_jobs + local_jid)
         job_sequences[jid] = []
-        due = float(base.t_cut + k_value * group.work_by_job[jid])
+        due = float(due_by_job[jid])
         for op_idx in range(int(length)):
             key = (jid, int(op_idx))
             new_keys.add(key)
@@ -563,386 +616,14 @@ def _candidate_positions(state: ScheduleState, key: Key, position_cap: int) -> l
     return candidates
 
 
-def _insert_candidates(
-    state: ScheduleState,
-    key: Key,
-    position_cap: int,
-    mk_weight: float,
-    td_weight: float,
-) -> list[tuple[ScheduleState, Evaluation, int, int]]:
-    result = []
-    for machine, position in _candidate_positions(state, key, position_cap):
-        child = state.clone()
-        child.insert_new_op(key, machine, position)
-        evaluation = _evaluate(child, mk_weight, td_weight)
-        if evaluation.feasible:
-            result.append((child, evaluation, machine, position))
-    return result
-
-
 def _state_signature(state: ScheduleState) -> tuple:
     return tuple(tuple(key for key in sequence if key in state.new_keys) for sequence in state.machine_sequences)
-
-
-def _expand_job(
-    state: ScheduleState,
-    job_id: int,
-    beam_width: int,
-    position_cap: int,
-    mk_weight: float,
-    td_weight: float,
-) -> list[tuple[ScheduleState, Evaluation]]:
-    partial: list[tuple[ScheduleState, Evaluation]] = [
-        (state, _evaluate(state, mk_weight, td_weight))
-    ]
-    keys = list(state.job_sequences[int(job_id)])
-    for key in keys:
-        expanded: list[tuple[ScheduleState, Evaluation]] = []
-        for partial_state, _ in partial:
-            for child, evaluation, _, _ in _insert_candidates(
-                partial_state, key, position_cap, mk_weight, td_weight
-            ):
-                expanded.append((child, evaluation))
-        expanded.sort(key=lambda item: (item[1].objective, item[1].mk, item[1].td_total))
-        unique: list[tuple[ScheduleState, Evaluation]] = []
-        seen = set()
-        for item in expanded:
-            signature = _state_signature(item[0])
-            if signature in seen:
-                continue
-            seen.add(signature)
-            unique.append(item)
-            if len(unique) >= max(1, int(beam_width)):
-                break
-        partial = unique
-        if not partial:
-            break
-    return partial
 
 
 def _job_priority(state: ScheduleState, jid: int) -> tuple[float, float, int]:
     first = state.ops[state.job_sequences[jid][0]]
     work = sum(float(np.mean(op.pt_by_machine[op.pt_by_machine > 0])) for op in (state.ops[key] for key in state.job_sequences[jid]))
     return (float(first.due), -work, int(jid))
-
-
-def _first_op_options(
-    state: ScheduleState,
-    jid: int,
-    position_cap: int,
-    mk_weight: float,
-    td_weight: float,
-) -> list[tuple[ScheduleState, Evaluation]]:
-    key = state.job_sequences[jid][0]
-    options = [
-        (child, evaluation)
-        for child, evaluation, _, _ in _insert_candidates(
-            state, key, position_cap, mk_weight, td_weight
-        )
-    ]
-    options.sort(key=lambda item: (item[1].objective, item[1].mk, item[1].td_total))
-    return options
-
-
-def _choose_regret_job(
-    state: ScheduleState,
-    remaining: list[int],
-    position_cap: int,
-    mk_weight: float,
-    td_weight: float,
-) -> Optional[int]:
-    scored = []
-    for jid in remaining:
-        options = _first_op_options(state, jid, position_cap, mk_weight, td_weight)
-        if not options:
-            continue
-        best = float(options[0][1].objective)
-        second = float(options[1][1].objective) if len(options) > 1 else best + abs(best) + 1.0
-        regret = second - best
-        scored.append((regret, -best, _job_priority(state, jid), int(jid)))
-    if not scored:
-        return None
-    scored.sort(reverse=True)
-    return int(scored[0][3])
-
-
-def _build_regret(
-    state: ScheduleState,
-    job_ids: list[int],
-    beam_width: int,
-    position_cap: int,
-    mk_weight: float,
-    td_weight: float,
-) -> Optional[tuple[ScheduleState, Evaluation]]:
-    remaining = list(job_ids)
-    beams: list[tuple[ScheduleState, Evaluation]] = [(state, _evaluate(state, mk_weight, td_weight))]
-    while remaining:
-        probe_state = beams[0][0]
-        selected = _choose_regret_job(probe_state, remaining, position_cap, mk_weight, td_weight)
-        if selected is None:
-            return None
-        expanded: list[tuple[ScheduleState, Evaluation]] = []
-        for beam_state, _ in beams:
-            expanded.extend(
-                _expand_job(
-                    beam_state,
-                    selected,
-                    beam_width,
-                    position_cap,
-                    mk_weight,
-                    td_weight,
-                )
-            )
-        if not expanded:
-            return None
-        expanded.sort(key=lambda item: (item[1].objective, item[1].mk, item[1].td_total))
-        unique = []
-        seen = set()
-        for item in expanded:
-            sig = _state_signature(item[0])
-            if sig in seen:
-                continue
-            seen.add(sig)
-            unique.append(item)
-            if len(unique) >= max(1, int(beam_width)):
-                break
-        beams = unique
-        remaining.remove(selected)
-    return beams[0] if beams else None
-
-
-def _build_sequential_jobs(
-    state: ScheduleState,
-    job_ids: list[int],
-    beam_width: int,
-    position_cap: int,
-    mk_weight: float,
-    td_weight: float,
-) -> Optional[tuple[ScheduleState, Evaluation]]:
-    """Insert jobs in fixed due/work priority, optionally retaining a small beam."""
-    beams: list[tuple[ScheduleState, Evaluation]] = [(state, _evaluate(state, mk_weight, td_weight))]
-    ordered_jobs = sorted(job_ids, key=lambda jid: _job_priority(state, jid))
-    for jid in ordered_jobs:
-        expanded: list[tuple[ScheduleState, Evaluation]] = []
-        for beam_state, _ in beams:
-            expanded.extend(
-                _expand_job(
-                    beam_state,
-                    jid,
-                    max(1, int(beam_width)),
-                    position_cap,
-                    mk_weight,
-                    td_weight,
-                )
-            )
-        if not expanded:
-            return None
-        expanded.sort(key=lambda item: (item[1].objective, item[1].mk, item[1].td_total))
-        unique: list[tuple[ScheduleState, Evaluation]] = []
-        seen = set()
-        for item in expanded:
-            signature = _state_signature(item[0])
-            if signature in seen:
-                continue
-            seen.add(signature)
-            unique.append(item)
-            if len(unique) >= max(1, int(beam_width)):
-                break
-        beams = unique
-    return beams[0] if beams else None
-
-
-def _build_greedy(
-    state: ScheduleState,
-    position_cap: int,
-    mk_weight: float,
-    td_weight: float,
-) -> Optional[tuple[ScheduleState, Evaluation]]:
-    return _build_sequential_jobs(
-        state,
-        state.new_job_ids,
-        1,
-        position_cap,
-        mk_weight,
-        td_weight,
-    )
-
-
-def _build_greedy_beam(
-    state: ScheduleState,
-    beam_width: int,
-    position_cap: int,
-    mk_weight: float,
-    td_weight: float,
-) -> Optional[tuple[ScheduleState, Evaluation]]:
-    return _build_sequential_jobs(
-        state,
-        state.new_job_ids,
-        beam_width,
-        position_cap,
-        mk_weight,
-        td_weight,
-    )
-
-
-def _build_alns(
-    initial: tuple[ScheduleState, Evaluation],
-    beam_width: int,
-    position_cap: int,
-    mk_weight: float,
-    td_weight: float,
-    iterations: int,
-    time_limit_s: float,
-    rng_seed: int,
-    repair_mode: str = "regret",
-) -> tuple[ScheduleState, Evaluation]:
-    best_state, best_eval = initial
-    rng = random.Random(int(rng_seed))
-    start_time = time.perf_counter()
-    if len(best_state.new_job_ids) <= 1:
-        return best_state, best_eval
-    for _ in range(max(0, int(iterations))):
-        if time.perf_counter() - start_time >= float(time_limit_s):
-            break
-        count = rng.randint(1, min(3, len(best_state.new_job_ids)))
-        removed = rng.sample(best_state.new_job_ids, count)
-        partial = best_state.remove_new_jobs(removed)
-        if repair_mode == "greedy":
-            repaired = _build_sequential_jobs(
-                partial,
-                removed,
-                max(1, int(beam_width)),
-                position_cap,
-                mk_weight,
-                td_weight,
-            )
-        else:
-            repaired = _build_regret(
-                partial,
-                removed,
-                max(1, int(beam_width)),
-                position_cap,
-                mk_weight,
-                td_weight,
-            )
-        if repaired is None:
-            continue
-        candidate_state, candidate_eval = repaired
-        if candidate_eval.objective + 1e-8 < best_eval.objective:
-            best_state, best_eval = candidate_state, candidate_eval
-    return best_state, best_eval
-
-
-def _paper_transition(
-    parent: ScheduleState,
-    child: ScheduleState,
-    evaluation_parent: Evaluation,
-    evaluation_child: Evaluation,
-    key: Key,
-    mk_weight: float,
-    td_weight: float,
-) -> tuple[float, float, float, float]:
-    del mk_weight, td_weight
-    op = child.ops[key]
-    b = float(evaluation_child.end[key])
-    g = float(evaluation_child.mk - evaluation_parent.mk)
-    remaining_work = 0.0
-    sequence = child.job_sequences[op.job_id]
-    after = False
-    for future_key in sequence:
-        if future_key == key:
-            after = True
-            continue
-        if not after or future_key not in child.active_keys:
-            continue
-        values = child.ops[future_key].pt_by_machine
-        feasible = values[values > 0]
-        if feasible.size:
-            remaining_work += float(np.min(feasible))
-    h = float(evaluation_parent.mk - b)
-    penalty = max(0.0, remaining_work - h)
-    f = g + penalty
-    return g, h, penalty, f
-
-
-def _pareto_filter(records: list[tuple[ScheduleState, Evaluation, float, float, float, float]]) -> list[tuple[ScheduleState, Evaluation, float, float, float, float]]:
-    result = []
-    for index, record in enumerate(records):
-        _, _, g, h, _, _ = record
-        dominated = False
-        for other_index, other in enumerate(records):
-            if index == other_index:
-                continue
-            _, _, other_g, other_h, _, _ = other
-            if other_g <= g and other_h >= h and (other_g < g or other_h > h):
-                dominated = True
-                break
-        if not dominated:
-            result.append(record)
-    return result
-
-
-def _paper_insert_job(
-    start_state: ScheduleState,
-    job_id: int,
-    position_cap: int,
-    mk_weight: float,
-    td_weight: float,
-    max_expansions: int,
-    candidate_limit: int,
-) -> Optional[tuple[ScheduleState, Evaluation]]:
-    counter = 0
-    initial_eval = _evaluate(start_state, mk_weight, td_weight)
-    open_nodes: list[tuple[float, int, int, ScheduleState, Evaluation]] = [(0.0, counter, 0, start_state, initial_eval)]
-    counter += 1
-    keys = list(start_state.job_sequences[job_id])
-    expansions = 0
-    while open_nodes and expansions < max(1, int(max_expansions)):
-        _, _, op_index, state, parent_eval = heapq.heappop(open_nodes)
-        if op_index >= len(keys):
-            return state, parent_eval
-        key = keys[op_index]
-        records = []
-        for child, evaluation, _, _ in _insert_candidates(
-            state, key, position_cap, mk_weight, td_weight
-        ):
-            g, h, penalty, f = _paper_transition(
-                state, child, parent_eval, evaluation, key, mk_weight, td_weight
-            )
-            records.append((child, evaluation, g, h, penalty, f))
-        records = _pareto_filter(records)
-        records.sort(key=lambda record: (record[5], record[2], -record[3]))
-        for child, evaluation, _, _, _, f in records[: max(1, int(candidate_limit))]:
-            heapq.heappush(open_nodes, (float(f), counter, op_index + 1, child, evaluation))
-            counter += 1
-        expansions += 1
-    return None
-
-
-def _build_paper(
-    state: ScheduleState,
-    position_cap: int,
-    mk_weight: float,
-    td_weight: float,
-    max_expansions: int,
-    candidate_limit: int,
-) -> Optional[tuple[ScheduleState, Evaluation]]:
-    current = state
-    job_ids = sorted(state.new_job_ids, key=lambda jid: _job_priority(state, jid))
-    for jid in job_ids:
-        result = _paper_insert_job(
-            current,
-            jid,
-            position_cap,
-            mk_weight,
-            td_weight,
-            max_expansions,
-            candidate_limit,
-        )
-        if result is None:
-            return None
-        current = result[0]
-    return current, _evaluate(current, mk_weight, td_weight)
 
 
 def _state_rows(state: ScheduleState, evaluation: Evaluation, method: str) -> list[dict[str, Any]]:
@@ -1043,13 +724,14 @@ def _old_stability_metrics(rows: list[dict[str, Any]], base: BaseCase) -> dict[s
     return {
         "old_flip_count": float(old_flip_count),
         "old_machine_change_count": float(len(machine_changes)),
+        "old_start_shift_abs_sum": float(sum(shifts)),
         "old_start_shift_mean": float(np.mean(shifts)),
         "old_start_shift_max": float(np.max(shifts)),
         "old_start_shift_q75": float(np.quantile(shifts, 0.75)),
     }
 
 
-def _subproblem_for_full_ppo(base: BaseCase, group: NewGroup, k_value: float):
+def _subproblem_for_full_ppo(base: BaseCase, group: NewGroup, due_by_job: dict[int, float]):
     sub_lengths: list[int] = []
     sub_pt: list[np.ndarray] = []
     sub_due: list[float] = []
@@ -1076,7 +758,7 @@ def _subproblem_for_full_ppo(base: BaseCase, group: NewGroup, k_value: float):
     for local_jid in range(group.new_jobs):
         jid = int(base.init_jobs + local_jid)
         sub_lengths.append(int(group.job_lengths[local_jid]))
-        sub_due.append(float(k_value * group.work_by_job[jid]))
+        sub_due.append(float(due_by_job[jid] - base.t_cut))
         sub_ready.append(0.0)
         offset = int(np.sum(group.job_lengths[:local_jid]))
         for op_idx in range(int(group.job_lengths[local_jid])):
@@ -1101,6 +783,30 @@ def _subproblem_for_full_ppo(base: BaseCase, group: NewGroup, k_value: float):
         machine_free,
         mapping,
     )
+
+
+def _subproblem_for_ppo_append(base: BaseCase, group: NewGroup, due_by_job: dict[int, float]):
+    """Build a PPO subproblem that can only append after the old schedule."""
+    lengths = np.asarray(group.job_lengths, dtype=int)
+    pt = np.asarray(group.op_pt, dtype=float)
+    due_rel = np.asarray(
+        [float(due_by_job[base.init_jobs + local_jid] - base.t_cut) for local_jid in range(group.new_jobs)],
+        dtype=float,
+    )
+    ready_rel = np.zeros(group.new_jobs, dtype=float)
+    machine_free = np.zeros(base.n_machines, dtype=float)
+    for row in base.initial_rows:
+        machine = int(row["machine"])
+        machine_free[machine] = max(
+            machine_free[machine],
+            float(row["end"]) - float(base.t_cut),
+        )
+    mapping = [
+        (base.init_jobs + local_jid, op_idx)
+        for local_jid, length in enumerate(lengths)
+        for op_idx in range(int(length))
+    ]
+    return lengths, pt, due_rel, ready_rel, machine_free, mapping
 
 
 def _subproblem_stability_reference(base: BaseCase, mapping: list[Key]) -> dict[str, np.ndarray]:
@@ -1151,7 +857,7 @@ def _full_ppo_outcome(
     ppo,
     base: BaseCase,
     group: NewGroup,
-    k_value: float,
+    due_by_job: dict[int, float],
     mk_weight: float,
     td_weight: float,
     method_name: str,
@@ -1159,7 +865,7 @@ def _full_ppo_outcome(
 ) -> Outcome:
     started = time.perf_counter()
     try:
-        lengths, pt, due_rel, ready_rel, machine_free_rel, mapping = _subproblem_for_full_ppo(base, group, k_value)
+        lengths, pt, due_rel, ready_rel, machine_free_rel, mapping = _subproblem_for_full_ppo(base, group, due_by_job)
         configs.n_j = int(lengths.shape[0])
         reference = _subproblem_stability_reference(base, mapping) if stability_enabled else None
         env = LLFJSPEnv(
@@ -1198,7 +904,7 @@ def _full_ppo_outcome(
                     is_old = True
                     locked = False
                 else:
-                    due = float(base.t_cut + k_value * group.work_by_job[key[0]])
+                    due = float(due_by_job[key[0]])
                     is_old = False
                     locked = False
                 future_rows.append(
@@ -1245,6 +951,89 @@ def _full_ppo_outcome(
         )
 
 
+def _ppo_append_outcome(
+    ppo,
+    base: BaseCase,
+    group: NewGroup,
+    due_by_job: dict[int, float],
+    mk_weight: float,
+    td_weight: float,
+    method_name: str = "ppo_append",
+) -> Outcome:
+    """Schedule only new jobs with PPO after every old machine queue tail."""
+    started = time.perf_counter()
+    try:
+        lengths, pt, due_rel, ready_rel, machine_free_rel, mapping = _subproblem_for_ppo_append(
+            base,
+            group,
+            due_by_job,
+        )
+        configs.n_j = int(lengths.shape[0])
+        env = LLFJSPEnv(int(lengths.shape[0]), base.n_machines, stability_enabled=False)
+        state = env.set_initial_data(
+            [lengths],
+            [pt],
+            [due_rel],
+            true_due_date_list=[due_rel],
+            release_time_list=[ready_rel],
+            initial_true_mch_free_time_list=[machine_free_rel],
+            initial_true_candidate_free_time_list=[ready_rel],
+            time_origin_list=[0.0],
+        )
+        done = False
+        while not done:
+            action = _state_action(ppo, state)
+            state, _, done_array, _ = env.step(np.asarray([action], dtype=np.int64))
+            done = bool(done_array[0])
+
+        rows = []
+        for row in base.initial_rows:
+            copied = dict(row)
+            copied["method"] = method_name
+            rows.append(copied)
+        offsets = np.cumsum(np.r_[0, lengths[:-1].astype(int)])
+        for local_jid, length in enumerate(lengths):
+            for op_idx in range(int(length)):
+                gid = int(offsets[local_jid] + op_idx)
+                jid, _ = mapping[gid]
+                machine = int(env.op_assigned_mch[0, gid])
+                duration = float(env.true_op_pt[0, gid, machine])
+                end = float(env.true_op_ct[0, gid]) + float(base.t_cut)
+                rows.append(
+                    {
+                        "job_id": int(jid),
+                        "op_idx": int(op_idx),
+                        "machine": machine,
+                        "start": end - duration,
+                        "end": end,
+                        "duration": duration,
+                        "due": float(due_by_job[jid]),
+                        "phase": "new",
+                        "is_old": False,
+                        "locked": False,
+                        "method": method_name,
+                    }
+                )
+        evaluation = _rows_metrics(rows, base)
+        evaluation.objective = _objective(evaluation, mk_weight, td_weight)
+        return Outcome(
+            method=method_name,
+            feasible=True,
+            runtime_ms=(time.perf_counter() - started) * 1000.0,
+            evaluation=evaluation,
+            rows=rows,
+        )
+    except Exception as exc:  # Keep failed cases visible in the CSV/report.
+        return Outcome(
+            method=method_name,
+            feasible=False,
+            runtime_ms=(time.perf_counter() - started) * 1000.0,
+            evaluation=None,
+            rows=[],
+            notes=f"{type(exc).__name__}: {exc}",
+        )
+
+
 def _heuristic_outcome(
     method: str,
     state: ScheduleState,
@@ -1254,72 +1043,72 @@ def _heuristic_outcome(
     started = time.perf_counter()
     result: Optional[tuple[ScheduleState, Evaluation]] = None
     notes = ""
-    if method == "greedy":
-        result = _build_greedy(state, args.position_cap, args.mk_weight, args.td_weight)
-    elif method == "greedy_alns":
-        initial = _build_greedy(state, args.position_cap, args.mk_weight, args.td_weight)
-        if initial is not None:
-            result = _build_alns(
-                initial,
-                1,
-                args.position_cap,
-                args.mk_weight,
-                args.td_weight,
-                args.alns_iterations,
-                args.alns_time_limit,
-                seed * 1009 + len(state.new_job_ids),
-                repair_mode="greedy",
-            )
-    elif method == "greedy_beam3":
-        result = _build_greedy_beam(state, 3, args.position_cap, args.mk_weight, args.td_weight)
-    elif method == "greedy_beam3_alns":
-        initial = _build_greedy_beam(state, 3, args.position_cap, args.mk_weight, args.td_weight)
-        if initial is not None:
-            result = _build_alns(
-                initial,
-                3,
-                args.position_cap,
-                args.mk_weight,
-                args.td_weight,
-                args.alns_iterations,
-                args.alns_time_limit,
-                seed * 1009 + len(state.new_job_ids),
-                repair_mode="greedy",
-            )
-    elif method == "regret2":
-        result = _build_regret(state, state.new_job_ids, 1, args.position_cap, args.mk_weight, args.td_weight)
-    elif method == "regret2_beam5":
-        result = _build_regret(
-            state,
-            state.new_job_ids,
-            max(1, int(args.beam_width)),
-            args.position_cap,
-            args.mk_weight,
-            args.td_weight,
+    if method == "ga_insertion":
+        from insertion_search_ga import solve
+
+        final_state, evaluation, stats = solve(
+            state, seed=seed,
+            population_size=args.ga_population_size,
+            generations=args.ga_generations,
+            crossover_rate=args.ga_crossover_rate,
+            repair_attempts=args.ga_repair_attempts,
+            elite_count=args.ga_elite_count,
         )
-    elif method in {"regret2_alns", "regret2_beam5_alns"}:
-        beam = 1 if method == "regret2_alns" else max(1, int(args.beam_width))
-        initial = _build_regret(state, state.new_job_ids, beam, args.position_cap, args.mk_weight, args.td_weight)
-        if initial is not None:
-            result = _build_alns(
-                initial,
-                beam,
-                args.position_cap,
-                args.mk_weight,
-                args.td_weight,
-                args.alns_iterations,
-                args.alns_time_limit,
-                seed * 1009 + len(state.new_job_ids),
-            )
-    elif method == "paper_pareto_astar":
-        result = _build_paper(
+        result = (final_state, evaluation)
+        notes = json.dumps(stats, sort_keys=True)
+    elif method in {"tabu_insertion", "tabu_insertion_random_shortlist"}:
+        from insertion_search_tabu import solve
+
+        final_state, evaluation, stats = solve(
             state,
-            args.position_cap,
-            args.mk_weight,
-            args.td_weight,
-            args.paper_expansions,
-            args.paper_candidate_limit,
+            seed=seed,
+            iterations=args.tabu_iterations,
+            tabu_tenure=args.tabu_tenure,
+            max_candidate_moves=args.tabu_max_candidate_moves,
+            op_sample=args.tabu_op_sample,
+            position_cap=args.tabu_position_cap,
+            position_selection="random",
         )
+        result = (final_state, evaluation)
+        notes = json.dumps(stats, sort_keys=True)
+    elif method in {
+        "inc_all",
+        "inc_dual_local",
+        "greedy_insertion",
+        "greedy_insertion_no_relocate",
+        "greedy_insertion_random_shortlist",
+        "frontier2",
+    }:
+        # Reuse the audited optimized insertion implementations while keeping
+        # case generation, PPO evaluation, details, and Gantt export unified.
+        from insertion_search_variants import solve_variant
+
+        result = solve_variant(state, method, seed)
+    elif method in {"inc_multistart_beam3_local", "inc_multistart_beam5_local"}:
+        # Experimental copies of insertion with bounded Beam search.
+        from insertion_search_beam_variants import solve_variant
+
+        result = solve_variant(state, method, seed)
+    elif method == "inc_multistart_diverse_beam2_local":
+        # Beam-2 that keeps the best partial state and one structurally distinct state.
+        from insertion_search_diverse_beam_variants import solve_variant
+
+        result = solve_variant(state, method, seed)
+    elif method == "inc_multistart_tdaware_local":
+        # Experimental copy that unions time-based and exact TD-based slots.
+        from insertion_search_tdaware_variants import solve_variant
+
+        result = solve_variant(state, method, seed)
+    elif method == "inc_multistart_order_local":
+        # Experimental copy with a larger portfolio of job insertion orders.
+        from insertion_search_order_variants import solve_variant
+
+        result = solve_variant(state, method, seed)
+    elif method == "inc_multistart_oldtd_local":
+        # Experimental copy with exact old-job-TD-aware relocation candidates.
+        from insertion_search_oldtd_variants import solve_variant
+
+        result = solve_variant(state, method, seed)
     else:
         raise ValueError(f"Unknown heuristic method: {method}")
     if result is None:
@@ -1336,10 +1125,15 @@ def _case_id(
     new_jobs: int,
     k_value: float,
     due_group: str = "",
+    alpha: Optional[float] = None,
 ) -> str:
-    k_label = f"p{str(k_value).replace('.', 'p')}" if k_value >= 0 else f"m{str(abs(k_value)).replace('.', 'p')}"
+    k_text = f"{abs(float(k_value)):.4f}".rstrip("0").rstrip(".")
+    k_label = f"p{k_text.replace('.', 'p')}" if k_value >= 0 else f"m{k_text.replace('.', 'p')}"
+    alpha_label = ""
+    if alpha is not None:
+        alpha_label = f"_a{float(alpha):.4f}".replace(".", "p")
     suffix = f"_{due_group}" if due_group else ""
-    return f"seed{int(seed):02d}_init{int(init_jobs)}_new{int(new_jobs)}{suffix}_k{k_label}"
+    return f"seed{int(seed):02d}_init{int(init_jobs)}_new{int(new_jobs)}{suffix}{alpha_label}_k{k_label}"
 
 
 def _float(value: Any) -> str:
@@ -1356,12 +1150,18 @@ def _summary_row(
     base: BaseCase,
     group: NewGroup,
     k_value: float,
+    alpha: Optional[float],
+    due_mk_component: float,
+    due_work_by_job: dict[int, float],
+    due_by_job: dict[int, float],
     outcome: Outcome,
     mk_weight: float,
     td_weight: float,
     due_group: str = "",
 ) -> dict[str, Any]:
-    case_id = _case_id(base.seed, base.init_jobs, group.new_jobs, k_value, due_group)
+    case_id = _case_id(base.seed, base.init_jobs, group.new_jobs, k_value, due_group, alpha)
+    due_work_values = list(due_work_by_job.values())
+    due_values = list(due_by_job.values())
     row: dict[str, Any] = {
         "case_id": case_id,
         "seed": base.seed,
@@ -1369,6 +1169,14 @@ def _summary_row(
         "new_jobs": group.new_jobs,
         "due_group": due_group,
         "k": k_value,
+        "due_alpha": "" if alpha is None else float(alpha),
+        "due_mk_component": due_mk_component,
+        "due_work_min": min(due_work_values) if due_work_values else "",
+        "due_work_mean": float(np.mean(due_work_values)) if due_work_values else "",
+        "due_work_max": max(due_work_values) if due_work_values else "",
+        "new_due_min": min(due_values) if due_values else "",
+        "new_due_mean": float(np.mean(due_values)) if due_values else "",
+        "new_due_max": max(due_values) if due_values else "",
         "tcut_ratio": float(base.t_cut / max(base.initial_mk, 1e-8)),
         "t_cut": base.t_cut,
         "arrival_time_min": base.t_cut,
@@ -1387,6 +1195,7 @@ def _summary_row(
         "delta_td_total": "",
         "old_flip_count": "",
         "old_machine_change_count": "",
+        "old_start_shift_abs_sum": "",
         "old_start_shift_mean": "",
         "old_start_shift_max": "",
         "old_start_shift_q75": "",
@@ -1455,9 +1264,11 @@ def _write_csv(path: Path, rows: list[dict[str, Any]], fieldnames: list[str]) ->
 def _write_method_summary(path: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     fields = [
         "method", "cases", "feasible_rate", "runtime_ms_mean", "runtime_ms_std",
-        "mk_after_mean", "mk_after_std", "td_old_after_mean", "td_old_after_std",
+        "mk_after_mean", "mk_after_std", "td_old_before_mean", "td_old_before_std",
+        "td_old_after_mean", "td_old_after_std",
         "td_new_after_mean", "td_new_after_std", "td_total_after_mean", "td_total_after_std",
         "old_flip_mean", "old_flip_std", "old_mchg_mean", "old_mchg_std",
+        "old_start_shift_abs_sum_mean", "old_start_shift_abs_sum_std",
         "old_shift_mean", "old_shift_std", "objective_mean", "objective_std",
     ]
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -1478,11 +1289,13 @@ def _write_method_summary(path: Path, rows: list[dict[str, Any]]) -> list[dict[s
         }
         for source, target in [
             ("mk_after", "mk_after"),
+            ("td_old_before", "td_old_before"),
             ("td_old_after", "td_old_after"),
             ("td_new_after", "td_new_after"),
             ("td_total_after", "td_total_after"),
             ("old_flip_count", "old_flip"),
             ("old_machine_change_count", "old_mchg"),
+            ("old_start_shift_abs_sum", "old_start_shift_abs_sum"),
             ("old_start_shift_mean", "old_shift"),
             ("objective_after", "objective"),
         ]:
@@ -1502,8 +1315,8 @@ def _write_due_method_summary(path: Path, rows: list[dict[str, Any]]) -> list[di
         grouped[(due_group, str(row["method"]))].append(row)
     fields = [
         "due_group", "method", "cases", "feasible_rate", "runtime_ms_mean",
-        "mk_after_mean", "td_old_after_mean", "td_new_after_mean", "td_total_after_mean",
-        "old_flip_mean", "old_mchg_mean",
+        "mk_after_mean", "td_old_before_mean", "td_old_after_mean", "td_new_after_mean", "td_total_after_mean",
+        "old_flip_mean", "old_mchg_mean", "old_start_shift_abs_sum_mean",
     ]
     result = []
     for (due_group, method), items in sorted(grouped.items()):
@@ -1520,11 +1333,13 @@ def _write_due_method_summary(path: Path, rows: list[dict[str, Any]]) -> list[di
                 "feasible_rate": len(feasible) / max(1, len(items)),
                 "runtime_ms_mean": _mean_std([float(item["runtime_ms"]) for item in items])[0],
                 "mk_after_mean": _mean_std(values("mk_after"))[0],
+                "td_old_before_mean": _mean_std(values("td_old_before"))[0],
                 "td_old_after_mean": _mean_std(values("td_old_after"))[0],
                 "td_new_after_mean": _mean_std(values("td_new_after"))[0],
                 "td_total_after_mean": _mean_std(values("td_total_after"))[0],
                 "old_flip_mean": _mean_std(values("old_flip_count"))[0],
                 "old_mchg_mean": _mean_std(values("old_machine_change_count"))[0],
+                "old_start_shift_abs_sum_mean": _mean_std(values("old_start_shift_abs_sum"))[0],
             }
         )
     _write_csv(path, result, fields)
@@ -1538,8 +1353,8 @@ def _write_group_summary(path: Path, rows: list[dict[str, Any]]) -> list[dict[st
         grouped[(int(row["new_jobs"]), float(row["k"]), str(row["method"]))].append(row)
     fields = [
         "new_jobs", "k", "method", "cases", "feasible_rate", "runtime_ms_mean",
-        "mk_after_mean", "td_old_after_mean", "td_new_after_mean", "td_total_after_mean",
-        "old_flip_mean", "old_mchg_mean",
+        "mk_after_mean", "td_old_before_mean", "td_old_after_mean", "td_new_after_mean", "td_total_after_mean",
+        "old_flip_mean", "old_mchg_mean", "old_start_shift_abs_sum_mean",
     ]
     result = []
     for (new_jobs, k_value, method), items in sorted(grouped.items()):
@@ -1555,18 +1370,310 @@ def _write_group_summary(path: Path, rows: list[dict[str, Any]]) -> list[dict[st
                 "feasible_rate": len(feasible) / max(1, len(items)),
                 "runtime_ms_mean": _mean_std([float(item["runtime_ms"]) for item in items])[0],
                 "mk_after_mean": _mean_std(values("mk_after"))[0],
+                "td_old_before_mean": _mean_std(values("td_old_before"))[0],
                 "td_old_after_mean": _mean_std(values("td_old_after"))[0],
                 "td_new_after_mean": _mean_std(values("td_new_after"))[0],
                 "td_total_after_mean": _mean_std(values("td_total_after"))[0],
                 "old_flip_mean": _mean_std(values("old_flip_count"))[0],
                 "old_mchg_mean": _mean_std(values("old_machine_change_count"))[0],
+                "old_start_shift_abs_sum_mean": _mean_std(values("old_start_shift_abs_sum"))[0],
             }
         )
     _write_csv(path, result, fields)
     return result
 
 
-def _plot_case(path: Path, base: BaseCase, case_id: str, outcome_rows: dict[str, list[dict[str, Any]]], t_cut: float) -> None:
+_NEW_JOB_METHODS = (
+    "full_ppo_reference",
+    "greedy_insertion_no_relocate",
+    "greedy_insertion",
+    "greedy_insertion_random_shortlist",
+    "tabu_insertion",
+    "tabu_insertion_random_shortlist",
+)
+_NEW_JOB_PREFIXES = {
+    "full_ppo_reference": "ppo",
+    "greedy_insertion_no_relocate": "greedy_no_relocate",
+    "greedy_insertion": "greedy",
+    "greedy_insertion_random_shortlist": "greedy_random_shortlist",
+    "tabu_insertion": "tabu",
+    "tabu_insertion_random_shortlist": "tabu_random_shortlist",
+}
+
+
+def _new_job_method_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Summarize the requested methods separately for each new-job count."""
+    grouped: dict[tuple[int, str], list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        method = _canonical_method(row["method"])
+        if method in _NEW_JOB_METHODS:
+            grouped[(int(row["new_jobs"]), method)].append(row)
+
+    result = []
+    method_order = {method: index for index, method in enumerate(_NEW_JOB_METHODS)}
+    for (new_jobs, method), items in sorted(
+        grouped.items(), key=lambda item: (item[0][0], method_order[item[0][1]])
+    ):
+        feasible = [item for item in items if int(item["feasible"])]
+
+        def values(name: str) -> list[float]:
+            return [
+                float(item[name])
+                for item in feasible
+                if item.get(name, "") not in ("", None)
+            ]
+
+        row: dict[str, Any] = {
+            "new_jobs": new_jobs,
+            "method": method,
+            "cases": len(items),
+            "feasible_rate": len(feasible) / max(1, len(items)),
+            "runtime_ms_mean": _mean_std([float(item["runtime_ms"]) for item in items])[0],
+            "runtime_ms_std": _mean_std([float(item["runtime_ms"]) for item in items])[1],
+        }
+        for source, target in (
+            ("mk_after", "mk"),
+            ("td_old_after", "td_old"),
+            ("td_new_after", "td_new"),
+            ("td_total_after", "td_total"),
+            ("old_start_shift_abs_sum", "start_abs_sum"),
+            ("old_flip_count", "flip"),
+            ("old_machine_change_count", "machine_change"),
+        ):
+            mean, std = _mean_std(values(source))
+            row[f"{target}_mean"] = mean
+            row[f"{target}_std"] = std
+        result.append(row)
+    return result
+
+
+def _write_new_job_summary(path: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    fields = [
+        "new_jobs", "method", "cases", "feasible_rate",
+        "mk_mean", "mk_std", "td_old_mean", "td_old_std",
+        "td_new_mean", "td_new_std", "td_total_mean", "td_total_std",
+        "runtime_ms_mean", "runtime_ms_std",
+        "start_abs_sum_mean", "start_abs_sum_std",
+        "flip_mean", "flip_std", "machine_change_mean", "machine_change_std",
+    ]
+    result = _new_job_method_rows(rows)
+    _write_csv(path, result, fields)
+    return result
+
+
+def _write_new_job_comparison(path: Path, rows: list[dict[str, Any]]) -> None:
+    """Write one wide row for each new-job count and requested method."""
+    long_rows = _new_job_method_rows(rows)
+    by_key = {(int(row["new_jobs"]), str(row["method"])): row for row in long_rows}
+    new_job_counts = sorted({int(row["new_jobs"]) for row in rows})
+    fields = ["new_jobs", "cases"]
+    metrics = (
+        ("feasible_rate", "feasible_rate"),
+        ("mk", "mk"),
+        ("td_total", "td"),
+        ("runtime_ms", "runtime_ms"),
+        ("start_abs_sum", "start_abs_sum"),
+        ("flip", "flip"),
+        ("machine_change", "machine_change"),
+    )
+    for method in _NEW_JOB_METHODS:
+        prefix = _NEW_JOB_PREFIXES[method]
+        for source, target in metrics:
+            if source == "feasible_rate":
+                fields.append(f"{prefix}_{target}")
+            else:
+                fields.extend((f"{prefix}_{target}_mean", f"{prefix}_{target}_std"))
+
+    result = []
+    for new_jobs in new_job_counts:
+        case_ids = {
+            str(row["case_id"])
+            for row in rows
+            if int(row["new_jobs"]) == new_jobs
+        }
+        item: dict[str, Any] = {"new_jobs": new_jobs, "cases": len(case_ids)}
+        for method in _NEW_JOB_METHODS:
+            prefix = _NEW_JOB_PREFIXES[method]
+            source_row = by_key.get((new_jobs, method), {})
+            for source, target in metrics:
+                if source == "feasible_rate":
+                    item[f"{prefix}_{target}"] = source_row.get(source, "")
+                else:
+                    item[f"{prefix}_{target}_mean"] = source_row.get(f"{source}_mean", "")
+                    item[f"{prefix}_{target}_std"] = source_row.get(f"{source}_std", "")
+        result.append(item)
+    _write_csv(path, result, fields)
+
+
+def _write_due_newjob_comparison(path: Path, rows: list[dict[str, Any]]) -> None:
+    """Compare paired feasible cases across methods actually present in each group."""
+    method_order = (
+        "full_ppo_reference",
+        "greedy_insertion_no_relocate",
+        "greedy_insertion",
+        "greedy_insertion_random_shortlist",
+        "tabu_insertion",
+        "tabu_insertion_random_shortlist",
+        "ga_insertion",
+        "ppo_append",
+    )
+    grouped: dict[tuple[int, str, str], list[dict[str, Any]]] = defaultdict(list)
+    before_by_group: dict[tuple[int, str], dict[str, dict[str, Any]]] = defaultdict(dict)
+    for row in rows:
+        new_jobs = int(row["new_jobs"])
+        due_group = str(row.get("due_group", "unknown") or "unknown")
+        grouped[(new_jobs, due_group, _canonical_method(row["method"]))].append(row)
+        before_by_group[(new_jobs, due_group)].setdefault(str(row["case_id"]), row)
+
+    fields = [
+        "new_jobs", "due_group", "cases", "before_mk", "before_td",
+        "ppo_replan_mk", "ppo_replan_td", "ppo_replan_runtime_ms",
+        "greedy_insertion_no_relocate_mk", "greedy_insertion_no_relocate_td", "greedy_insertion_no_relocate_runtime_ms",
+        "greedy_insertion_mk", "greedy_insertion_td", "greedy_insertion_runtime_ms",
+        "greedy_insertion_random_shortlist_mk", "greedy_insertion_random_shortlist_td", "greedy_insertion_random_shortlist_runtime_ms",
+        "tabu_insertion_mk", "tabu_insertion_td", "tabu_insertion_runtime_ms",
+        "tabu_insertion_random_shortlist_mk", "tabu_insertion_random_shortlist_td", "tabu_insertion_random_shortlist_runtime_ms",
+        "ga_insertion_mk", "ga_insertion_td", "ga_insertion_runtime_ms",
+        "ppo_append_mk", "ppo_append_td", "ppo_append_runtime_ms",
+    ]
+    groups = sorted({(new_jobs, due_group) for new_jobs, due_group, _ in grouped}, key=lambda item: (item[0], item[1]))
+    result = []
+    for new_jobs, due_group in groups:
+        present = [method for method in method_order if (new_jobs, due_group, method) in grouped]
+        feasible_ids = [
+            {str(entry["case_id"]) for entry in grouped[(new_jobs, due_group, method)] if int(entry["feasible"])}
+            for method in present
+        ]
+        paired_ids = set.intersection(*feasible_ids) if feasible_ids else set()
+        before_items = [entry for case_id, entry in before_by_group[(new_jobs, due_group)].items() if case_id in paired_ids]
+        item = {
+            "new_jobs": new_jobs,
+            "due_group": due_group,
+            "before_mk": _mean_std([float(entry["mk_before"]) for entry in before_items])[0],
+            "before_td": _mean_std([float(entry["td_old_before"]) for entry in before_items])[0],
+        }
+        for method in method_order:
+            entries = [entry for entry in grouped.get((new_jobs, due_group, method), []) if int(entry["feasible"]) and str(entry["case_id"]) in paired_ids]
+            prefix = {
+                "full_ppo_reference": "ppo_replan",
+                "greedy_insertion_no_relocate": "greedy_insertion_no_relocate",
+                "greedy_insertion": "greedy_insertion",
+                "greedy_insertion_random_shortlist": "greedy_insertion_random_shortlist",
+                "tabu_insertion": "tabu_insertion",
+                "tabu_insertion_random_shortlist": "tabu_insertion_random_shortlist",
+                "ga_insertion": "ga_insertion",
+                "ppo_append": "ppo_append",
+            }[method]
+            for source, target in (
+                ("mk_after", "mk"),
+                ("td_total_after", "td"),
+                ("runtime_ms", "runtime_ms"),
+            ):
+                item[f"{prefix}_{target}"] = _mean_std([float(entry[source]) for entry in entries])[0] if entries else float("nan")
+        item["cases"] = len(paired_ids)
+        result.append(item)
+    _write_csv(path, result, fields)
+
+
+def _write_top_ppo_insertion_gap(path: Path, rows: list[dict[str, Any]], limit: int = 5) -> None:
+    """Export the cases where fixed-backbone insertion loses most TD to full PPO replan."""
+    method_order = (
+        "full_ppo_reference",
+        "greedy_insertion_no_relocate",
+        "greedy_insertion",
+        "greedy_insertion_random_shortlist",
+        "tabu_insertion",
+        "tabu_insertion_random_shortlist",
+        "ga_insertion",
+        "ppo_append",
+    )
+    by_case: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    for row in rows:
+        method = _canonical_method(row["method"])
+        if method in method_order:
+            by_case[str(row["case_id"])][method] = row
+
+    fields = [
+        "case_id", "seed", "new_jobs", "due_group", "k", "before_mk", "before_td",
+        "ppo_replan_mk", "ppo_replan_td", "ppo_replan_runtime_ms",
+        "greedy_insertion_no_relocate_mk", "greedy_insertion_no_relocate_td", "greedy_insertion_no_relocate_runtime_ms",
+        "greedy_insertion_mk", "greedy_insertion_td", "greedy_insertion_runtime_ms",
+        "ppo_append_mk", "ppo_append_td", "ppo_append_runtime_ms",
+        "greedy_insertion_random_shortlist_mk", "greedy_insertion_random_shortlist_td", "greedy_insertion_random_shortlist_runtime_ms",
+        "greedy_insertion_no_relocate_minus_ppo_td",
+        "greedy_insertion_minus_ppo_td",
+        "greedy_insertion_random_shortlist_minus_ppo_td",
+        "tabu_insertion_mk", "tabu_insertion_td", "tabu_insertion_runtime_ms",
+        "tabu_insertion_minus_ppo_td",
+        "tabu_insertion_random_shortlist_mk", "tabu_insertion_random_shortlist_td", "tabu_insertion_random_shortlist_runtime_ms",
+        "tabu_insertion_random_shortlist_minus_ppo_td",
+        "ga_insertion_mk", "ga_insertion_td", "ga_insertion_runtime_ms",
+        "ga_insertion_minus_ppo_td", "comparison_method", "insertion_minus_ppo_td",
+    ]
+    candidates = []
+    for case_id, outcomes in by_case.items():
+        if "full_ppo_reference" not in outcomes or not int(outcomes["full_ppo_reference"]["feasible"]):
+            continue
+        for method in (
+            "greedy_insertion_no_relocate",
+            "greedy_insertion",
+            "greedy_insertion_random_shortlist",
+            "tabu_insertion",
+            "tabu_insertion_random_shortlist",
+            "ga_insertion",
+        ):
+            if method in outcomes and int(outcomes[method]["feasible"]):
+                gap = float(outcomes[method]["td_total_after"]) - float(outcomes["full_ppo_reference"]["td_total_after"])
+                candidates.append((gap, case_id, method, outcomes))
+
+    result = []
+    counts: dict[str, int] = defaultdict(int)
+    for gap, case_id, comparison_method, outcomes in sorted(candidates, key=lambda entry: (entry[0], entry[1], entry[2]), reverse=True):
+        if counts[comparison_method] >= limit:
+            continue
+        counts[comparison_method] += 1
+        reference = outcomes["full_ppo_reference"]
+        item = {
+            "case_id": case_id,
+            "seed": int(reference["seed"]),
+            "new_jobs": int(reference["new_jobs"]),
+            "due_group": str(reference["due_group"]),
+            "k": float(reference["k"]),
+            "before_mk": float(reference["mk_before"]),
+            "before_td": float(reference["td_old_before"]),
+            "comparison_method": comparison_method,
+            "insertion_minus_ppo_td": gap,
+        }
+        for method, prefix in (
+            ("full_ppo_reference", "ppo_replan"),
+            ("greedy_insertion_no_relocate", "greedy_insertion_no_relocate"),
+            ("greedy_insertion", "greedy_insertion"),
+            ("greedy_insertion_random_shortlist", "greedy_insertion_random_shortlist"),
+            ("tabu_insertion", "tabu_insertion"),
+            ("tabu_insertion_random_shortlist", "tabu_insertion_random_shortlist"),
+            ("ga_insertion", "ga_insertion"),
+            ("ppo_append", "ppo_append"),
+        ):
+            outcome = outcomes.get(method)
+            if outcome is None or not int(outcome["feasible"]):
+                continue
+            item[f"{prefix}_mk"] = float(outcome["mk_after"])
+            item[f"{prefix}_td"] = float(outcome["td_total_after"])
+            item[f"{prefix}_runtime_ms"] = float(outcome["runtime_ms"])
+            if method in (
+                "greedy_insertion_no_relocate",
+                "greedy_insertion",
+                "greedy_insertion_random_shortlist",
+                "tabu_insertion",
+                "tabu_insertion_random_shortlist",
+                "ga_insertion",
+            ):
+                item[f"{prefix}_minus_ppo_td"] = float(outcome["td_total_after"]) - float(reference["td_total_after"])
+        result.append(item)
+    _write_csv(path, result, fields)
+
+
+def _plot_case(path: Path, base: BaseCase, case_id: str, outcome_rows: dict[str, list[dict[str, Any]]]) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -1585,14 +1692,23 @@ def _plot_case(path: Path, base: BaseCase, case_id: str, outcome_rows: dict[str,
             jid = int(row["job_id"])
             color = colors(jid % 20)
             alpha = 0.45 if bool(row.get("locked", False)) else 0.85
-            ax.barh(int(row["machine"]), duration, left=start, height=0.75, color=color, alpha=alpha, edgecolor="black", linewidth=0.25)
-        ax.axvline(float(t_cut), color="black", linestyle="--", linewidth=1.0)
+            is_old = bool(row.get("is_old", jid < base.init_jobs))
+            ax.barh(
+                int(row["machine"]),
+                duration,
+                left=start,
+                height=0.75,
+                color=color,
+                alpha=alpha,
+                edgecolor="none" if is_old else "black",
+                linewidth=0.0 if is_old else 1.25,
+            )
         ax.set_ylabel("M")
         ax.set_yticks(range(base.n_machines))
         ax.set_title("Initial schedule" if method == "before" else method)
         ax.grid(axis="x", alpha=0.25)
     axes[-1].set_xlabel("Absolute time")
-    fig.suptitle(f"Urgent insertion benchmark | {case_id} | t_cut={t_cut:.2f}")
+    fig.suptitle(f"Urgent insertion benchmark | {case_id} | arrival time = 0")
     fig.tight_layout(rect=(0, 0, 1, 0.98))
     fig.savefig(path, dpi=120)
     plt.close(fig)
@@ -1603,6 +1719,7 @@ def _write_report(
     args: argparse.Namespace,
     summary: list[dict[str, Any]],
     method_summary: list[dict[str, Any]],
+    new_job_summary: list[dict[str, Any]],
     case_count: int,
     output_dir: Path,
 ) -> None:
@@ -1611,90 +1728,119 @@ def _write_report(
     stability_method = "full_ppo_stability" if "full_ppo_stability" in available_methods else None
     reference_model_display = args.model_path or args.reference_model_path
     method_labels = {
-        "greedy": "Greedy",
-        "greedy_alns": "Greedy + Restricted ALNS",
-        "greedy_beam3": "Greedy + Beam-3",
-        "greedy_beam3_alns": "Greedy + Beam-3 + Restricted ALNS",
-        "regret2": "Regret-2",
-        "regret2_alns": "Regret-2 + Restricted ALNS",
-        "regret2_beam5": "Regret-2 + Beam-5",
-        "regret2_beam5_alns": "Regret-2 + Beam-5 + Restricted ALNS",
-        "paper_pareto_astar": "Paper Pareto-A*",
+        "inc_all": "Optimized incremental Greedy",
+        "inc_dual_local": "Optimized dual-search + local",
+        "greedy_insertion_no_relocate": "Greedy insertion without relocate",
+        "greedy_insertion": "Greedy insertion",
+        "greedy_insertion_random_shortlist": "Greedy insertion with random shortlist",
+        "tabu_insertion": "Tabu Search insertion",
+        "tabu_insertion_random_shortlist": "Tabu Search with random shortlist",
+        "ga_insertion": "Genetic algorithm insertion",
+        "ppo_append": "PPO append after fixed old schedule",
+        "frontier2": "Optimized Frontier-2",
+        "inc_multistart_beam3_local": "Multistart Beam-3 + local",
+        "inc_multistart_beam5_local": "Multistart Beam-5 + local",
+        "inc_multistart_diverse_beam2_local": "Multistart diverse Beam-2 + local",
+        "inc_multistart_tdaware_local": "Multistart TD-aware + local",
+        "inc_multistart_order_local": "Multistart order portfolio + local",
+        "inc_multistart_oldtd_local": "Multistart old-TD-aware + local",
         "full_ppo_reference": "Reference PPO",
         "full_ppo": "Reference PPO",
         "full_ppo_stability": "Stability PPO",
     }
     fixed_method_order = [
-        "greedy",
-        "greedy_alns",
-        "greedy_beam3",
-        "greedy_beam3_alns",
-        "regret2",
-        "regret2_alns",
-        "regret2_beam5",
-        "regret2_beam5_alns",
-        "paper_pareto_astar",
+        "inc_all",
+        "inc_dual_local",
+        "greedy_insertion_no_relocate",
+        "greedy_insertion",
+        "greedy_insertion_random_shortlist",
+        "tabu_insertion",
+        "tabu_insertion_random_shortlist",
+        "ga_insertion",
+        "ppo_append",
+        "frontier2",
+        "inc_multistart_beam3_local",
+        "inc_multistart_beam5_local",
+        "inc_multistart_diverse_beam2_local",
+        "inc_multistart_tdaware_local",
+        "inc_multistart_order_local",
+        "inc_multistart_oldtd_local",
     ]
     fixed_methods = [method for method in fixed_method_order if method in available_methods]
-    if getattr(args, "random_cases", False):
+    if getattr(args, "due_mode", "legacy_k") == "mk_work":
+        scope_k = f"alpha Uniform({args.due_alpha_low}, {args.due_alpha_high})"
+    elif getattr(args, "random_cases", False):
         scope_k = (
             f"urgent Uniform({args.urgent_k_low}, {args.urgent_k_high}) and "
             f"normal Uniform({args.normal_k_low}, {args.normal_k_high})"
         )
-        scope_tcut = f"Uniform({args.tcut_low}, {args.tcut_high}) * initial_makespan"
     else:
         scope_k = f"{args.k_values}"
-        scope_tcut = f"{args.tcut_fraction} * initial_makespan"
+    if getattr(args, "due_mode", "legacy_k") == "mk_work":
+        due_description = (
+            "- In `mk_work` mode, each case uses one shared `alpha`; "
+            "new-job due dates are `due = alpha * initial_MK`."
+        )
+    else:
+        due_description = "- In `legacy_k` mode, new-job due dates are `due = t_cut + k * total_work`."
     lines = [
         "# Urgent Job Insertion Benchmark Report",
         "",
         "## Scope",
         "",
         f"- Cases: `{case_count}`; each case uses one fixed old reference-PPO schedule and one fixed new-job batch.",
-        f"- Initial jobs: `{args.init_jobs}`; inserted jobs: `{args.new_jobs}`; k sampling: `{scope_k}`.",
-        f"- Cut rule: `t_cut = {scope_tcut}`; all new jobs arrive at `t_cut`.",
-        "- New-job due date: `due_abs = t_cut + k * total_work`; the lower-level relative due date is `due_abs - t_cut = k * total_work`.",
-        "- All methods receive the same old schedule, processing-time matrices, due dates, arrival time, and cut point for each case.",
-        "- Insertion methods keep old machine assignments and old relative order. Started old operations are locked; future old operations may be delayed but are not advanced.",
+        f"- Initial jobs: `{args.init_jobs}`; inserted jobs: `{args.new_jobs}`; due sampling: `{scope_k}`.",
+        "- No post-schedule cut is applied: the old backbone and all inserted jobs start at time `0`.",
+        "- Initial-job due dates use `range3_tight`.",
+        due_description,
+        "- All methods receive the same old schedule, processing-time matrices, due dates, and zero arrival time for each case.",
+        "- Insertion methods keep old machine assignments and old relative order. Old operations may be delayed by insertion but are not advanced.",
+        "- Gantt charts are generated only for seed 1; new-job operations are drawn with black borders.",
+        "- Start abs diff sum is computed over old operations as sum(abs(after_start - original_start)); new operations are excluded.",
         "",
         "## Compared Methods",
         "",
     ]
     descriptions = {
-        "greedy": "due/work-priority sequential insertion.",
-        "greedy_alns": "Greedy initial solution followed by restricted destroy/repair over new jobs only.",
-        "greedy_beam3": "Greedy job order with Beam-3 insertion states.",
-        "greedy_beam3_alns": "Greedy + Beam-3 followed by restricted destroy/repair over new jobs only.",
-        "regret2": "Regret-2 first-operation lookahead followed by sequential insertion.",
-        "regret2_alns": "Regret-2 plus restricted destroy/repair over new jobs only.",
-        "regret2_beam5": "Regret-2 job selection with Beam-5 insertion states.",
-        "regret2_beam5_alns": "Beam-5 followed by restricted destroy/repair over new jobs only.",
-        "paper_pareto_astar": "Adaptation of the local PDF algorithm using Pareto filtering of `G`, `H`, and `F`.",
-        "full_ppo_reference": "Reference lower PPO reschedules the post-cut subproblem; it is not fixed-backbone.",
-        "full_ppo": "Reference lower PPO reschedules the post-cut subproblem; it is not fixed-backbone.",
-        "full_ppo_stability": "Stability PPO reschedules the post-cut subproblem with stability pair state enabled; it is not fixed-backbone.",
+        "inc_all": "Incremental all-position insertion; prioritizes response time.",
+        "inc_dual_local": "Dual incremental search followed by restricted local relocation.",
+        "greedy_insertion_no_relocate": "Analysis-only greedy insertion: the multi-start incremental construction without post-construction relocation.",
+        "greedy_insertion": "Official fixed-backbone greedy insertion method: multi-start incremental search without post-construction relocation.",
+        "greedy_insertion_random_shortlist": "Analysis-only greedy insertion: the same construction and relocation order as Greedy insertion, but relocate samples a seeded uniform shortlist of legal positions instead of ranking by finish and delay.",
+        "tabu_insertion": "Fixed-backbone Tabu Search initialized by greedy insertion. Each move relocates one new OP to a legal machine queue position; candidate positions use seeded uniform sampling, tabu reverse moves are temporarily blocked, and aspiration allows new global-best solutions. Fitness is fixed at 0.5 MK + 0.5 TD.",
+        "tabu_insertion_random_shortlist": "Explicit alias for the official random-shortlist fixed-backbone Tabu Search.",
+        "ga_insertion": "Fixed-backbone GA with fixed new-operation machine/gap/priority genes. Uniformly random topological interleaving of the old DAG and new job chains constructs feasible initial individuals without greedy seeding or objective optimization. Offspring undergo gap-sort repair and cycle checks, then deterministic cycle-edge repair across machine edges, bounded mutation retries, and designated-parent fallback. Duplicates are counted, not endlessly resampled; generations are fixed without early stopping.",
+        "ppo_append": "Reference PPO schedules only new jobs after the fixed tail of every old machine queue.",
+        "frontier2": "Frontier beam search with width two.",
+        "inc_multistart_beam3_local": "Copy of insertion using construction Beam-3, followed by restricted local relocation.",
+        "inc_multistart_beam5_local": "Copy of insertion using construction Beam-5, followed by restricted local relocation.",
+        "inc_multistart_diverse_beam2_local": "Copy of insertion using a construction Beam-2 whose second state has a distinct new-OP machine/queue-anchor structure.",
+        "inc_multistart_tdaware_local": "Copy of insertion with the time shortlist unioned with exact total-TD-ranked candidates.",
+        "inc_multistart_order_local": "Copy of insertion with ten deterministic and four seeded-random job-order candidates.",
+        "inc_multistart_oldtd_local": "Copy of insertion with at most six time-proxy positions plus six positions having the smallest exact old-job TD increase.",
+        "full_ppo_reference": "Reference lower PPO fully reschedules the time-zero problem; it is not fixed-backbone.",
+        "full_ppo": "Reference lower PPO fully reschedules the time-zero problem; it is not fixed-backbone.",
+        "full_ppo_stability": "Stability PPO fully reschedules the time-zero problem with stability pair state enabled; it is not fixed-backbone.",
     }
     for method in [*fixed_methods, reference_method, *( [stability_method] if stability_method else [])]:
         if method in available_methods:
             lines.append(f"- `{method}` ({method_labels.get(method, method)}): {descriptions.get(method, 'Compared method.')}")
     lines += [
         "",
-        "## Paper Adaptation",
-        "",
-        f"The source is `{(ROOT / 'A+Job+Insertion+Algorithm+for+DynamicFlexible+Job+Shop+Scheduling+Problems.pdf').as_posix()}`. The paper optimizes makespan for a dynamic FJSP insertion problem. Here it is adapted to the user's fixed-backbone constraint: old assignment/order is never changed, and only new operations are searched. The final TD values are reported for comparison, but TD is not part of the paper's original `G/H/F` rule.",
-        "",
         "## Aggregate Results",
         "",
-        "| Method | Feasible | Runtime ms mean/std | MK mean/std | Old TD mean/std | New TD mean/std | Total TD mean/std | Old flips mean/std | Old MChg mean/std |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+         "| Method | Feasible | Runtime ms mean/std | MK mean/std | Initial old TD mean/std | Old TD after mean/std | New TD mean/std | Total TD mean/std | Start abs diff sum mean/std | Old flips mean/std | Old MChg mean/std |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in method_summary:
         lines.append(
             f"| {row['method']} | {float(row['feasible_rate']):.3f} | {float(row['runtime_ms_mean']):.2f}/{float(row['runtime_ms_std']):.2f} | "
             f"{float(row['mk_after_mean']):.2f}/{float(row['mk_after_std']):.2f} | "
+            f"{float(row['td_old_before_mean']):.2f}/{float(row['td_old_before_std']):.2f} | "
             f"{float(row['td_old_after_mean']):.2f}/{float(row['td_old_after_std']):.2f} | "
             f"{float(row['td_new_after_mean']):.2f}/{float(row['td_new_after_std']):.2f} | "
             f"{float(row['td_total_after_mean']):.2f}/{float(row['td_total_after_std']):.2f} | "
+            f"{float(row['old_start_shift_abs_sum_mean']):.2f}/{float(row['old_start_shift_abs_sum_std']):.2f} | "
             f"{float(row['old_flip_mean']):.2f}/{float(row['old_flip_std']):.2f} | "
             f"{float(row['old_mchg_mean']):.2f}/{float(row['old_mchg_std']):.2f} |"
         )
@@ -1744,8 +1890,28 @@ def _write_report(
         cells = []
         for method, _ in grouped_columns:
             mean, std = _mean_std(values.get(method, []))
-        cells.append(f"{mean:.2f} +/- {std:.2f}")
+            cells.append(f"{mean:.2f} +/- {std:.2f}")
         lines.append(f"| {new_jobs} | " + " | ".join(cells) + " |")
+    lines += [
+        "",
+        "## Comparison by New-Job Count",
+        "",
+        "Start abs diff sum is the sum of `abs(after_start - original_start)` over old-job operations. New operations are excluded because they have no original start time.",
+        "",
+        "| New jobs | Method | Cases | Feasible | MK mean/std | TD mean/std | Runtime ms mean/std | Start abs diff sum mean/std | Flip mean/std | Machine change mean/std |",
+        "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for row in new_job_summary:
+        lines.append(
+            f"| {int(row['new_jobs'])} | {method_labels.get(str(row['method']), str(row['method']))} | "
+            f"{int(row['cases'])} | {float(row['feasible_rate']):.3f} | "
+            f"{float(row['mk_mean']):.2f}/{float(row['mk_std']):.2f} | "
+            f"{float(row['td_total_mean']):.2f}/{float(row['td_total_std']):.2f} | "
+            f"{float(row['runtime_ms_mean']):.2f}/{float(row['runtime_ms_std']):.2f} | "
+            f"{float(row['start_abs_sum_mean']):.2f}/{float(row['start_abs_sum_std']):.2f} | "
+            f"{float(row['flip_mean']):.2f}/{float(row['flip_std']):.2f} | "
+            f"{float(row['machine_change_mean']):.2f}/{float(row['machine_change_std']):.2f} |"
+        )
     due_grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for row in summary:
         if int(row["feasible"]):
@@ -1756,76 +1922,39 @@ def _write_report(
         "",
         "Urgent and normal cases are summarized separately; values are means across seeds and new-job counts.",
         "",
-        "| Due group | Method | Cases | Runtime ms | MK | Total TD | Old flips | Old MChg |",
-        "|---|---|---:|---:|---:|---:|---:|---:|",
+        "| Due group | Method | Cases | Runtime ms | MK | Initial old TD | Old TD after | Total TD | Old flips | Old MChg |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for (due_group, method), items in sorted(due_grouped.items()):
         lines.append(
             f"| {due_group} | {method_labels.get(method, method)} | {len(items)} | "
             f"{_mean_std([float(item['runtime_ms']) for item in items])[0]:.2f} | "
             f"{_mean_std([float(item['mk_after']) for item in items])[0]:.2f} | "
+            f"{_mean_std([float(item['td_old_before']) for item in items])[0]:.2f} | "
+            f"{_mean_std([float(item['td_old_after']) for item in items])[0]:.2f} | "
             f"{_mean_std([float(item['td_total_after']) for item in items])[0]:.2f} | "
             f"{_mean_std([float(item['old_flip_count']) for item in items])[0]:.2f} | "
             f"{_mean_std([float(item['old_machine_change_count']) for item in items])[0]:.2f} |"
         )
     summary_by_method = {str(row["method"]): row for row in method_summary}
     fixed_summary = [summary_by_method[method] for method in fixed_methods]
-    best_fixed_td = min(fixed_summary, key=lambda row: float(row["td_total_after_mean"]))
-    best_fixed_mk = min(fixed_summary, key=lambda row: float(row["mk_after_mean"]))
-    fastest_fixed = min(fixed_summary, key=lambda row: float(row["runtime_ms_mean"]))
-    reference_ppo_row = summary_by_method[reference_method]
+    best_fixed_td = min(fixed_summary, key=lambda row: float(row["td_total_after_mean"]), default=None)
+    best_fixed_mk = min(fixed_summary, key=lambda row: float(row["mk_after_mean"]), default=None)
+    fastest_fixed = min(fixed_summary, key=lambda row: float(row["runtime_ms_mean"]), default=None)
+    reference_ppo_row = summary_by_method.get(reference_method)
     stability_ppo_row = summary_by_method[stability_method] if stability_method is not None else None
     comparison_notes: list[str] = []
-    if {"regret2", "regret2_beam5", "regret2_beam5_alns"}.issubset(summary_by_method):
-        regret2_row = summary_by_method["regret2"]
-        beam5_row = summary_by_method["regret2_beam5"]
-        beam5_alns_row = summary_by_method["regret2_beam5_alns"]
-        beam_td_gain = 100.0 * (
-            float(regret2_row["td_total_after_mean"]) - float(beam5_row["td_total_after_mean"])
-        ) / max(float(regret2_row["td_total_after_mean"]), 1e-9)
-        alns_td_gain = 100.0 * (
-            float(beam5_row["td_total_after_mean"]) - float(beam5_alns_row["td_total_after_mean"])
-        ) / max(float(beam5_row["td_total_after_mean"]), 1e-9)
-        alns_runtime_change = 100.0 * (
-            float(beam5_alns_row["runtime_ms_mean"]) - float(beam5_row["runtime_ms_mean"])
-        ) / max(float(beam5_row["runtime_ms_mean"]), 1e-9)
-        comparison_notes.extend(
-            [
-                f"- Beam-5 reduces mean total TD by `{beam_td_gain:.1f}%` versus Regret-2, but its mean runtime is `{float(beam5_row['runtime_ms_mean']):.2f}` ms versus `{float(regret2_row['runtime_ms_mean']):.2f}` ms.",
-                f"- Restricted ALNS after Beam-5 changes mean total TD by `{alns_td_gain:.2f}%` and changes mean runtime by `+{alns_runtime_change:.1f}%`.",
-            ]
-        )
-    if {"greedy", "greedy_alns"}.issubset(summary_by_method):
-        greedy_row = summary_by_method["greedy"]
-        greedy_alns_row = summary_by_method["greedy_alns"]
-        gain = 100.0 * (
-            float(greedy_row["td_total_after_mean"]) - float(greedy_alns_row["td_total_after_mean"])
-        ) / max(float(greedy_row["td_total_after_mean"]), 1e-9)
-        comparison_notes.append(
-            f"- Greedy + ALNS changes mean total TD by `{gain:.1f}%` versus Greedy and changes mean runtime from `{float(greedy_row['runtime_ms_mean']):.2f}` to `{float(greedy_alns_row['runtime_ms_mean']):.2f}` ms."
-        )
-    if {"greedy", "greedy_beam3"}.issubset(summary_by_method):
-        greedy_row = summary_by_method["greedy"]
-        greedy_beam3_row = summary_by_method["greedy_beam3"]
-        gain = 100.0 * (
-            float(greedy_row["td_total_after_mean"]) - float(greedy_beam3_row["td_total_after_mean"])
-        ) / max(float(greedy_row["td_total_after_mean"]), 1e-9)
-        comparison_notes.append(
-            f"- Greedy + Beam-3 changes mean total TD by `{gain:.1f}%` versus Greedy and changes mean runtime from `{float(greedy_row['runtime_ms_mean']):.2f}` to `{float(greedy_beam3_row['runtime_ms_mean']):.2f}` ms."
-        )
-    if {"greedy", "greedy_beam3_alns"}.issubset(summary_by_method):
-        greedy_row = summary_by_method["greedy"]
-        greedy_beam3_alns_row = summary_by_method["greedy_beam3_alns"]
-        gain = 100.0 * (
-            float(greedy_row["td_total_after_mean"]) - float(greedy_beam3_alns_row["td_total_after_mean"])
-        ) / max(float(greedy_row["td_total_after_mean"]), 1e-9)
-        comparison_notes.append(
-            f"- Greedy + Beam-3 + ALNS changes mean total TD by `{gain:.1f}%` versus Greedy and changes mean runtime from `{float(greedy_row['runtime_ms_mean']):.2f}` to `{float(greedy_beam3_alns_row['runtime_ms_mean']):.2f}` ms."
-        )
     feasible_rows = [row for row in summary if int(row["feasible"])]
-    if feasible_rows:
+    if feasible_rows and fixed_summary:
         best_td = min(feasible_rows, key=lambda row: float(row["td_total_after"]))
         best_mk = min(feasible_rows, key=lambda row: float(row["mk_after"]))
+        if reference_ppo_row is None:
+            reference_note = "Reference PPO was not included in this run."
+        else:
+            reference_note = (
+                f"`{reference_method}` has mean old flips `{float(reference_ppo_row['old_flip_mean']):.2f}` "
+                f"and old machine changes `{float(reference_ppo_row['old_mchg_mean']):.2f}`."
+            )
         lines += [
             "",
             "## Interpretation",
@@ -1833,7 +1962,7 @@ def _write_report(
             f"- Best single feasible case by total TD: `{best_td['method']}` on `{best_td['case_id']}` (`{float(best_td['td_total_after']):.2f}`). This is not an aggregate winner; use `method_summary.csv` for means/std.",
             f"- Best single feasible case by makespan: `{best_mk['method']}` on `{best_mk['case_id']}` (`{float(best_mk['mk_after']):.2f}`).",
             f"- Among fixed-Backbone methods, `{best_fixed_td['method']}` has the lowest mean total TD (`{float(best_fixed_td['td_total_after_mean']):.2f}`), while `{best_fixed_mk['method']}` has the lowest mean MK (`{float(best_fixed_mk['mk_after_mean']):.2f}`).",
-            f"- `{fastest_fixed['method']}` is the fastest fixed-Backbone method at `{float(fastest_fixed['runtime_ms_mean']):.2f}` ms mean. `{reference_method}` is not a fixed-Backbone alternative: it has mean old flips `{float(reference_ppo_row['old_flip_mean']):.2f}` and old machine changes `{float(reference_ppo_row['old_mchg_mean']):.2f}`.",
+            f"- `{fastest_fixed['method']}` is the fastest fixed-Backbone method at `{float(fastest_fixed['runtime_ms_mean']):.2f}` ms mean. {reference_note}",
             "- For fixed-backbone methods, non-zero old flip or machine-change counts indicate an implementation error and should be investigated. The CSV makes these constraints auditable per case.",
             "- A lower total TD for an insertion method can still come with a higher new-job TD tradeoff; inspect `td_old_after`, `td_new_after`, and `delta_td_old` separately.",
         ]
@@ -1849,9 +1978,7 @@ def _write_report(
         "## Reproducibility",
         "",
         f"- Reference model: `{reference_model_display}`; stability model: `{args.stability_model_path}`.",
-        f"- Position cap: `{args.position_cap}` (`0` means every future queue slot). In this full sweep, cap `2` evaluates the first and last legal future queue anchors per eligible machine; exhaustive all-slot search remains available but is combinatorially expensive.",
-        f"- Beam width: `{args.beam_width}`. ALNS iterations/time limit: `{args.alns_iterations}` / `{args.alns_time_limit}` seconds.",
-        f"- Paper expansion/candidate limits: `{args.paper_expansions}` / `{args.paper_candidate_limit}`.",
+        "- Selected insertion methods search only within the fixed old-schedule backbone; PPO rows are full time-zero rescheduling references.",
         f"- Output directory: `{output_dir.as_posix()}`.",
         f"- Failed rows: `{len(failed)}`; failures are retained instead of silently falling back to another method.",
         "",
@@ -1861,9 +1988,11 @@ def _write_report(
         "- `method_summary.csv`: mean/std across cases for each method.",
         "- `due_method_summary.csv`: method means separated into urgent and normal due groups.",
         "- `group_summary.csv`: grouped means by new-job count, k value, and method.",
+        "- `new_job_summary.csv`: long-form means/std by new-job count for MK, TD, runtime, start-time shift, PPO flips, and machine changes.",
+        "- `new_job_comparison.csv`: one wide comparison row for each new-job count.",
         "- `schedule_details.csv`: operation-level before/after schedule details.",
         "- `case_metadata.csv`: fixed case generation metadata.",
-        "- `gantt/`: one multi-panel Gantt chart per case.",
+        "- `gantt/`: seed 1 only, one multi-panel Gantt chart per new-job count; new-job operations have black borders.",
     ]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -1875,39 +2004,84 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--reference-model-path", default="trained_weights/lower_level/referencePPO.pth")
     parser.add_argument("--stability-model-path", default="trained_weights/lower_level/stabilityPPO.pth")
     parser.add_argument("--output-dir", default="analysis_results/urgent_insertion_benchmark")
-    parser.add_argument("--seeds", nargs="+", type=int, default=list(range(1, 11)))
-    parser.add_argument("--init-jobs", nargs="+", type=int, default=[50])
-    parser.add_argument("--new-jobs", nargs="+", type=int, default=[1, 3, 5])
+    parser.add_argument("--seeds", nargs="+", type=int, default=list(range(1, 31)))
+    parser.add_argument("--init-jobs", nargs="+", type=int, default=[40])
+    parser.add_argument("--new-jobs", nargs="+", type=int, default=[5, 10, 20])
     parser.add_argument("--k-values", nargs="+", type=float, default=[5.0, 1.0, 0.0, -0.5, -1.0, -1.5])
-    parser.add_argument("--tcut-fraction", type=float, default=0.5)
-    parser.add_argument("--random-cases", action="store_true", help="Sample urgent/normal k and t_cut per paired case.")
+    parser.add_argument(
+        "--due-mode",
+        choices=("mk_work", "legacy_k"),
+        default=None,
+        help="New-job due-date mode. mk_work uses alpha*initial_MK; legacy_k keeps the old k*total_work mode.",
+    )
+    parser.add_argument("--due-alpha-low", type=float, default=-0.1)
+    parser.add_argument("--due-alpha-high", type=float, default=1.5)
+    parser.add_argument("--due-k-low", type=float, default=7.0, help="Retained for CLI compatibility; unused by mk_work.")
+    parser.add_argument("--due-k-high", type=float, default=10.0, help="Retained for CLI compatibility; unused by mk_work.")
+    parser.add_argument("--random-cases", action="store_true", help="Sample urgent/normal k per paired case.")
     parser.add_argument("--due-groups", nargs="+", default=["urgent", "normal"])
     parser.add_argument("--urgent-k-low", type=float, default=-1.0)
     parser.add_argument("--urgent-k-high", type=float, default=1.0)
     parser.add_argument("--normal-k-low", type=float, default=1.0)
     parser.add_argument("--normal-k-high", type=float, default=3.0)
-    parser.add_argument("--tcut-low", type=float, default=0.1)
-    parser.add_argument("--tcut-high", type=float, default=0.8)
-    parser.add_argument("--position-cap", type=int, default=2, help="Maximum sampled positions per machine; 0 evaluates all future slots.")
-    parser.add_argument("--beam-width", type=int, default=5)
-    parser.add_argument("--alns-iterations", type=int, default=8)
-    parser.add_argument("--alns-time-limit", type=float, default=0.25)
-    parser.add_argument("--paper-expansions", type=int, default=150)
-    parser.add_argument("--paper-candidate-limit", type=int, default=8)
     parser.add_argument("--mk-weight", type=float, default=0.5)
     parser.add_argument("--td-weight", type=float, default=0.5)
     parser.add_argument(
         "--methods",
         nargs="+",
         default=None,
-        help="Methods to run; omit to keep the legacy benchmark method set.",
+        help="Default methods: greedy_insertion tabu_insertion ga_insertion full_ppo_reference. Analysis methods: greedy_insertion_no_relocate greedy_insertion_random_shortlist tabu_insertion_random_shortlist. Legacy alias: insertion = greedy_insertion.",
     )
+    parser.add_argument("--tabu-iterations", type=int, default=100)
+    parser.add_argument("--tabu-tenure", type=int, default=10)
+    parser.add_argument("--tabu-max-candidate-moves", type=int, default=150)
+    parser.add_argument("--tabu-op-sample", type=int, default=20)
+    parser.add_argument("--tabu-position-cap", type=int, default=8)
+    parser.add_argument("--skip-gantt", action="store_true", help="Do not render seed-1 Gantt charts.")
+    parser.add_argument("--ga-population-size", type=int, default=50)
+    parser.add_argument("--ga-generations", type=int, default=100)
+    parser.add_argument("--ga-crossover-rate", type=float, default=0.8)
+    parser.add_argument("--ga-repair-attempts", type=int, default=30)
+    parser.add_argument("--ga-elite-count", type=int, default=2)
     parser.add_argument("--report-only", default="", help="Regenerate report/aggregates from an existing benchmark run directory.")
     return parser
 
 
+def _validate_run_args(args: argparse.Namespace) -> list[str]:
+    methods = list(dict.fromkeys(_canonical_method(method) for method in (args.methods or DEFAULT_METHODS)))
+    unknown = [method for method in methods if method not in KNOWN_METHODS]
+    if unknown:
+        raise ValueError(f"Unknown benchmark method(s): {unknown}")
+    if args.ga_population_size < 2:
+        raise ValueError("--ga-population-size must be at least 2.")
+    if args.ga_generations < 1 or args.ga_repair_attempts < 0:
+        raise ValueError("--ga-generations must be positive; --ga-repair-attempts must be nonnegative.")
+    if not 1 <= args.ga_elite_count < args.ga_population_size:
+        raise ValueError("--ga-elite-count must be at least 1 and less than population size.")
+    if not 0.0 <= args.ga_crossover_rate <= 1.0:
+        raise ValueError("--ga-crossover-rate must be finite and between 0 and 1.")
+    if any(
+        value < 0
+        for value in (
+            args.tabu_iterations,
+            args.tabu_tenure,
+            args.tabu_max_candidate_moves,
+            args.tabu_op_sample,
+            args.tabu_position_cap,
+        )
+    ):
+        raise ValueError("Tabu Search limits must be nonnegative.")
+    if any(not math.isfinite(value) or value < 0 for value in (args.mk_weight, args.td_weight)) or args.mk_weight + args.td_weight <= 0:
+        raise ValueError("Objective weights must be finite, nonnegative, and have a positive sum.")
+    return methods
+
+
 def main() -> None:
     args = _parser().parse_args(ORIGINAL_ARGV[1:])
+    if args.due_mode is None:
+        # Preserve the historical --random-cases behavior while making the
+        # new MK-only mode the default for ordinary runs.
+        args.due_mode = "legacy_k" if args.random_cases else "mk_work"
     if args.report_only:
         run_dir = Path(args.report_only)
         if not run_dir.is_absolute():
@@ -1916,35 +2090,45 @@ def main() -> None:
         if not summary_path.exists():
             raise FileNotFoundError(f"Existing benchmark summary not found: {summary_path}")
         with summary_path.open(encoding="utf-8-sig", newline="") as handle:
-            summary_rows = list(csv.DictReader(handle))
+            summary_rows = [
+                {**row, "method": _canonical_method(row.get("method", ""))}
+                for row in csv.DictReader(handle)
+            ]
         method_summary = _write_method_summary(run_dir / "method_summary.csv", summary_rows)
         _write_group_summary(run_dir / "group_summary.csv", summary_rows)
+        new_job_summary = _write_new_job_summary(run_dir / "new_job_summary.csv", summary_rows)
+        _write_new_job_comparison(run_dir / "new_job_comparison.csv", summary_rows)
         _write_due_method_summary(run_dir / "due_method_summary.csv", summary_rows)
+        _write_due_newjob_comparison(run_dir / "due_newjob_comparison.csv", summary_rows)
+        _write_top_ppo_insertion_gap(run_dir / "top5_ppo_insertion_td_gap.csv", summary_rows)
         _write_report(
             run_dir / "report.md",
             args,
             summary_rows,
             method_summary,
+            new_job_summary,
             len({row["case_id"] for row in summary_rows}),
             run_dir,
         )
         print(f"[DONE] report={run_dir / 'report.md'}")
         print(f"[DONE] group_summary={run_dir / 'group_summary.csv'}")
         return
+    methods = _validate_run_args(args)
     reference_path = Path(args.model_path or args.reference_model_path)
     if not reference_path.is_absolute():
         reference_path = ROOT / reference_path
     stability_path = Path(args.stability_model_path)
     if not stability_path.is_absolute():
         stability_path = ROOT / stability_path
-    for checkpoint in (reference_path, stability_path):
+    for checkpoint in (reference_path,):
         if not checkpoint.exists():
             raise FileNotFoundError(f"Lower PPO checkpoint not found: {checkpoint}")
-    if not 0.0 < float(args.tcut_fraction) < 1.0:
-        raise ValueError("--tcut-fraction must be between 0 and 1.")
-    if args.random_cases:
-        if not 0.0 < float(args.tcut_low) < float(args.tcut_high) < 1.0:
-            raise ValueError("Random t_cut bounds must satisfy 0 < low < high < 1.")
+    if args.due_mode == "mk_work":
+        if float(args.due_alpha_low) >= float(args.due_alpha_high):
+            raise ValueError("Due alpha bounds must satisfy low < high.")
+        if float(args.due_k_low) >= float(args.due_k_high):
+            raise ValueError("Due K bounds must satisfy low < high.")
+    elif args.random_cases:
         if float(args.urgent_k_low) >= float(args.urgent_k_high):
             raise ValueError("Urgent k bounds must satisfy low < high.")
         if float(args.normal_k_low) >= float(args.normal_k_high):
@@ -1961,34 +2145,15 @@ def main() -> None:
     print(f"[INIT] config={args.config}")
     print(f"[INIT] reference_model={reference_path}")
     print(f"[INIT] stability_model={stability_path}")
-    if args.random_cases:
+    if args.due_mode == "mk_work":
+        case_count = len(args.seeds) * len(args.init_jobs) * len(args.new_jobs)
+    elif args.random_cases:
         case_count = len(args.seeds) * len(args.init_jobs) * len(args.new_jobs) * len(args.due_groups)
     else:
         case_count = len(args.seeds) * len(args.init_jobs) * len(args.new_jobs) * len(args.k_values)
     print(f"[INIT] cases={case_count}")
     reference_ppo = _load_policy(reference_path, stability_enabled=False)
-    stability_ppo = _load_policy(stability_path, stability_enabled=True)
-    legacy_methods = [
-        "greedy",
-        "regret2",
-        "regret2_alns",
-        "regret2_beam5",
-        "regret2_beam5_alns",
-        "paper_pareto_astar",
-        "full_ppo_reference",
-        "full_ppo_stability",
-    ]
-    known_methods = set(legacy_methods) | {
-        "greedy_alns",
-        "greedy_beam3",
-        "greedy_beam3_alns",
-    }
-    methods = list(args.methods) if args.methods else legacy_methods
-    unknown_methods = [method for method in methods if method not in known_methods]
-    if unknown_methods:
-        raise ValueError(f"Unknown benchmark method(s): {unknown_methods}")
-    if not methods:
-        raise ValueError("At least one benchmark method is required.")
+    stability_ppo = None  # Historical dispatch below is not enabled by the current CLI.
     summary_rows: list[dict[str, Any]] = []
     detail_rows: list[dict[str, Any]] = []
     metadata_rows: list[dict[str, Any]] = []
@@ -2000,16 +2165,20 @@ def main() -> None:
                 reference_ppo,
                 int(seed),
                 int(init_jobs),
-                float(args.tcut_fraction),
             )
             groups = {new_jobs: _new_group(int(seed), int(init_jobs), int(new_jobs)) for new_jobs in args.new_jobs}
             for new_jobs, group in groups.items():
-                if args.random_cases:
-                    case_rng = np.random.default_rng(
-                        int(seed) * 1_000_003 + int(init_jobs) * 10_007 + int(new_jobs) * 101
+                if args.due_mode == "mk_work":
+                    due_rng = np.random.default_rng(
+                        int(seed) * 2_000_003
+                        + int(init_jobs) * 20_011
+                        + int(new_jobs) * 211
+                        + 53
                     )
-                    tcut_ratio = float(case_rng.uniform(float(args.tcut_low), float(args.tcut_high)))
-                    case_base = replace(base_template, t_cut=float(base_template.initial_mk * tcut_ratio))
+                    alpha = float(due_rng.uniform(args.due_alpha_low, args.due_alpha_high))
+                    k_value = 0.0
+                    case_specs = [("mk_work", k_value, alpha)]
+                elif args.random_cases:
                     case_specs = []
                     for due_group in args.due_groups:
                         due_group = str(due_group).lower()
@@ -2025,16 +2194,20 @@ def main() -> None:
                             + int(new_jobs) * 211
                             + (17 if due_group == "urgent" else 31)
                         )
-                        case_specs.append((due_group, float(k_rng.uniform(low, high))))
+                        case_specs.append((due_group, float(k_rng.uniform(low, high)), None))
                 else:
-                    case_base = base_template
-                    case_specs = [("", float(k_value)) for k_value in args.k_values]
-                for due_group, k_value in case_specs:
+                    case_specs = [("", float(k_value), None) for k_value in args.k_values]
+                for due_group, k_value, alpha in case_specs:
                     case_count += 1
-                    base = case_base
-                    case_id = _case_id(seed, init_jobs, new_jobs, k_value, due_group)
-                    tcut_ratio = float(base.t_cut / max(base.initial_mk, 1e-8))
-                    print(f"[CASE {case_count}] {case_id} t_cut={base.t_cut:.2f} tcut_ratio={tcut_ratio:.3f}")
+                    base = base_template
+                    due_by_job, due_mk_component, due_work_by_job = _new_due_schedule(
+                        base,
+                        group,
+                        float(k_value),
+                        alpha,
+                    )
+                    case_id = _case_id(seed, init_jobs, new_jobs, k_value, due_group, alpha)
+                    print(f"[CASE {case_count}] {case_id} arrival_time=0.00")
                     metadata_rows.append(
                         {
                             "case_id": case_id,
@@ -2043,7 +2216,9 @@ def main() -> None:
                             "new_jobs": new_jobs,
                             "due_group": due_group,
                             "k": k_value,
-                            "tcut_ratio": tcut_ratio,
+                            "due_alpha": "" if alpha is None else alpha,
+                            "due_mk_component": due_mk_component,
+                            "tcut_ratio": 0.0,
                             "t_cut": base.t_cut,
                             "arrival_time_min": base.t_cut,
                             "arrival_time_max": base.t_cut,
@@ -2055,9 +2230,12 @@ def main() -> None:
                             "new_work_min": float(min(group.work_by_job.values())),
                             "new_work_mean": float(np.mean(list(group.work_by_job.values()))),
                             "new_work_max": float(max(group.work_by_job.values())),
-                            "new_due_rel_min": float(min(k_value * value for value in group.work_by_job.values())),
-                            "new_due_rel_mean": float(np.mean([k_value * value for value in group.work_by_job.values()])),
-                            "new_due_rel_max": float(max(k_value * value for value in group.work_by_job.values())),
+                            "due_work_min": float(min(due_work_by_job.values())),
+                            "due_work_mean": float(np.mean(list(due_work_by_job.values()))),
+                            "due_work_max": float(max(due_work_by_job.values())),
+                            "new_due_rel_min": float(min(value - base.t_cut for value in due_by_job.values())),
+                            "new_due_rel_mean": float(np.mean([value - base.t_cut for value in due_by_job.values()])),
+                            "new_due_rel_max": float(max(value - base.t_cut for value in due_by_job.values())),
                         }
                     )
                     case_rows: dict[str, list[dict[str, Any]]] = {"before": [dict(row) for row in base.initial_rows]}
@@ -2067,31 +2245,44 @@ def main() -> None:
                                 reference_ppo,
                                 base,
                                 group,
-                                float(k_value),
+                                due_by_job,
                                 args.mk_weight,
                                 args.td_weight,
                                 method_name=method,
                                 stability_enabled=False,
+                            )
+                        elif method == "ppo_append":
+                            outcome = _ppo_append_outcome(
+                                reference_ppo,
+                                base,
+                                group,
+                                due_by_job,
+                                args.mk_weight,
+                                args.td_weight,
                             )
                         elif method == "full_ppo_stability":
                             outcome = _full_ppo_outcome(
                                 stability_ppo,
                                 base,
                                 group,
-                                float(k_value),
+                                due_by_job,
                                 args.mk_weight,
                                 args.td_weight,
                                 method_name=method,
                                 stability_enabled=True,
                             )
                         else:
-                            state = _make_state(base, group, float(k_value))
+                            state = _make_state(base, group, due_by_job)
                             outcome = _heuristic_outcome(method, state, args, int(seed) + int(init_jobs) + int(new_jobs))
                         summary_rows.append(
                             _summary_row(
                                 base,
                                 group,
                                 float(k_value),
+                                alpha,
+                                due_mk_component,
+                                due_work_by_job,
+                                due_by_job,
                                 outcome,
                                 args.mk_weight,
                                 args.td_weight,
@@ -2101,13 +2292,16 @@ def main() -> None:
                         case_rows[method] = outcome.rows
                         detail_rows.extend(_detail_rows(base, case_id, method, "after", outcome.rows))
                     detail_rows.extend(_detail_rows(base, case_id, "initial", "before", base.initial_rows))
-                    _plot_case(gantt_dir / f"{case_id}.png", base, case_id, case_rows, base.t_cut)
+                    if int(seed) == 1 and not args.skip_gantt:
+                        _plot_case(gantt_dir / f"{case_id}.png", base, case_id, case_rows)
 
     summary_fields = [
-        "case_id", "seed", "init_jobs", "new_jobs", "due_group", "k", "tcut_ratio", "t_cut", "arrival_time_min", "arrival_time_max",
+        "case_id", "seed", "init_jobs", "new_jobs", "due_group", "k", "due_alpha", "due_mk_component",
+        "due_work_min", "due_work_mean", "due_work_max", "new_due_min", "new_due_mean", "new_due_max",
+        "tcut_ratio", "t_cut", "arrival_time_min", "arrival_time_max",
         "method", "feasible", "runtime_ms", "mk_before", "td_old_before", "mk_after", "td_old_after",
         "td_new_after", "td_total_after", "delta_mk", "delta_td_old", "delta_td_total", "old_flip_count",
-        "old_machine_change_count", "old_start_shift_mean", "old_start_shift_max", "old_start_shift_q75",
+        "old_machine_change_count", "old_start_shift_abs_sum", "old_start_shift_mean", "old_start_shift_max", "old_start_shift_q75",
         "objective_after", "notes",
     ]
     metadata_fields = list(metadata_rows[0].keys()) if metadata_rows else []
@@ -2120,8 +2314,12 @@ def main() -> None:
     _write_csv(run_dir / "case_metadata.csv", metadata_rows, metadata_fields)
     method_summary = _write_method_summary(run_dir / "method_summary.csv", summary_rows)
     _write_group_summary(run_dir / "group_summary.csv", summary_rows)
+    new_job_summary = _write_new_job_summary(run_dir / "new_job_summary.csv", summary_rows)
+    _write_new_job_comparison(run_dir / "new_job_comparison.csv", summary_rows)
     _write_due_method_summary(run_dir / "due_method_summary.csv", summary_rows)
-    _write_report(run_dir / "report.md", args, summary_rows, method_summary, case_count, run_dir)
+    _write_due_newjob_comparison(run_dir / "due_newjob_comparison.csv", summary_rows)
+    _write_top_ppo_insertion_gap(run_dir / "top5_ppo_insertion_td_gap.csv", summary_rows)
+    _write_report(run_dir / "report.md", args, summary_rows, method_summary, new_job_summary, case_count, run_dir)
     print(f"[DONE] output={run_dir}")
     print(f"[DONE] summary={run_dir / 'summary.csv'}")
     print(f"[DONE] report={run_dir / 'report.md'}")

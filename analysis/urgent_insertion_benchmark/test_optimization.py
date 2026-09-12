@@ -1,6 +1,8 @@
 """Small exact regression checks, including cycles and frozen operations."""
 import itertools
+import random
 import unittest
+from unittest.mock import patch
 
 import optimize_insertion as o
 
@@ -64,10 +66,59 @@ class OptimizationTests(unittest.TestCase):
 
     def test_variants_keep_backbone(self):
         from insertion_search_variants import solve_variant
-        for method in ['portfolio', 'portfolio_local', 'portfolio_escape', 'screen_local', 'beam_local']:
+        for method in [
+            'inc_all',
+            'inc_dual_local',
+            'greedy_insertion_no_relocate',
+            'greedy_insertion',
+            'greedy_insertion_random_shortlist',
+            'frontier2',
+        ]:
             initial = fixture()
             state, evaluation = solve_variant(initial, method, 1)
             o.audit(initial, state, evaluation)
+
+    def test_random_shortlist_is_seeded_and_bounded(self):
+        from insertion_search_variants import random_shortlist
+
+        positions = [(machine, position) for machine in range(2) for position in range(10)]
+        with patch.object(o.b, '_candidate_positions', return_value=positions):
+            first = random_shortlist(None, None, None, 5, random.Random(7))
+            second = random_shortlist(None, None, None, 5, random.Random(7))
+        self.assertEqual(first, second)
+        self.assertEqual(len(first), 5)
+        self.assertTrue(set(first).issubset(set(positions)))
+
+    def test_multistart_beam_variants_keep_backbone(self):
+        from insertion_search_beam_variants import solve_variant
+        for method in ['inc_multistart_beam3_local', 'inc_multistart_beam5_local']:
+            initial = fixture()
+            state, evaluation = solve_variant(initial, method, 1)
+            o.audit(initial, state, evaluation)
+
+    def test_diverse_beam_variant_keeps_backbone(self):
+        from insertion_search_diverse_beam_variants import solve_variant
+        initial = fixture()
+        state, evaluation = solve_variant(initial, 'inc_multistart_diverse_beam2_local', 1)
+        o.audit(initial, state, evaluation)
+
+    def test_tdaware_variant_keeps_backbone(self):
+        from insertion_search_tdaware_variants import solve_variant
+        initial = fixture()
+        state, evaluation = solve_variant(initial, 'inc_multistart_tdaware_local', 1)
+        o.audit(initial, state, evaluation)
+
+    def test_order_portfolio_variant_keeps_backbone(self):
+        from insertion_search_order_variants import solve_variant
+        initial = fixture()
+        state, evaluation = solve_variant(initial, 'inc_multistart_order_local', 1)
+        o.audit(initial, state, evaluation)
+
+    def test_oldtd_variant_keeps_backbone(self):
+        from insertion_search_oldtd_variants import solve_variant
+        initial = fixture()
+        state, evaluation = solve_variant(initial, 'inc_multistart_oldtd_local', 1)
+        o.audit(initial, state, evaluation)
 
     def test_incremental_matches_full(self):
         from incremental_evaluation import prepare

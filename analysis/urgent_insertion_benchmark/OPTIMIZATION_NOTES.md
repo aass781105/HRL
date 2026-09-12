@@ -1,89 +1,38 @@
-# 插單演算法優化紀錄
+# 固定 Backbone 插單方法備忘
 
-## 範圍與不可更改的條件
+## 共同條件
 
-- 本輪只修改獨立插單實驗，不修改 `hrl_main.py`、上層策略、PPO 權重或訓練流程。
-- 50 個初始工單，由 reference PPO 建立共同舊排程。
-- 新工單數 1、3、5；急單 k 為 [-1, 1]、普通單為 [1, 3]。
-- t_cut 抽初始 MK 的 10%～80%；保留原實驗的時間與 due date 生成方式。
-- 舊工序的機台與相對順序固定；已開始工序固定；future 舊工序允許延後、不提前。
-- 搜尋目標仍是 0.5 MK + 0.5 TD，沒有偷偷調整權重或改成只最佳化 TD。
-- TD 與運行時間同時評估，不能只挑某個 seed 的最好結果。
-- seeds 1～10 為開發集；seeds 11～15 為獨立驗證，不依驗證結果再調參。
+- 這是獨立的急單插入 benchmark，不是 `hrl_main.py` 的動態事件環境。
+- 由 reference PPO 建立共同的舊排程 Backbone。
+- 舊工序的 machine assignment 與 machine queue 相對順序固定；已開始工序鎖定，future 舊工序只能延後。
+- 新工序可插入 future queue 的合法位置，目標為 `0.5 * MK + 0.5 * TD`。
+- 目前正式保留的方法只包含下列四個；歷史實驗方法不再由程式提供。
 
-## 已完成的修改
+## 正式方法
 
-1. 完整 DAG evaluator 精簡：保留原本語意，降低重複集合建立與圖遍歷成本。
-2. 增量 evaluator：建立一次當前後繼關係，插入候選只傳播新增延遲。
-3. 增量計算僅用於新工單的下一道工序。移除／搬動工序可能讓排程提前，仍使用完整 evaluator。
-4. 原 Beam signature 只保留新工序，無法區分不同舊工序間隙。實驗版改用完整 machine queue。
-5. 候選篩選：預估完成時間與直接延遲篩選 12 個候選，另保留每台可用機台最佳候選。
-6. 前瞻評分：計入新工單尚未排定後綴的最短剩餘工時；這是估計，不是精確最佳完工時間。
-7. 多起點：原工作優先序、反向、固定 seed 洗牌；最後依相同 weighted objective 選解。
-8. 局部搜尋：最多兩輪，僅移動新工序，不動舊機台與舊相對順序。
-9. 跳脫搜尋：只移除／重新插入新工單，降溫機制可接受暫時較差解，另保存最佳解。
-10. 不固定整張工單插入順序的 frontier beam 也有實測，沒有只測既有方法的參數。
-11. 插入時只複製會被改動的容器，靜態問題 metadata 共用且不寫入。
+| 方法 | 定位 | 主要作法 |
+|---|---|---|
+| `inc_all` | 即時性優先 | 使用增量 evaluator，在所有合法位置逐步插入新工序。 |
+| `inc_dual_local` | 品質與時間平衡 | 比較有／無 lookahead 的增量搜尋，再對新工序做 restricted local relocation。 |
+| `greedy_insertion` | 品質優先 | 使用預設、反向與固定 seed 洗牌的工單順序，再做 restricted local relocation。 |
+| `frontier2` | Beam Search | 跨工單保留 width=2 的 frontier，避免只保留單一路徑。 |
 
-歷史 benchmark 程式與結果沒有被覆蓋。原 signature 缺陷仍保留在歷史版本，不能把其 Beam 結果與修正版混用。
+所有方法都透過完整 evaluator 做最終驗證，並保證不改動舊工序的 machine assignment、相對順序與鎖定前綴。
 
-## 已看到的結果
+## 共用模組
 
-開發集 60 個案例的平均：
+- `optimize_insertion.py`：完整 evaluator 的加速版本與四方法的 benchmark 入口。
+- `incremental_evaluation.py`：新工序單調延遲傳播的增量 evaluator。
+- `insertion_search_variants.py`：四個正式方法的 dispatch 與 local/frontier 搜尋。
+- `run_urgent_insertion_benchmark.py`：統一產生案例、執行四個插入方法與兩個 PPO 對照、輸出 CSV 與甘特圖。
+- `test_optimization.py`：evaluator、cycle、locked operation、backbone 與增量結果測試。
 
-| 方法 | MK | TD | 秒 |
-|---|---:|---:|---:|
-| 原版全位置 Greedy | 1701.22 | 1308.38 | 1.769 |
-| 精簡完整 DAG Greedy | 1701.22 | 1308.38 | 0.666 |
-| 增量全位置 Greedy | 1701.22 | 1308.38 | 0.193 |
-| 候選篩選 + 局部搜尋 | 1682.52 | 1189.04 | 0.287 |
-| 篩選多方法組合 + 局部搜尋 | 1679.37 | 1124.25 | 0.867 |
-| 增量全位置多起點 + 局部搜尋 | 1682.47 | 1105.45 | 1.007 |
+## 測試與輸出
 
-時間是各輪實測平均，不是固定耗時承諾。增量版本後續僅做容器複製的加速，驗證集時間需另外看。
+預設 benchmark 使用 50 個初始工單、新工單數 5/10/15/20，且每個 case 固定抽樣 `alpha ~ Uniform(0.5, 1.0)` 與 `K ~ Uniform(7, 10)`。新工單 due date 為 `t_cut + alpha * (initial_MK - t_cut) + K * total_work`；目前 `t_cut=0`。歷史 urgent/normal 模式可用 `--due-mode legacy_k --random-cases` 重現。正式結果輸出至 `analysis_results/`，歷史結果不會被重新標記或覆蓋。
 
-- 更大的搜尋空間不是一定更好；有限 Beam 的剪枝與部分排程評分仍會影響結果。
-- 局部搜尋在本開發集的效益優於目前六輪 whole-job destroy/repair 的額外成本。
-- 各方法仍有個別案例較差；平均改善不是每個實例都改善。
-- 加入完整 Greedy 候選、再依同一目標選解，可以保護 weighted objective；不等於單獨 TD 絕不升高。
-- Frontier-2 目前平均 TD 1216.18、約 1.285 秒，沒有優於上述主要候選，不選為預設。
+執行四個方法：
 
-## 正確性與重現
-
-- `test_optimization.py`：循環、已開始工序、Beam 間隙識別、增量比對與父狀態不受 clone 修改的測試。
-- 每輪 60 案另做 22,278 個候選與原 evaluator 的比對，包含可行性、開始時間、objective。
-- 所有最終解再次用原 evaluator 驗證，並檢查每台機台的舊順序、舊指派及工序完整性。
-- 增量與精簡完整 DAG 的全位置 Greedy，另與原 Greedy 逐案例比對 MK、TD、舊／新 TD。
-- 第一輪只存主要結果；第二輪起每案例／方法另存 operation 細節 CSV。
-- 完整實驗使用 `audit.json` 標記完成；未完成與 smoke runs 不進正式總表。
-
-## 檔案位置
-
-- 執行：`analysis/urgent_insertion_benchmark/optimize_insertion.py`
-- 增量計算：`analysis/urgent_insertion_benchmark/incremental_evaluation.py`
-- 搜尋變體：`analysis/urgent_insertion_benchmark/insertion_search_variants.py`
-- 重新彙整：`analysis/urgent_insertion_benchmark/consolidate_optimization.py`
-- 統一數據：`analysis_results/insertion_optimization/comparison_all.csv`
-- 詳細報告：`analysis_results/insertion_optimization/optimization_report.md`
-
-後續優先根據 TD／時間 Pareto 結果選擇快速與高品質兩條路線，不預先宣稱單一方法最佳。
-
-## 獨立驗證已完成
-
-seeds 11～15，共 30 個案例；驗證後沒有依結果調整搜尋規則。
-
-| 方法 | MK | TD | 秒 | TD 勝／平／負於原版 |
-|---|---:|---:|---:|---|
-| 原版全位置 Greedy | 1717.97 | 1330.57 | 1.558 | 0 / 30 / 0 |
-| 增量全位置 Greedy | 1717.97 | 1330.57 | 0.111 | 0 / 30 / 0 |
-| 篩選 + 局部搜尋 | 1698.53 | 1195.74 | 0.285 | 21 / 9 / 0 |
-| 增量全位置多起點 + 局部搜尋 | 1696.50 | 1175.73 | 0.690 | 21 / 9 / 0 |
-| 篩選多方法組合 + 局部搜尋 | 1695.07 | 1166.75 | 0.829 | 22 / 8 / 0 |
-
-- 獨立驗證再通過 10,226 個候選數值比對及 150 個最終解檢查。
-- 以上是此驗證集的結果，不是所有未來實例的保證。
-- 快速路線可使用 `screen_local`；重視解品質可使用 `portfolio_local` 或 `inc_multistart_local`。
-- 單純要求與既有 Greedy 完全相同但更快，使用 `inc_all`。
-- 執行器預設已切換為上述四個版本加原版對照，其他實驗方法仍可由 `--methods` 指定。
-- `comparison_all.csv` 目前有 1,170 筆正式結果，包含 17 個開發集方法及 5 個驗證集方法。
-- 尚未將任何新方法整合進動態上層，也沒有自動 commit 或覆蓋歷史結果。
+```powershell
+"C:\Users\123\anaconda3\envs\newest_environment\python.exe" analysis\urgent_insertion_benchmark\optimize_insertion.py --methods inc_all inc_dual_local greedy_insertion frontier2
+```

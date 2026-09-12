@@ -38,13 +38,14 @@ def case_key(row: dict[str, str]) -> tuple[int, int, str, float, float]:
 
 
 def normalize_insertion(row: dict[str, str]) -> dict[str, object]:
+    method = "greedy_insertion" if row["method"] == "insertion" else row["method"]
     return {
         "seed": int(row["seed"]),
         "new_jobs": int(row["new_jobs"]),
         "due_group": row["due"],
         "k": number(row, "k"),
         "tcut_ratio": number(row, "tcut_ratio"),
-        "method": row["method"],
+        "method": method,
         "mk": number(row, "mk"),
         "td_old": number(row, "old_td"),
         "td_new": number(row, "new_td"),
@@ -53,7 +54,7 @@ def normalize_insertion(row: dict[str, str]) -> dict[str, object]:
         "runtime_ms": number(row, "runtime_ms"),
         "old_flip": number(row, "flip"),
         "old_mchg": number(row, "mchg"),
-        "source": "optimized insertion run",
+        "source": "optimized greedy insertion run",
     }
 
 
@@ -65,9 +66,6 @@ def normalize_legacy(row: dict[str, str]) -> dict[str, object]:
     elif method == "full_ppo_stability":
         display = "Stability PPO"
         source = "full PPO benchmark"
-    elif method == "greedy":
-        display = "Greedy"
-        source = "historical insertion benchmark"
     else:
         raise ValueError(f"Unexpected legacy method: {method}")
     return {
@@ -156,8 +154,9 @@ def report(summary: list[dict[str, object]], output: Path, insertion_run: Path, 
         if method not in methods:
             methods.append(method)
     method_order = [
-        "Reference PPO", "Stability PPO", "Greedy", "inc_all", "inc_dual_local",
-        "inc_multistart_local", "frontier2",
+        "Reference PPO", "Stability PPO", "inc_all", "inc_dual_local",
+        "greedy_insertion", "frontier2",
+        "inc_multistart_beam3_local", "inc_multistart_beam5_local",
     ]
     methods = [method for method in method_order if method in methods] + [
         method for method in methods if method not in method_order
@@ -224,7 +223,7 @@ def main() -> None:
 
     insertion_raw = [normalize_insertion(row) for row in read_csv(insertion_run / "results.csv")]
     ppo_raw = [normalize_legacy(row) for row in read_csv(ppo_run / "summary.csv")
-               if row["method"] in {"full_ppo_reference", "full_ppo_stability", "greedy"}]
+               if row["method"] in {"full_ppo_reference", "full_ppo_stability"}]
     if not insertion_raw or not ppo_raw:
         raise RuntimeError("Missing insertion or PPO rows.")
 

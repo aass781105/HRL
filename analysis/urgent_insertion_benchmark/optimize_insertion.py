@@ -8,7 +8,6 @@ import json
 import random
 import shutil
 import time
-from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -178,18 +177,6 @@ def search(initial, width=1, limit=0, lookahead=False, job_order=None, increment
     return min(beams, key=lambda item: item[1].objective)
 
 
-def multi_start(initial, seed):
-    rng = random.Random(seed)
-    default = sorted(initial.new_job_ids, key=lambda j: b._job_priority(initial, j))
-    orders = [default, list(reversed(default))]
-    shuffled = list(default)
-    rng.shuffle(shuffled)
-    orders.append(shuffled)
-    unique = dict.fromkeys(tuple(order) for order in orders)
-    return min((search(initial, limit=12, lookahead=True, job_order=list(order))
-                for order in unique), key=lambda item: item[1].objective)
-
-
 def audit(initial, state, result):
     expected = ORACLE(state, 0.5, 0.5)
     assert result.feasible and expected.feasible
@@ -204,10 +191,15 @@ def audit(initial, state, result):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--seeds', nargs='+', type=int, default=list(range(1, 11)))
-    parser.add_argument('--new-jobs', nargs='+', type=int, default=[1, 3, 5])
-    parser.add_argument('--methods', nargs='+', default=['legacy_all', 'inc_all', 'screen_local',
-                        'inc_multistart_local', 'portfolio_local'])
+    parser.add_argument('--new-jobs', nargs='+', type=int, default=[5, 10, 20])
+    parser.add_argument('--methods', nargs='+', default=[
+        'inc_all', 'inc_dual_local', 'greedy_insertion', 'frontier2'
+    ])
     args = parser.parse_args(b.ORIGINAL_ARGV[1:])
+    args.methods = [
+        'greedy_insertion' if method == 'insertion' else method
+        for method in args.methods
+    ]
     out = b.ROOT / 'analysis_results/insertion_optimization' / datetime.now().strftime('%Y%m%d_%H%M%S')
     out.mkdir(parents=True)
     print(f'[OUTPUT] {out}', flush=True)
@@ -220,15 +212,14 @@ def main():
     ppo = b._load_policy(b.ROOT / 'trained_weights/lower_level/referencePPO.pth', stability_enabled=False)
     rows = []
     audit_count = 0
+    init_jobs = 40
     for seed in args.seeds:
-        base = b._initial_case(ppo, seed, 50, 0.5)
+        base = b._initial_case(ppo, seed, init_jobs)
         for count in args.new_jobs:
-            group = b._new_group(seed, 50, count)
-            rng = b.np.random.default_rng(seed * 1_000_003 + 50 * 10_007 + count * 101)
-            cut = float(rng.uniform(0.1, 0.8))
-            case = replace(base, t_cut=base.initial_mk * cut)
+            group = b._new_group(seed, init_jobs, count)
+            case = base
             for due, lo, hi, offset in [('urgent', -1, 1, 17), ('normal', 1, 3, 31)]:
-                rng = b.np.random.default_rng(seed * 2_000_003 + 50 * 20_011 + count * 211 + offset)
+                rng = b.np.random.default_rng(seed * 2_000_003 + init_jobs * 20_011 + count * 211 + offset)
                 k = float(rng.uniform(lo, hi))
                 initial = b._make_state(case, group, k)
                 case_dir = out / f'seed{seed}_new{count}_{due}'
@@ -260,28 +251,15 @@ def main():
                 random.Random(seed * 101 + count + offset).shuffle(methods)
                 for method in methods:
                     t = time.perf_counter()
-                    if method == 'legacy_all':
-                        state, result = b._build_sequential_jobs(initial, initial.new_job_ids, 1, 0, .5, .5)
-                    elif method == 'fast_all':
-                        state, result = search(initial)
-                    elif method == 'screen12':
-                        state, result = search(initial, limit=12)
-                    elif method == 'screen12_look':
-                        state, result = search(initial, limit=12, lookahead=True)
-                    elif method == 'beam3_screen12':
-                        state, result = search(initial, width=3, limit=12, lookahead=True)
-                    elif method == 'multistart':
-                        state, result = multi_start(initial, seed)
-                    else:
-                        from insertion_search_variants import solve_variant, LAST_TRACE
-                        state, result = solve_variant(initial, method, seed)
+                    from insertion_search_variants import solve_variant
+                    if method not in {'inc_all', 'inc_dual_local', 'greedy_insertion', 'frontier2'}:
+                        raise ValueError(f'Unsupported retained insertion method: {method}')
+                    state, result = solve_variant(initial, method, seed)
                     seconds = time.perf_counter() - t
-                    if method.startswith('portfolio_escape'):
-                        (case_dir / f'{method}_trace.json').write_text(json.dumps(LAST_TRACE, indent=2))
                     audit(initial, state, result)
                     details = b._state_rows(state, result, method)
                     b._write_csv(case_dir / f'{method}.csv', details, list(details[0]))
-                    row = dict(seed=seed, new_jobs=count, due=due, k=k, tcut_ratio=cut,
+                    row = dict(seed=seed, new_jobs=count, due=due, k=k, tcut_ratio=0.0,
                                method=method, mk=result.mk, td=result.td_total,
                                old_td=result.td_old, new_td=result.td_new,
                                objective=result.objective, runtime_ms=seconds*1000,
