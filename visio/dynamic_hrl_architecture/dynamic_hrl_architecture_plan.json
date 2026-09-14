@@ -1,0 +1,88 @@
+{
+  "page": {
+    "name": "Dynamic FJSP HRL Flow",
+    "widthPx": 1800,
+    "heightPx": 2480,
+    "scalePxPerInch": 100
+  },
+  "shapes": [
+    {"type":"text","x1":30,"y1":20,"x2":1770,"y2":65,"text":"Dynamic FJSP with High-Level PPO Gate and Low-Level Scheduling","style":{"fontSize":20,"textColor":"RGB(24,58,84)","bold":true,"align":1}},
+    {"type":"text","x1":30,"y1":72,"x2":1770,"y2":108,"text":"Event-driven rolling-horizon control: the gate decides HOLD or RELEASE, then the released residual problem is solved and merged into the global timeline.","style":{"fontSize":9,"textColor":"RGB(95,95,95)","align":1}},
+
+    {"type":"rect","x1":35,"y1":135,"x2":460,"y2":430,"style":{"fill":"RGB(217,232,248)","line":"RGB(100,130,165)","weight":1.1,"dash":true}},
+    {"type":"text","x1":55,"y1":155,"x2":440,"y2":188,"text":"Module A: Initialization + Stream","style":{"fontSize":11,"textColor":"RGB(24,58,84)","bold":true,"align":0}},
+    {"type":"text","x1":55,"y1":195,"x2":440,"y2":405,"text":"- Initial jobs: N_init (default 50)\n- Five operations per job\n- Eligible machines + processing times\n- Urgent / normal due dates\n- Dynamic arrival time t_e\n- Inter-arrival distribution and burst K\n- Scenarios: baseline / urgent / burst_cluster\n- Initial jobs receive the t=0 schedule first","style":{"fontSize":8.8,"textColor":"RGB(30,30,30)","align":0}},
+
+    {"type":"oval","x1":760,"y1":140,"x2":1040,"y2":230,"text":"START\nCreate dynamic world\n(t = 0)","style":{"fill":"RGB(255,255,255)","line":"RGB(35,35,35)","weight":1.1,"fontSize":10,"bold":true,"align":1}},
+    {"type":"roundrect","x1":745,"y1":270,"x2":1055,"y2":350,"text":"INITIAL SCHEDULE\nregister N_init jobs at t=0\nlow-level scheduler","style":{"fill":"RGB(220,238,208)","line":"RGB(98,150,80)","weight":1.2,"fontSize":9.2,"bold":true,"align":1,"rounding":0.14}},
+    {"type":"roundrect","x1":730,"y1":390,"x2":1070,"y2":490,"text":"EVENT TRIGGER\nadvance to next arrival t_e\ngenerate burst -> Buffer","style":{"fill":"RGB(226,211,238)","line":"RGB(130,92,155)","weight":1.2,"fontSize":10,"bold":true,"align":1,"rounding":0.14}},
+    {"type":"roundrect","x1":680,"y1":530,"x2":1120,"y2":650,"text":"BUILD GATE STATE\n27-D normalized features\nBuffer + WIP + machine load / idle\nslack, TD pressure, release history","style":{"fill":"RGB(234,241,250)","line":"RGB(44,91,147)","weight":1.2,"fontSize":9.2,"bold":true,"align":1,"rounding":0.14}},
+    {"type":"diamond","x1":700,"y1":715,"x2":1100,"y2":875,"text":"HIGH-LEVEL PPO\nGATE DECISION?\ninterval check","style":{"fill":"RGB(255,244,194)","line":"RGB(205,166,72)","weight":1.3,"fontSize":10,"bold":true,"align":1}},
+
+    {"type":"rect","x1":1330,"y1":135,"x2":1760,"y2":475,"style":{"fill":"RGB(217,232,248)","line":"RGB(100,130,165)","weight":1.1,"dash":true}},
+    {"type":"text","x1":1350,"y1":155,"x2":1740,"y2":188,"text":"Module B: High-Level Gate","style":{"fontSize":11,"textColor":"RGB(24,58,84)","bold":true,"align":0}},
+    {"type":"text","x1":1350,"y1":195,"x2":1740,"y2":450,"text":"- PPO actor-critic policy\n- Observation: 27-D gate state\n- Buffer count / slack / workload\n- WIP tardiness / remaining work\n- Machine load and idle capacity\n- Action 0: HOLD\n- Action 1: RELEASE\n- Decision interval may auto-HOLD\n- Last event forces RELEASE","style":{"fontSize":8.8,"textColor":"RGB(30,30,30)","align":0}},
+
+    {"type":"text","x1":540,"y1":755,"x2":675,"y2":790,"text":"RELEASE (1)","style":{"fontSize":9.5,"textColor":"RGB(210,20,20)","bold":true,"align":1}},
+    {"type":"text","x1":1110,"y1":755,"x2":1260,"y2":790,"text":"HOLD (0)","style":{"fontSize":9.5,"textColor":"RGB(50,50,50)","bold":true,"align":1}},
+
+    {"type":"roundrect","x1":480,"y1":950,"x2":820,"y2":1045,"text":"RELEASE EVENT\nopen current batch\nmove Buffer into WIP","style":{"fill":"RGB(220,238,208)","line":"RGB(98,150,80)","weight":1.2,"fontSize":9.2,"bold":true,"align":1,"rounding":0.14}},
+    {"type":"roundrect","x1":480,"y1":1085,"x2":820,"y2":1205,"text":"SNAPSHOT + LOCK HISTORY\nkeep started operations fixed\ncompute MFT / machine availability\nretain unfinished WIP + new jobs","style":{"fill":"RGB(237,248,239)","line":"RGB(56,123,87)","weight":1.1,"fontSize":8.8,"bold":true,"align":1,"rounding":0.14}},
+    {"type":"roundrect","x1":480,"y1":1245,"x2":820,"y2":1385,"text":"BUILD STATIC FJSP SUBPROBLEM\nremaining operations + due dates relative to t_e\nready-at times / machine free times\noptional fixed idle-gap intervals","style":{"fill":"RGB(234,241,250)","line":"RGB(44,91,147)","weight":1.2,"fontSize":8.8,"bold":true,"align":1,"rounding":0.14}},
+    {"type":"roundrect","x1":480,"y1":1425,"x2":820,"y2":1555,"text":"LOW-LEVEL SCHEDULER\nLL PPO: MLP + DANIEL\nor SPT / MWKR / FIFO\naction = (job, machine)","style":{"fill":"RGB(220,238,208)","line":"RGB(98,150,80)","weight":1.2,"fontSize":9.2,"bold":true,"align":1,"rounding":0.14}},
+    {"type":"roundrect","x1":480,"y1":1595,"x2":820,"y2":1705,"text":"PARALLEL ROLLOUT EVALUATION\nK_rollout schedule copies\nselect min 0.5 * MK + 0.5 * TD","style":{"fill":"RGB(255,247,231)","line":"RGB(204,126,27)","weight":1.2,"fontSize":9,"bold":true,"align":1,"rounding":0.14}},
+
+    {"type":"roundrect","x1":980,"y1":950,"x2":1320,"y2":1045,"text":"HOLD (action 0)\nkeep Buffer\nno lower-level reschedule","style":{"fill":"RGB(248,216,216)","line":"RGB(190,90,90)","weight":1.2,"fontSize":9.2,"bold":true,"align":1,"rounding":0.14}},
+    {"type":"roundrect","x1":980,"y1":1085,"x2":1320,"y2":1205,"text":"TICK WITHOUT RELEASE\nadvance t -> next arrival\nupdate MFT / steps since release","style":{"fill":"RGB(253,237,235)","line":"RGB(180,65,60)","weight":1.1,"fontSize":9,"bold":true,"align":1,"rounding":0.14}},
+
+    {"type":"roundrect","x1":730,"y1":1740,"x2":1070,"y2":1870,"text":"MERGE + UPDATE GLOBAL TIMELINE\nhistory + new plan\nupdate MFT, WIP, Buffer, TD estimate\nrecord stability and release logs","style":{"fill":"RGB(234,241,250)","line":"RGB(44,91,147)","weight":1.2,"fontSize":9,"bold":true,"align":1,"rounding":0.14}},
+    {"type":"diamond","x1":750,"y1":1910,"x2":1050,"y2":2050,"text":"EVENT\nHORIZON\nREACHED?","style":{"fill":"RGB(255,244,194)","line":"RGB(205,166,72)","weight":1.3,"fontSize":9.8,"bold":true,"align":1}},
+    {"type":"text","x1":1070,"y1":1945,"x2":1150,"y2":1980,"text":"NO","style":{"fontSize":8.5,"textColor":"RGB(50,50,50)","bold":true,"align":0}},
+    {"type":"text","x1":915,"y1":2055,"x2":970,"y2":2085,"text":"YES","style":{"fontSize":8.5,"textColor":"RGB(50,50,50)","bold":true,"align":0}},
+    {"type":"roundrect","x1":750,"y1":2110,"x2":1050,"y2":2210,"text":"FINAL FLUSH\nforce release remaining Buffer / WIP\nuntil no jobs remain","style":{"fill":"RGB(255,226,180)","line":"RGB(204,126,27)","weight":1.3,"fontSize":9.2,"bold":true,"align":1,"rounding":0.18}},
+    {"type":"roundrect","x1":750,"y1":2240,"x2":1050,"y2":2330,"text":"FINAL KPI\nMakespan (MK) / Total Tardiness (TD)\nrelease count / stability changes","style":{"fill":"RGB(255,247,231)","line":"RGB(204,126,27)","weight":1.2,"fontSize":8.8,"bold":true,"align":1,"rounding":0.14}},
+    {"type":"oval","x1":800,"y1":2360,"x2":1000,"y2":2430,"text":"END","style":{"fill":"RGB(20,20,20)","line":"RGB(20,20,20)","weight":1.2,"fontSize":11,"textColor":"RGB(255,255,255)","bold":true,"align":1}},
+
+    {"type":"rect","x1":35,"y1":1095,"x2":420,"y2":1510,"style":{"fill":"RGB(217,232,248)","line":"RGB(100,130,165)","weight":1.1,"dash":true}},
+    {"type":"text","x1":55,"y1":1115,"x2":400,"y2":1148,"text":"Module C: Low-Level Scheduler","style":{"fontSize":11,"textColor":"RGB(24,58,84)","bold":true,"align":0}},
+    {"type":"text","x1":55,"y1":1155,"x2":400,"y2":1485,"text":"- GlobalTimelineOrchestrator\n- LL PPO with MLP + DANIEL\n- Optional SPT / MWKR / FIFO\n- Candidate action: (job, machine)\n- K_rollout > 1 creates schedule copies\n- Evaluate each by MK and TD\n- Select the best 0.5 MK + 0.5 TD\n- Reconstruct operation rows\n- Return a residual schedule to the timeline","style":{"fontSize":8.8,"textColor":"RGB(30,30,30)","align":0}},
+
+    {"type":"rect","x1":1360,"y1":1000,"x2":1760,"y2":1505,"style":{"fill":"RGB(217,232,248)","line":"RGB(100,130,165)","weight":1.1,"dash":true}},
+    {"type":"text","x1":1380,"y1":1020,"x2":1740,"y2":1053,"text":"Module D: Fixed-Backbone\nInsertion Analysis","style":{"fontSize":10.5,"textColor":"RGB(24,58,84)","bold":true,"align":0}},
+    {"type":"text","x1":1380,"y1":1080,"x2":1740,"y2":1480,"text":"Separate benchmark; not hrl_main runtime\n\n- referencePPO old schedule backbone\n- greedy_insertion: due-date-only\n- tabu_insertion: random legal shortlist\n- ga_insertion: machine / gap / priority\n\nAll insertion methods preserve:\n- old assignment\n- old relative machine order\n- fixed 0.5 MK + 0.5 TD fitness","style":{"fontSize":8.8,"textColor":"RGB(30,30,30)","align":0}},
+
+    {"type":"rect","x1":1320,"y1":1580,"x2":1760,"y2":1880,"style":{"fill":"RGB(217,232,248)","line":"RGB(100,130,165)","weight":1.1,"dash":true}},
+    {"type":"text","x1":1340,"y1":1600,"x2":1740,"y2":1633,"text":"Module E: State + Reward + Logs","style":{"fontSize":10.5,"textColor":"RGB(24,58,84)","bold":true,"align":0}},
+    {"type":"text","x1":1340,"y1":1660,"x2":1740,"y2":1855,"text":"Gate state: 27 normalized features\n- Buffer count, slack, workload\n- WIP tardiness, slack, remaining work\n- Machine load, weighted / unweighted idle\n- Arrival interval and release history\n\nReward / outputs:\n- Buffer penalty + TD shaping / terminal\n- Stability penalty + terminal MK\n- agent_state, release_log, env_jobs, Gantt","style":{"fontSize":8.8,"textColor":"RGB(30,30,30)","align":0}},
+
+    {"type":"text","x1":470,"y1":895,"x2":820,"y2":925,"text":"Build residual release batch","style":{"fontSize":8.2,"textColor":"RGB(98,150,80)","italic":true,"align":1}},
+    {"type":"text","x1":1000,"y1":895,"x2":1310,"y2":925,"text":"Skip solver; advance clock","style":{"fontSize":8.2,"textColor":"RGB(180,65,60)","italic":true,"align":1}},
+    {"type":"text","x1":1210,"y1":1660,"x2":1490,"y2":1690,"text":"feedback to next gate state","style":{"fontSize":8.2,"textColor":"RGB(44,91,147)","italic":true,"align":1}},
+
+    {"type":"line","x1":900,"y1":230,"x2":900,"y2":270,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.2}},
+    {"type":"line","x1":900,"y1":350,"x2":900,"y2":390,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.2}},
+    {"type":"line","x1":900,"y1":490,"x2":900,"y2":530,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.2}},
+    {"type":"line","x1":900,"y1":650,"x2":900,"y2":715,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.2}},
+    {"type":"polyline","points":[[700,795],[650,795],[650,950]],"arrow":"end","style":{"line":"RGB(210,20,20)","weight":1.4}},
+    {"type":"polyline","points":[[1100,795],[1150,795],[1150,950]],"arrow":"end","style":{"line":"RGB(50,50,50)","weight":1.2}},
+    {"type":"line","x1":650,"y1":1045,"x2":650,"y2":1085,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.1}},
+    {"type":"line","x1":650,"y1":1205,"x2":650,"y2":1245,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.1}},
+    {"type":"line","x1":650,"y1":1385,"x2":650,"y2":1425,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.1}},
+    {"type":"line","x1":650,"y1":1555,"x2":650,"y2":1595,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.1}},
+    {"type":"polyline","points":[[650,1705],[650,1805],[730,1805]],"arrow":"end","style":{"line":"RGB(44,91,147)","weight":1.2}},
+    {"type":"line","x1":1150,"y1":1045,"x2":1150,"y2":1085,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.1}},
+    {"type":"polyline","points":[[1150,1205],[1150,1805],[1070,1805]],"arrow":"end","style":{"line":"RGB(44,91,147)","weight":1.2}},
+    {"type":"line","x1":900,"y1":1870,"x2":900,"y2":1910,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.2}},
+    {"type":"polyline","points":[[1050,1980],[1240,1980],[1240,450],[1070,450]],"arrow":"end","style":{"line":"RGB(50,50,50)","weight":1.2}},
+    {"type":"line","x1":900,"y1":2050,"x2":900,"y2":2110,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.2}},
+    {"type":"line","x1":900,"y1":2210,"x2":900,"y2":2240,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.1}},
+    {"type":"line","x1":900,"y1":2330,"x2":900,"y2":2360,"arrow":"end","style":{"line":"RGB(35,35,35)","weight":1.1}},
+
+    {"type":"polyline","points":[[460,285],[700,285]],"arrow":"end","style":{"line":"RGB(100,130,165)","weight":0.9,"dash":true}},
+    {"type":"polyline","points":[[420,1300],[450,1300],[480,1490]],"style":{"line":"RGB(100,130,165)","weight":0.9,"dash":true}},
+    {"type":"polyline","points":[[1360,1260],[1260,1260],[820,1485]],"style":{"line":"RGB(100,130,165)","weight":0.9,"dash":true}},
+    {"type":"polyline","points":[[1320,1730],[1180,1730],[1070,1790]],"arrow":"end","style":{"line":"RGB(100,130,165)","weight":0.9,"dash":true}},
+
+    {"type":"text","x1":35,"y1":2450,"x2":1765,"y2":2475,"text":"Solid arrows: event and scheduling flow     Dashed arrows: module references / feedback     Old started operations remain fixed in the residual problem","style":{"fontSize":8,"textColor":"RGB(95,95,95)","align":1}}
+  ]
+}

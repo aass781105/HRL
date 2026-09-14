@@ -1,0 +1,47 @@
+[
+  {
+    "move": "suffix_beam3",
+    "job": 51,
+    "start": 3,
+    "before": 1100.1519962433458,
+    "after": 1094.6519962433458
+  },
+  {
+    "move": "suffix_beam3",
+    "job": 52,
+    "start": 3,
+    "before": 1094.6519962433458,
+    "after": 1090.6519962433458
+  },
+  {
+    "move": "suffix_beam3",
+    "job": 53,
+    "start": 3,
+    "before": 1090.6519962433458,
+    "after": 1078.1519962433458
+  },
+  {
+    "move": "suffix_beam3",
+    "job": 50,
+    "start": 2,
+    "before": 1078.1519962433458,
+    "after": 1070.6519962433458
+  },
+  {
+    "move": "suffix_beam3",
+    "job": 53,
+    "start": 2,
+    "before": 1070.6519962433458,
+    "after": 1068.1519962433458
+  },
+  {
+    "move": "full_slot",
+    "key": [
+      52,
+      1
+    ],
+    "sweep": 0,
+    "before": 1068.1519962433458,
+    "after": 1067.6519962433458
+  }
+]

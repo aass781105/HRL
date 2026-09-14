@@ -1,0 +1,45 @@
+[
+  {
+    "move": "alns_improved",
+    "jobs": [
+      54,
+      53,
+      51
+    ],
+    "iteration": 10,
+    "before": 1957.9752154294138,
+    "after": 1953.4752154294138
+  },
+  {
+    "move": "alns_improved",
+    "jobs": [
+      54,
+      53,
+      52
+    ],
+    "iteration": 11,
+    "before": 1953.4752154294138,
+    "after": 1947.9752154294138
+  },
+  {
+    "move": "alns_improved",
+    "jobs": [
+      53,
+      51
+    ],
+    "iteration": 12,
+    "before": 1947.9752154294138,
+    "after": 1933.195938611656
+  },
+  {
+    "move": "alns_improved",
+    "jobs": [
+      54,
+      52,
+      53
+    ],
+    "iteration": 13,
+    "before": 1933.195938611656,
+    "after": 1926.195938611656
+  }
+]

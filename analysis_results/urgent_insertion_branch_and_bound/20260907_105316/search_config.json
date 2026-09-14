@@ -1,0 +1,15 @@
+{
+  "config": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\yaml\u8dd1\u4e0d\u540c\u7a2e\u5b50\u78bc\\train_ll_referencePPO.yml",
+  "model_path": "trained_weights/lower_level/referencePPO.pth",
+  "seed": 3,
+  "init_jobs": 50,
+  "new_jobs": 5,
+  "due_group": "normal",
+  "k": 2.8545909273354217,
+  "tcut": 264.571195,
+  "mk_weight": 0.5,
+  "td_weight": 0.5,
+  "time_limit": 60.0,
+  "node_limit": 0,
+  "output_dir": "analysis_results/urgent_insertion_branch_and_bound"
+}

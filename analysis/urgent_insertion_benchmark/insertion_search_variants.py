@@ -80,6 +80,28 @@ def incremental_multistart(initial, seed):
     return min(candidates, key=lambda item: item[1].objective)
 
 
+def due_date_only(initial):
+    """Construct once using due-date order only.
+
+    Job id is only a deterministic tie-breaker when due dates are equal.
+    """
+    order = sorted(
+        initial.new_job_ids,
+        key=lambda jid: (
+            float(initial.ops[initial.job_sequences[jid][0]].due),
+            int(jid),
+        ),
+    )
+    return o.search(initial, job_order=order, lookahead=True, incremental=True)
+
+
+def random_order_only(initial, seed):
+    """Construct once using one seeded random permutation of job ids."""
+    order = sorted(initial.new_job_ids)
+    random.Random(int(seed)).shuffle(order)
+    return o.search(initial, job_order=order, lookahead=True, incremental=True)
+
+
 def frontier(initial, width=2):
     from incremental_evaluation import prepare
     beams = [(initial, o.fast_evaluate(initial))]
@@ -121,8 +143,12 @@ def solve_variant(initial, method, seed):
         return relocate(min(candidates, key=lambda item: item[1].objective), seed)
     if method == 'greedy_insertion_no_relocate':
         return incremental_multistart(initial, seed)
+    if method == 'greedy_insertion_due_only':
+        return due_date_only(initial)
+    if method == 'greedy_insertion_random_only':
+        return random_order_only(initial, seed)
     if method in {'insertion', 'greedy_insertion'}:
-        return incremental_multistart(initial, seed)
+        return due_date_only(initial)
     if method == 'greedy_insertion_random_shortlist':
         return relocate_random_shortlist(incremental_multistart(initial, seed), seed)
     if method in {'tabu_insertion', 'tabu_insertion_random_shortlist'}:

@@ -1,0 +1,23 @@
+[
+  {
+    "move": "alns_improved",
+    "jobs": [
+      50,
+      51,
+      54
+    ],
+    "iteration": 4,
+    "before": 1227.7192081346948,
+    "after": 1218.2192081346948
+  },
+  {
+    "move": "alns_improved",
+    "jobs": [
+      52,
+      54
+    ],
+    "iteration": 12,
+    "before": 1218.2192081346948,
+    "after": 1198.9230139250062
+  }
+]

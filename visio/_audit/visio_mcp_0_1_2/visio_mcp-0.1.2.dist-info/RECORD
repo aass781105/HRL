@@ -1,0 +1,9 @@
+visio_mcp/__init__.py,sha256=TjNglZCAmAsiG15XoP31obH5SOXOyfCrWc76vjlx_-8,70
+visio_mcp/__main__.py,sha256=EEn0D_VQ70VFfIVIyij8CyfD1QPUGc1VpWQxZkXEVls,131
+visio_mcp/diagram_standards.py,sha256=3ibLNi8kmKd40tfnuRQkFL3fp_wstlKPrcfCbxjq3b8,85202
+visio_mcp/visio_app.py,sha256=gBXgdYQn1HCYP-08524UN2ehIm5-ZYDLhpMnF-LYujY,33003
+visio_mcp/visio_server.py,sha256=4d2FTBVmBOEyZsnQaROaa2ox223YBivDTVBk84Cz4AA,34908
+visio_mcp-0.1.2.dist-info/METADATA,sha256=ggoxgQc8IHAdw7qWsZdJ-bJg33LUixqWwQGEfM6M3YQ,7991
+visio_mcp-0.1.2.dist-info/WHEEL,sha256=QccIxa26bgl1E6uMy58deGWi-0aeIkkangHcxk2kWfw,87
+visio_mcp-0.1.2.dist-info/licenses/LICENSE,sha256=r6h0sDNZPLskrKu7p7_xMFgEb1PVpaSpaPGp2ZIzCKE,1063
+visio_mcp-0.1.2.dist-info/RECORD,,

@@ -57,7 +57,7 @@ backbone.
 
 The current runner defaults to, and accepts, these four methods:
 
-1. `greedy_insertion`, multi-start incremental search without post-construction relocation.
+1. `greedy_insertion`, one incremental construction ordered by ascending due date only, without post-construction relocation.
 2. `tabu_insertion`, Tabu Search initialized from the greedy insertion solution.
 3. `ga_insertion`, genetic algorithm search within the fixed old backbone.
 4. `full_ppo_reference`, full time-zero rescheduling with `referencePPO.pth`.
@@ -69,8 +69,13 @@ The current run needs only the reference checkpoint, not the stability checkpoin
 For shortlist ablations, analysis-only methods are accepted explicitly but are
 not part of the default method list:
 
-- `greedy_insertion_no_relocate` runs the same multi-start incremental
+- `greedy_insertion_no_relocate` retains the previous multi-start incremental
   construction and stops before post-construction relocation.
+- `greedy_insertion_due_only` runs one incremental construction with new jobs
+  ordered by ascending due date only; job id is used only for deterministic
+  ties.
+- `greedy_insertion_random_only` runs one incremental construction with one
+  seeded random permutation of the new-job order.
 - `greedy_insertion_random_shortlist` runs the same construction and relocate
   sweep, but samples a seeded uniform shortlist from all legal positions
   instead of ranking positions by the finish/delay proxy. It does not force
@@ -139,9 +144,9 @@ generation. Solver statistics are JSON in the GA row's `summary.csv` notes.
 
 ### Historical Copied Beam Variants
 
-These are experimental copies of `greedy_insertion`; the original method
-is unchanged. They keep the same multi-start order generation and restricted
-local relocation, but use a construction beam of width 3 or 5:
+These are experimental copies of the previous multi-start insertion method.
+They keep its multi-start order generation and restricted local relocation,
+but use a construction beam of width 3 or 5:
 
 7. `inc_multistart_beam3_local`
 8. `inc_multistart_beam5_local`

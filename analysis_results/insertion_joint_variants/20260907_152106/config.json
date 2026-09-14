@@ -1,0 +1,21 @@
+{
+  "seeds": [
+    1,
+    2,
+    4,
+    5
+  ],
+  "new_jobs": [
+    1,
+    3,
+    5
+  ],
+  "target_only": false,
+  "extra_seconds": 10.0,
+  "methods": [
+    "suffix_beam3",
+    "suffix_beam5",
+    "suffix_beam7",
+    "restricted_alns"
+  ]
+}

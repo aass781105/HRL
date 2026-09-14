@@ -1,0 +1,72 @@
+{
+  "page": {
+    "name": "Dynamic HRL Architecture",
+    "widthPx": 2000,
+    "heightPx": 1250,
+    "scalePxPerInch": 100
+  },
+  "shapes": [
+    {"type":"text","x1":40,"y1":22,"x2":1960,"y2":70,"text":"Dynamic FJSP with Multi-Lower-Level HRL","style":{"fontSize":22,"textColor":"RGB(24,58,84)","bold":true,"align":1}},
+    {"type":"text","x1":40,"y1":75,"x2":1960,"y2":105,"text":"High-level PPO selects when and how to intervene; the selected lower-level scheduler solves a mode-specific static FJSP subproblem.","style":{"fontSize":9,"textColor":"RGB(95,95,95)","align":1}},
+
+    {"type":"rect","x1":40,"y1":140,"x2":440,"y2":940,"style":{"fill":"RGB(232,247,248)","line":"RGB(28,126,140)","weight":1.4}},
+    {"type":"text","x1":60,"y1":160,"x2":420,"y2":195,"text":"DYNAMIC FJSP ENVIRONMENT","style":{"fontSize":13,"textColor":"RGB(28,126,140)","bold":true,"align":1}},
+    {"type":"rect","x1":70,"y1":225,"x2":410,"y2":305,"text":"ARRIVAL STREAM\nnew jobs / urgent batches","style":{"fill":"RGB(255,247,231)","line":"RGB(204,126,27)","weight":1.1,"fontSize":10,"bold":true}},
+    {"type":"line","x1":240,"y1":305,"x2":240,"y2":350,"arrow":"end","style":{"line":"RGB(204,126,27)","weight":1.2}},
+    {"type":"rect","x1":70,"y1":350,"x2":410,"y2":445,"text":"BUFFER\nnew jobs waiting for a decision","style":{"fill":"RGB(255,247,231)","line":"RGB(204,126,27)","weight":1.2,"fontSize":11,"bold":true}},
+    {"type":"rect","x1":70,"y1":485,"x2":230,"y2":605,"text":"WIP\nslack / due pressure\nremaining work","style":{"fill":"RGB(237,250,250)","line":"RGB(28,126,140)","weight":1.0,"fontSize":9,"bold":true}},
+    {"type":"rect","x1":250,"y1":485,"x2":410,"y2":605,"text":"MACHINE STATE\nload / idle gaps\nfree time","style":{"fill":"RGB(234,241,250)","line":"RGB(44,91,147)","weight":1.0,"fontSize":9,"bold":true}},
+    {"type":"rect","x1":70,"y1":650,"x2":410,"y2":735,"text":"OLD FUTURE SCHEDULE\ncommitted + movable operations","style":{"fill":"RGB(255,255,255)","line":"RGB(24,58,84)","weight":1.1,"fontSize":10,"bold":true}},
+    {"type":"rect","x1":70,"y1":770,"x2":410,"y2":850,"text":"RUNNING / LOCKED OPERATIONS\ncannot be moved","style":{"fill":"RGB(245,247,249)","line":"RGB(102,112,122)","weight":1.0,"fontSize":9,"bold":true}},
+    {"type":"text","x1":70,"y1":875,"x2":410,"y2":910,"text":"Event-driven state evolves after every arrival or HOLD.","style":{"fontSize":9,"textColor":"RGB(95,95,95)","italic":true,"align":1}},
+
+    {"type":"rect","x1":500,"y1":140,"x2":840,"y2":560,"style":{"fill":"RGB(243,248,255)","line":"RGB(44,91,147)","weight":1.4}},
+    {"type":"text","x1":520,"y1":160,"x2":820,"y2":195,"text":"DYNAMIC STATE ABSTRACTION","style":{"fontSize":12,"textColor":"RGB(44,91,147)","bold":true,"align":1}},
+    {"type":"rect","x1":535,"y1":240,"x2":805,"y2":305,"text":"Buffer size / slack / work","style":{"fill":"RGB(255,255,255)","line":"RGB(44,91,147)","weight":0.9,"fontSize":9}},
+    {"type":"rect","x1":535,"y1":325,"x2":805,"y2":390,"text":"WIP / tardiness pressure / job slack","style":{"fill":"RGB(255,255,255)","line":"RGB(44,91,147)","weight":0.9,"fontSize":9}},
+    {"type":"rect","x1":535,"y1":410,"x2":805,"y2":475,"text":"Machine load / idle capacity / calendar","style":{"fill":"RGB(255,255,255)","line":"RGB(44,91,147)","weight":0.9,"fontSize":9}},
+    {"type":"rect","x1":535,"y1":495,"x2":805,"y2":540,"text":"Arrival interval / due urgency","style":{"fill":"RGB(255,255,255)","line":"RGB(44,91,147)","weight":0.9,"fontSize":9}},
+
+    {"type":"rect","x1":900,"y1":140,"x2":1280,"y2":560,"style":{"fill":"RGB(235,242,252)","line":"RGB(24,58,84)","weight":1.6}},
+    {"type":"text","x1":920,"y1":160,"x2":1260,"y2":195,"text":"HIGH-LEVEL PPO GATE","style":{"fontSize":13,"textColor":"RGB(24,58,84)","bold":true,"align":1}},
+    {"type":"oval","x1":950,"y1":245,"x2":1230,"y2":340,"text":"PPO\nstrategy selector","style":{"fill":"RGB(255,255,255)","line":"RGB(24,58,84)","weight":1.3,"fontSize":12,"bold":true}},
+    {"type":"text","x1":925,"y1":375,"x2":1255,"y2":425,"text":"Input: Buffer + WIP + machine state\nOutput: intervention mode a_t","style":{"fontSize":10,"textColor":"RGB(24,58,84)","align":1}},
+    {"type":"rect","x1":940,"y1":465,"x2":1240,"y2":525,"text":"a_t = { HOLD, RESCHEDULE,\nCONTINUE, INSERT }","style":{"fill":"RGB(255,255,255)","line":"RGB(24,58,84)","weight":1.0,"fontSize":9,"bold":true}},
+
+    {"type":"rect","x1":1340,"y1":140,"x2":1960,"y2":560,"style":{"fill":"RGB(250,250,250)","line":"RGB(102,112,122)","weight":1.4}},
+    {"type":"text","x1":1360,"y1":160,"x2":1940,"y2":195,"text":"ACTION ROUTING","style":{"fontSize":13,"textColor":"RGB(102,112,122)","bold":true,"align":1}},
+    {"type":"rect","x1":1370,"y1":230,"x2":1615,"y2":325,"text":"HOLD\nkeep Buffer; advance event","style":{"fill":"RGB(245,247,249)","line":"RGB(102,112,122)","weight":1.1,"fontSize":10,"bold":true}},
+    {"type":"rect","x1":1640,"y1":230,"x2":1930,"y2":325,"text":"FULL RESCHEDULE\nLower-level PPO\nquality high / stability low","style":{"fill":"RGB(253,237,235)","line":"RGB(180,65,60)","weight":1.1,"fontSize":9,"bold":true}},
+    {"type":"rect","x1":1370,"y1":365,"x2":1615,"y2":460,"text":"CONTINUE / APPEND\nLower-level PPO\nold backbone preserved","style":{"fill":"RGB(237,248,239)","line":"RGB(56,123,87)","weight":1.1,"fontSize":9,"bold":true}},
+    {"type":"rect","x1":1640,"y1":365,"x2":1930,"y2":460,"text":"URGENT INSERT\ngreedy_insertion\nquality / stability balanced","style":{"fill":"RGB(255,247,231)","line":"RGB(204,126,27)","weight":1.1,"fontSize":9,"bold":true}},
+    {"type":"text","x1":1370,"y1":490,"x2":1930,"y2":535,"text":"HOLD bypasses lower-level scheduling; other actions create a mode-specific subproblem.","style":{"fontSize":9,"textColor":"RGB(95,95,95)","italic":true,"align":1}},
+
+    {"type":"line","x1":440,"y1":400,"x2":500,"y2":400,"arrow":"end","style":{"line":"RGB(28,126,140)","weight":1.4}},
+    {"type":"line","x1":840,"y1":350,"x2":900,"y2":350,"arrow":"end","style":{"line":"RGB(44,91,147)","weight":1.4}},
+    {"type":"line","x1":1280,"y1":350,"x2":1340,"y2":350,"arrow":"end","style":{"line":"RGB(24,58,84)","weight":1.4}},
+
+    {"type":"rect","x1":500,"y1":625,"x2":1960,"y2":900,"style":{"fill":"RGB(250,250,250)","line":"RGB(102,112,122)","weight":1.4}},
+    {"type":"text","x1":520,"y1":645,"x2":1940,"y2":680,"text":"MODE-SPECIFIC LOWER-LEVEL SCHEDULING","style":{"fontSize":12,"textColor":"RGB(102,112,122)","bold":true,"align":1}},
+    {"type":"rect","x1":530,"y1":715,"x2":970,"y2":855,"text":"FULL RESCHEDULE\nLower-level PPO\nReassign old future operations + reorder\nMK / TD: high     Stability: low","style":{"fill":"RGB(253,237,235)","line":"RGB(180,65,60)","weight":1.2,"fontSize":9,"bold":true}},
+    {"type":"rect","x1":1010,"y1":715,"x2":1450,"y2":855,"text":"CONTINUE / APPEND\nLower-level PPO\nSchedule new jobs after old tail\nMK / TD: medium     Stability: high","style":{"fill":"RGB(237,248,239)","line":"RGB(56,123,87)","weight":1.2,"fontSize":9,"bold":true}},
+    {"type":"rect","x1":1490,"y1":715,"x2":1930,"y2":855,"text":"URGENT INSERT\ngreedy_insertion\nFixed old assignment/order; legal insertion\nQuality / stability: balanced","style":{"fill":"RGB(255,247,231)","line":"RGB(204,126,27)","weight":1.2,"fontSize":9,"bold":true}},
+
+    {"type":"polyline","points":[[1785,325],[1785,600],[750,600],[750,715]],"arrow":"end","style":{"line":"RGB(180,65,60)","weight":1.0}},
+    {"type":"polyline","points":[[1490,460],[1490,600],[1230,600],[1230,715]],"arrow":"end","style":{"line":"RGB(56,123,87)","weight":1.0}},
+    {"type":"polyline","points":[[1785,460],[1785,600],[1710,600],[1710,715]],"arrow":"end","style":{"line":"RGB(204,126,27)","weight":1.0}},
+    {"type":"polyline","points":[[1370,275],[1310,275],[1310,585],[460,585],[460,885],[440,885]],"arrow":"end","style":{"line":"RGB(102,112,122)","weight":1.0,"dash":true}},
+
+    {"type":"rect","x1":500,"y1":955,"x2":1960,"y2":1155,"style":{"fill":"RGB(243,248,255)","line":"RGB(44,91,147)","weight":1.4}},
+    {"type":"text","x1":520,"y1":972,"x2":1940,"y2":1005,"text":"DYNAMIC-TO-STATIC CONVERSION AND SCHEDULE FEEDBACK","style":{"fontSize":11,"textColor":"RGB(44,91,147)","bold":true,"align":1}},
+    {"type":"rect","x1":530,"y1":1030,"x2":850,"y2":1125,"text":"DYNAMIC SNAPSHOT\nlocked ops + calendar\nold future + Buffer","style":{"fill":"RGB(232,247,248)","line":"RGB(28,126,140)","weight":1.1,"fontSize":9,"bold":true}},
+    {"type":"rect","x1":900,"y1":1030,"x2":1220,"y2":1125,"text":"STATIC FJSP\nSUBPROBLEM\nmode-specific constraints","style":{"fill":"RGB(234,241,250)","line":"RGB(44,91,147)","weight":1.1,"fontSize":9,"bold":true}},
+    {"type":"rect","x1":1270,"y1":1030,"x2":1530,"y2":1125,"text":"LOWER-LEVEL\nSCHEDULER\nPPO / heuristic","style":{"fill":"RGB(255,247,231)","line":"RGB(204,126,27)","weight":1.1,"fontSize":9,"bold":true}},
+    {"type":"rect","x1":1580,"y1":1030,"x2":1930,"y2":1125,"text":"GLOBAL TIMELINE UPDATE\nmerge schedule + update\nMK / TD / stability feedback","style":{"fill":"RGB(237,248,239)","line":"RGB(56,123,87)","weight":1.1,"fontSize":9,"bold":true}},
+    {"type":"line","x1":850,"y1":1077,"x2":900,"y2":1077,"arrow":"end","style":{"line":"RGB(44,91,147)","weight":1.2}},
+    {"type":"line","x1":1220,"y1":1077,"x2":1270,"y2":1077,"arrow":"end","style":{"line":"RGB(44,91,147)","weight":1.2}},
+    {"type":"line","x1":1530,"y1":1077,"x2":1580,"y2":1077,"arrow":"end","style":{"line":"RGB(44,91,147)","weight":1.2}},
+    {"type":"polyline","points":[[1755,1125],[1755,1195],[460,1195],[460,925],[440,925]],"arrow":"end","style":{"line":"RGB(24,58,84)","weight":1.3}},
+    {"type":"text","x1":850,"y1":1170,"x2":1450,"y2":1200,"text":"Updated schedule becomes the next dynamic state","style":{"fontSize":10,"textColor":"RGB(24,58,84)","bold":true,"align":1}},
+    {"type":"text","x1":50,"y1":1215,"x2":1950,"y2":1240,"text":"Solid arrows: scheduling flow     Dashed arrow: HOLD bypass     Locked operations remain unchanged under insertion / continue modes","style":{"fontSize":8,"textColor":"RGB(95,95,95)","align":1}}
+  ]
+}

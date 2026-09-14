@@ -1,0 +1,7 @@
+{
+  "original_source_sha256": "2887f04ea59eaebb963c5d33b8c09e514770ca7722267da2511de9cd40ad1fb2",
+  "objective_improvement": 25.36242577306257,
+  "td_improvement": 40.72485154612514,
+  "schedule_audit_passed": true,
+  "optimality_proven": false
+}

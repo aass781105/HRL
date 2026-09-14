@@ -34,6 +34,8 @@ DEFAULT_METHODS = (
 )
 ANALYSIS_METHODS = (
     "greedy_insertion_no_relocate",
+    "greedy_insertion_due_only",
+    "greedy_insertion_random_only",
     "greedy_insertion_random_shortlist",
     "tabu_insertion_random_shortlist",
 )
@@ -1076,6 +1078,8 @@ def _heuristic_outcome(
         "inc_dual_local",
         "greedy_insertion",
         "greedy_insertion_no_relocate",
+        "greedy_insertion_due_only",
+        "greedy_insertion_random_only",
         "greedy_insertion_random_shortlist",
         "frontier2",
     }:
@@ -1386,6 +1390,8 @@ def _write_group_summary(path: Path, rows: list[dict[str, Any]]) -> list[dict[st
 _NEW_JOB_METHODS = (
     "full_ppo_reference",
     "greedy_insertion_no_relocate",
+    "greedy_insertion_due_only",
+    "greedy_insertion_random_only",
     "greedy_insertion",
     "greedy_insertion_random_shortlist",
     "tabu_insertion",
@@ -1394,6 +1400,8 @@ _NEW_JOB_METHODS = (
 _NEW_JOB_PREFIXES = {
     "full_ppo_reference": "ppo",
     "greedy_insertion_no_relocate": "greedy_no_relocate",
+    "greedy_insertion_due_only": "greedy_due_only",
+    "greedy_insertion_random_only": "greedy_random_only",
     "greedy_insertion": "greedy",
     "greedy_insertion_random_shortlist": "greedy_random_shortlist",
     "tabu_insertion": "tabu",
@@ -1510,6 +1518,8 @@ def _write_due_newjob_comparison(path: Path, rows: list[dict[str, Any]]) -> None
     method_order = (
         "full_ppo_reference",
         "greedy_insertion_no_relocate",
+        "greedy_insertion_due_only",
+        "greedy_insertion_random_only",
         "greedy_insertion",
         "greedy_insertion_random_shortlist",
         "tabu_insertion",
@@ -1529,6 +1539,8 @@ def _write_due_newjob_comparison(path: Path, rows: list[dict[str, Any]]) -> None
         "new_jobs", "due_group", "cases", "before_mk", "before_td",
         "ppo_replan_mk", "ppo_replan_td", "ppo_replan_runtime_ms",
         "greedy_insertion_no_relocate_mk", "greedy_insertion_no_relocate_td", "greedy_insertion_no_relocate_runtime_ms",
+        "greedy_insertion_due_only_mk", "greedy_insertion_due_only_td", "greedy_insertion_due_only_runtime_ms",
+        "greedy_insertion_random_only_mk", "greedy_insertion_random_only_td", "greedy_insertion_random_only_runtime_ms",
         "greedy_insertion_mk", "greedy_insertion_td", "greedy_insertion_runtime_ms",
         "greedy_insertion_random_shortlist_mk", "greedy_insertion_random_shortlist_td", "greedy_insertion_random_shortlist_runtime_ms",
         "tabu_insertion_mk", "tabu_insertion_td", "tabu_insertion_runtime_ms",
@@ -1557,6 +1569,8 @@ def _write_due_newjob_comparison(path: Path, rows: list[dict[str, Any]]) -> None
             prefix = {
                 "full_ppo_reference": "ppo_replan",
                 "greedy_insertion_no_relocate": "greedy_insertion_no_relocate",
+                "greedy_insertion_due_only": "greedy_insertion_due_only",
+                "greedy_insertion_random_only": "greedy_insertion_random_only",
                 "greedy_insertion": "greedy_insertion",
                 "greedy_insertion_random_shortlist": "greedy_insertion_random_shortlist",
                 "tabu_insertion": "tabu_insertion",
@@ -1580,6 +1594,8 @@ def _write_top_ppo_insertion_gap(path: Path, rows: list[dict[str, Any]], limit: 
     method_order = (
         "full_ppo_reference",
         "greedy_insertion_no_relocate",
+        "greedy_insertion_due_only",
+        "greedy_insertion_random_only",
         "greedy_insertion",
         "greedy_insertion_random_shortlist",
         "tabu_insertion",
@@ -1597,6 +1613,8 @@ def _write_top_ppo_insertion_gap(path: Path, rows: list[dict[str, Any]], limit: 
         "case_id", "seed", "new_jobs", "due_group", "k", "before_mk", "before_td",
         "ppo_replan_mk", "ppo_replan_td", "ppo_replan_runtime_ms",
         "greedy_insertion_no_relocate_mk", "greedy_insertion_no_relocate_td", "greedy_insertion_no_relocate_runtime_ms",
+        "greedy_insertion_due_only_mk", "greedy_insertion_due_only_td", "greedy_insertion_due_only_runtime_ms",
+        "greedy_insertion_random_only_mk", "greedy_insertion_random_only_td", "greedy_insertion_random_only_runtime_ms",
         "greedy_insertion_mk", "greedy_insertion_td", "greedy_insertion_runtime_ms",
         "ppo_append_mk", "ppo_append_td", "ppo_append_runtime_ms",
         "greedy_insertion_random_shortlist_mk", "greedy_insertion_random_shortlist_td", "greedy_insertion_random_shortlist_runtime_ms",
@@ -1616,6 +1634,8 @@ def _write_top_ppo_insertion_gap(path: Path, rows: list[dict[str, Any]], limit: 
             continue
         for method in (
             "greedy_insertion_no_relocate",
+            "greedy_insertion_due_only",
+            "greedy_insertion_random_only",
             "greedy_insertion",
             "greedy_insertion_random_shortlist",
             "tabu_insertion",
@@ -1647,6 +1667,8 @@ def _write_top_ppo_insertion_gap(path: Path, rows: list[dict[str, Any]], limit: 
         for method, prefix in (
             ("full_ppo_reference", "ppo_replan"),
             ("greedy_insertion_no_relocate", "greedy_insertion_no_relocate"),
+            ("greedy_insertion_due_only", "greedy_insertion_due_only"),
+            ("greedy_insertion_random_only", "greedy_insertion_random_only"),
             ("greedy_insertion", "greedy_insertion"),
             ("greedy_insertion_random_shortlist", "greedy_insertion_random_shortlist"),
             ("tabu_insertion", "tabu_insertion"),
@@ -1662,6 +1684,8 @@ def _write_top_ppo_insertion_gap(path: Path, rows: list[dict[str, Any]], limit: 
             item[f"{prefix}_runtime_ms"] = float(outcome["runtime_ms"])
             if method in (
                 "greedy_insertion_no_relocate",
+                "greedy_insertion_due_only",
+                "greedy_insertion_random_only",
                 "greedy_insertion",
                 "greedy_insertion_random_shortlist",
                 "tabu_insertion",
@@ -1731,6 +1755,8 @@ def _write_report(
         "inc_all": "Optimized incremental Greedy",
         "inc_dual_local": "Optimized dual-search + local",
         "greedy_insertion_no_relocate": "Greedy insertion without relocate",
+        "greedy_insertion_due_only": "Greedy insertion with due-date order only",
+        "greedy_insertion_random_only": "Greedy insertion with random order only",
         "greedy_insertion": "Greedy insertion",
         "greedy_insertion_random_shortlist": "Greedy insertion with random shortlist",
         "tabu_insertion": "Tabu Search insertion",
@@ -1752,6 +1778,8 @@ def _write_report(
         "inc_all",
         "inc_dual_local",
         "greedy_insertion_no_relocate",
+        "greedy_insertion_due_only",
+        "greedy_insertion_random_only",
         "greedy_insertion",
         "greedy_insertion_random_shortlist",
         "tabu_insertion",
@@ -1805,7 +1833,9 @@ def _write_report(
         "inc_all": "Incremental all-position insertion; prioritizes response time.",
         "inc_dual_local": "Dual incremental search followed by restricted local relocation.",
         "greedy_insertion_no_relocate": "Analysis-only greedy insertion: the multi-start incremental construction without post-construction relocation.",
-        "greedy_insertion": "Official fixed-backbone greedy insertion method: multi-start incremental search without post-construction relocation.",
+        "greedy_insertion_due_only": "Analysis-only greedy insertion: one incremental construction using ascending new-job due dates only; job id breaks equal due dates.",
+        "greedy_insertion_random_only": "Analysis-only greedy insertion: one incremental construction using one seeded random new-job order.",
+        "greedy_insertion": "Official fixed-backbone greedy insertion method: one incremental construction ordered by ascending due date only, without post-construction relocation.",
         "greedy_insertion_random_shortlist": "Analysis-only greedy insertion: the same construction and relocation order as Greedy insertion, but relocate samples a seeded uniform shortlist of legal positions instead of ranking by finish and delay.",
         "tabu_insertion": "Fixed-backbone Tabu Search initialized by greedy insertion. Each move relocates one new OP to a legal machine queue position; candidate positions use seeded uniform sampling, tabu reverse moves are temporarily blocked, and aspiration allows new global-best solutions. Fitness is fixed at 0.5 MK + 0.5 TD.",
         "tabu_insertion_random_shortlist": "Explicit alias for the official random-shortlist fixed-backbone Tabu Search.",
@@ -2030,7 +2060,7 @@ def _parser() -> argparse.ArgumentParser:
         "--methods",
         nargs="+",
         default=None,
-        help="Default methods: greedy_insertion tabu_insertion ga_insertion full_ppo_reference. Analysis methods: greedy_insertion_no_relocate greedy_insertion_random_shortlist tabu_insertion_random_shortlist. Legacy alias: insertion = greedy_insertion.",
+        help="Default methods: greedy_insertion tabu_insertion ga_insertion full_ppo_reference. Analysis methods: greedy_insertion_no_relocate greedy_insertion_due_only greedy_insertion_random_only greedy_insertion_random_shortlist tabu_insertion_random_shortlist. Legacy alias: insertion = greedy_insertion.",
     )
     parser.add_argument("--tabu-iterations", type=int, default=100)
     parser.add_argument("--tabu-tenure", type=int, default=10)
