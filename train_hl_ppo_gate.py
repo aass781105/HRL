@@ -10,15 +10,215 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from torch.distributions import Categorical
+from matplotlib.ticker import PercentFormatter
 from torch.nn.utils import clip_grad_norm_
 from torch.optim import Adam
 from tqdm import tqdm
 
-from hl_gate_env import HLGateEnv
-from model.hl_gate_state import HL_GATE_STATE_DIM, HL_LL_BUFFER_EMBED_DIM, get_hl_gate_state_dim
+from hl_gate_env import HOLD_ACTION, HLGateEnv, LOWER_METHODS, get_hl_action_dim
+from model.hl_gate_state import (
+    HL_GATE_STATE_DIM,
+    HL_IS_LAST_STEP_INDEX,
+    HL_LL_BUFFER_EMBED_DIM,
+    get_hl_gate_state_dim,
+)
 from model.hl_ppo_gate_model import HLPPOGateNet
 from params import configs
 from common_utils import high_level_log_dir, high_level_plot_dir, high_level_weight_dir
+from stability_metrics import (
+    ABS_START_TIME_DEVIATION_WEIGHT,
+    MACHINE_CHANGE_WEIGHT,
+    PAIR_FLIP_WEIGHT,
+)
+
+
+STABILITY_METRIC_NAMES = ("ASD", "Flip", "MCh")
+STABILITY_OBJECTIVE_WEIGHTS = np.asarray(
+    [
+        ABS_START_TIME_DEVIATION_WEIGHT,
+        PAIR_FLIP_WEIGHT,
+        MACHINE_CHANGE_WEIGHT,
+    ],
+    dtype=np.float32,
+)
+OBJECTIVE_COMPONENT_NAMES = ("MK", "TD", "ASD", "Flip", "MCh")
+OBJECTIVE_BASE_WEIGHTS = np.asarray([0.5, 0.5], dtype=np.float32)
+OBJECTIVE_WEIGHTS = np.concatenate(
+    [OBJECTIVE_BASE_WEIGHTS, STABILITY_OBJECTIVE_WEIGHTS]
+)
+OBJECTIVE_WEIGHT_LABELS = tuple(
+    f"{float(weight):g}*{name}"
+    for weight, name in zip(OBJECTIVE_WEIGHTS, OBJECTIVE_COMPONENT_NAMES)
+)
+ACTION_NAMES = ("HOLD", "PPO", "Greedy", "App")
+ACTION_COLORS = ("tab:gray", "tab:blue", "tab:orange", "tab:green")
+
+
+def stability_reward_components(stability_metrics: np.ndarray) -> np.ndarray:
+    """Convert cumulative raw stability metrics to reward components."""
+    raw = np.asarray(stability_metrics, dtype=np.float32)
+    reward_coef = float(getattr(configs, "hl_stability_reward_coef", 0.01))
+    return -reward_coef * STABILITY_OBJECTIVE_WEIGHTS * raw
+
+
+def compute_training_objective(
+    makespan: float,
+    tardiness: float,
+    stability_metrics: np.ndarray,
+) -> float:
+    """Compute the raw-scale objective shown in high-level training logs."""
+    return float(
+        np.sum(compute_objective_weighted_components(makespan, tardiness, stability_metrics))
+    )
+
+
+def compute_objective_weighted_components(
+    makespan: float,
+    tardiness: float,
+    stability_metrics: np.ndarray,
+) -> np.ndarray:
+    """Return the non-normalized weighted contributions to the training OBJ."""
+    raw_components = np.asarray(
+        [
+            float(makespan),
+            float(tardiness),
+            *np.asarray(stability_metrics, dtype=np.float32).tolist(),
+        ],
+        dtype=np.float32,
+    )
+    return OBJECTIVE_WEIGHTS * raw_components
+
+
+def compute_objective_component_shares(weighted_components: np.ndarray) -> np.ndarray:
+    """Return each weighted OBJ component's share of the total objective."""
+    weighted = np.asarray(weighted_components, dtype=np.float32)
+    total = float(np.sum(weighted))
+    if total <= 1e-8:
+        return np.zeros_like(weighted)
+    return weighted / total
+
+
+def save_action_count_plot(
+    plot_dir: str,
+    name: str,
+    x: np.ndarray,
+    action_counts: np.ndarray,
+) -> None:
+    fig, ax = plt.subplots(figsize=(11, 6))
+    for action_idx, action_name in enumerate(ACTION_NAMES):
+        ax.plot(
+            x,
+            action_counts[:, action_idx],
+            label=action_name,
+            color=ACTION_COLORS[action_idx],
+            linewidth=2.0,
+        )
+    ax.set_title("High-Level Action Selection Count per Episode")
+    ax.set_xlabel("PPO Update")
+    ax.set_ylabel("Action Count (Mean over Envs)")
+    ax.set_ylim(bottom=0.0)
+    ax.grid(True, alpha=0.2)
+    ax.legend(ncol=4)
+    fig.tight_layout()
+    fig.savefig(os.path.join(plot_dir, f"actions_{name}.png"), dpi=150)
+    plt.close(fig)
+
+
+def save_reward_components_plot(
+    plot_dir: str,
+    name: str,
+    x: np.ndarray,
+    total_reward: np.ndarray,
+    td_reward: np.ndarray,
+    buffer_reward: np.ndarray,
+    stability_rewards: np.ndarray,
+) -> None:
+    fig, ax = plt.subplots(figsize=(12, 7))
+    reward_series = (
+        ("R", total_reward, "tab:red"),
+        ("R_TD", td_reward, "tab:blue"),
+        ("R_buf", buffer_reward, "tab:orange"),
+    )
+    for label, values, color in reward_series:
+        ax.plot(x, values, label=label, color=color, linewidth=1.8)
+
+    stability_labels = ("RStab_ASD", "RStab_Flip", "RStab_MCh")
+    stability_colors = ("tab:purple", "tab:brown", "tab:pink")
+    for metric_idx, (label, color) in enumerate(zip(stability_labels, stability_colors)):
+        ax.plot(
+            x,
+            stability_rewards[:, metric_idx],
+            label=label,
+            color=color,
+            linewidth=1.8,
+        )
+    ax.plot(
+        x,
+        np.sum(stability_rewards, axis=1),
+        label="RStab_Total",
+        color="black",
+        linestyle="--",
+        linewidth=1.5,
+    )
+    ax.axhline(0.0, color="black", linewidth=0.8, alpha=0.35)
+    ax.set_title("High-Level Reward Components")
+    ax.set_xlabel("PPO Update")
+    ax.set_ylabel("Reward")
+    ax.grid(True, alpha=0.2)
+    ax.legend(ncol=4)
+    fig.tight_layout()
+    fig.savefig(os.path.join(plot_dir, f"rewards_{name}.png"), dpi=150)
+    plt.close(fig)
+
+
+def save_objective_breakdown_plot(
+    plot_dir: str,
+    name: str,
+    x: np.ndarray,
+    objective: np.ndarray,
+    weighted_components: np.ndarray,
+    component_shares: np.ndarray,
+) -> None:
+    fig, axs = plt.subplots(2, 1, figsize=(11, 10), sharex=True)
+    component_colors = ("tab:blue", "tab:orange", "tab:purple", "tab:brown", "tab:pink")
+    for component_idx, label in enumerate(OBJECTIVE_WEIGHT_LABELS):
+        axs[0].plot(
+            x,
+            weighted_components[:, component_idx],
+            label=label,
+            color=component_colors[component_idx],
+            linewidth=1.7,
+        )
+    axs[0].plot(
+        x,
+        objective,
+        label="OBJ",
+        color="black",
+        linewidth=2.4,
+    )
+    axs[0].set_title("OBJ and Weighted Contributions")
+    axs[0].set_ylabel("Objective Cost")
+    axs[0].set_ylim(bottom=0.0)
+    axs[0].grid(True, alpha=0.2)
+    axs[0].legend(ncol=3)
+
+    axs[1].stackplot(
+        x,
+        *[component_shares[:, idx] for idx in range(component_shares.shape[1])],
+        labels=OBJECTIVE_WEIGHT_LABELS,
+        colors=component_colors,
+        alpha=0.85,
+    )
+    axs[1].set_title("Weighted OBJ Contribution Share")
+    axs[1].set_xlabel("PPO Update")
+    axs[1].set_ylabel("Share")
+    axs[1].set_ylim(0.0, 1.0)
+    axs[1].yaxis.set_major_formatter(PercentFormatter(1.0))
+    axs[1].grid(True, alpha=0.2)
+    axs[1].legend(loc="upper left", ncol=3)
+    fig.tight_layout()
+    fig.savefig(os.path.join(plot_dir, f"obj_breakdown_{name}.png"), dpi=150)
+    plt.close(fig)
 
 
 def build_env(scenario_slot: int = 0, scenario_override: str = None) -> HLGateEnv:
@@ -32,6 +232,28 @@ def build_env(scenario_slot: int = 0, scenario_override: str = None) -> HLGateEn
         scenario_slot=int(scenario_slot),
         scenario_override=scenario_override,
     )
+
+
+def lower_methods_mode() -> bool:
+    return str(getattr(configs, "hl_action_mode", "lower_methods")).strip().lower() == "lower_methods"
+
+
+def is_release_action(action: np.ndarray) -> np.ndarray:
+    actions = np.asarray(action, dtype=np.int64)
+    if lower_methods_mode():
+        return actions != HOLD_ACTION
+    return actions == 1
+
+
+def is_last_step_from_obs(obs):
+    """Read Is_Last_Step without confusing it with a later appended feature."""
+    last_index = HL_IS_LAST_STEP_INDEX
+    if isinstance(obs, torch.Tensor):
+        index = last_index if obs.shape[-1] > last_index else -1
+        return obs[..., index] >= 0.5
+    values = np.asarray(obs)
+    index = last_index if values.shape[-1] > last_index else -1
+    return values[..., index] >= 0.5
 
 
 def make_env(rank: int):
@@ -82,89 +304,6 @@ def compute_gae_and_returns(
     return advantages, returns
 
 
-def redistribute_release_rewards(
-    rewards: np.ndarray,
-    actions: np.ndarray,
-    shaping_rewards: np.ndarray,
-    decay: float,
-) -> np.ndarray:
-    redistributed = rewards.astype(np.float32).copy()
-    shaping_arr = shaping_rewards.astype(np.float32)
-    release_idx = np.flatnonzero(actions.astype(np.int64) == 1)
-    if release_idx.size == 0:
-        return redistributed
-    decay = float(decay)
-    decay = min(max(decay, 0.0), 1.0)
-    prev_release = -1
-    for idx in release_idx:
-        raw_shape = float(shaping_arr[idx])
-        if abs(raw_shape) <= 1e-12:
-            prev_release = int(idx)
-            continue
-        start = prev_release + 1
-        end = int(idx)
-        span = end - start + 1
-        if span <= 0:
-            prev_release = int(idx)
-            continue
-        redistributed[idx] -= raw_shape
-        weights = np.array([decay ** (end - step) for step in range(start, end + 1)], dtype=np.float32)
-        weight_sum = float(np.sum(weights))
-        if weight_sum <= 1e-12:
-            redistributed[idx] += raw_shape
-            prev_release = int(idx)
-            continue
-        redistributed[start:end + 1] += (weights / weight_sum) * raw_shape
-        prev_release = int(idx)
-    return redistributed
-
-
-def resolve_td_credit_mode() -> str:
-    explicit = str(getattr(configs, "hl_td_credit_mode", "")).strip().lower()
-    if explicit:
-        return explicit
-    shaping_reward_coef = float(getattr(configs, "hl_shaping_reward_coef", 0.0))
-    td_reward_coef = float(getattr(configs, "hl_td_reward_coef", 0.0))
-    if abs(shaping_reward_coef) > 1e-12:
-        return "redistribute" if bool(getattr(configs, "hl_release_reward_redistribute", False)) else "step_only"
-    if abs(td_reward_coef) > 1e-12:
-        return "terminal_only"
-    return "step_only"
-
-
-def resolve_stability_mode() -> str:
-    explicit = str(getattr(configs, "hl_stability_mode_v2", "")).strip().lower()
-    if explicit:
-        return explicit
-    legacy = str(getattr(configs, "hl_stability_mode", "immediate_all")).strip().lower()
-    if abs(float(getattr(configs, "hl_stability_scale", 0.0))) <= 1e-12:
-        return "off"
-    if legacy == "immediate_all":
-        return "immediate_all"
-    if bool(getattr(configs, "hl_stability_terminal_only", False)):
-        return "free_threshold_terminal"
-    return "free_threshold_distributed"
-
-
-def apply_stability_mode_to_episode(episode: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
-    mode = resolve_stability_mode()
-    if mode != "free_threshold_distributed":
-        return episode
-    total_penalty = float(episode.get("stability_total_penalty", 0.0))
-    if abs(total_penalty) <= 1e-12:
-        return episode
-    actions = episode["actions"].astype(np.int64)
-    release_idx = np.flatnonzero(actions == 1)
-    if release_idx.size == 0:
-        return episode
-    rewards = episode["rewards"].astype(np.float32).copy()
-    rewards[release_idx] += float(total_penalty) / float(release_idx.size)
-    episode["rewards"] = rewards
-    episode["episode_return"] = float(np.sum(rewards))
-    episode["reward_stability"] = float(total_penalty)
-    return episode
-
-
 def collect_episode(
     env: HLGateEnv,
     model: HLPPOGateNet,
@@ -174,15 +313,15 @@ def collect_episode(
     done = False
     states, actions, logps, values, rewards, dones = [], [], [], [], [], []
     event_ids, actual_tds, baseline_step_tds = [], [], []
-    step_shape_rewards = []
+    step_td_rewards = []
     ep_buf = 0.0
-    ep_shape = 0.0
-    ep_term = 0.0
+    ep_td = 0.0
     ep_stab = 0.0
     ep_flush = 0.0
-    stability_total_penalty = 0.0
-    release_bias_sum = 0.0
-    release_bias_count = 0
+    ep_stability_metrics = np.zeros(len(STABILITY_METRIC_NAMES), dtype=np.float32)
+    non_hold_max_prob_sum = 0.0
+    non_hold_max_prob_count = 0
+    lower_method_counts = np.zeros(len(LOWER_METHODS), dtype=np.int64)
     info = {}
     while not done:
         s_t = torch.as_tensor(obs, dtype=torch.float32, device=device).unsqueeze(0)
@@ -190,15 +329,25 @@ def collect_episode(
             logits, value = model(s_t)
             dist = Categorical(logits=logits)
             action = dist.sample()
-            forced_last_release = float(obs[-1]) >= 0.5
+            if lower_methods_mode():
+                forced_last_release = (
+                    bool(is_last_step_from_obs(obs))
+                    and int(action.item()) == HOLD_ACTION
+                )
+            else:
+                forced_last_release = bool(is_last_step_from_obs(obs))
             if forced_last_release:
                 action = torch.ones_like(action, dtype=torch.int64)
             logp = dist.log_prob(action)
         act = int(action.item())
-        if act == 1 and not forced_last_release:
+        if 1 <= act <= len(LOWER_METHODS):
+            lower_method_counts[act - 1] += 1
+        if is_release_action(act) and not forced_last_release:
             probs = torch.softmax(logits, dim=1)
-            release_bias_sum += float((probs[0, 1] - probs[0, 0]).item())
-            release_bias_count += 1
+            non_hold_probs = probs[0, 1:]
+            if non_hold_probs.numel() > 0:
+                non_hold_max_prob_sum += float(torch.max(non_hold_probs).item())
+                non_hold_max_prob_count += 1
         next_obs, reward, terminated, truncated, info = env.step(act)
         done = bool(terminated or truncated)
 
@@ -211,15 +360,23 @@ def collect_episode(
         event_ids.append(int(info.get("event_id", len(event_ids) + 1)))
         actual_tds.append(float(info.get("actual_td", 0.0)))
         baseline_step_tds.append(float(info.get("baseline_event_td", 0.0)))
-        step_shape_rewards.append(float(info.get("reward_shaping_penalty", 0.0)))
+        step_td_rewards.append(float(info.get("reward_td_penalty", 0.0)))
         ep_buf += float(info.get("reward_buffer_penalty", 0.0))
-        ep_shape += float(info.get("reward_shaping_penalty", 0.0))
-        ep_term += float(info.get("reward_td_penalty", 0.0))
-        ep_stab += float(info.get("reward_stability_penalty", 0.0))
+        ep_td += float(info.get("reward_td_penalty", 0.0))
+        stability_reward = float(info.get("reward_stability_penalty", 0.0))
+        ep_stab += stability_reward
+        ep_stability_metrics += np.asarray(
+            [
+                float(info.get("release_abs_start_time_deviation", 0.0)),
+                float(info.get("release_pair_flip_count", 0.0)),
+                float(info.get("release_machine_change_count", 0.0)),
+            ],
+            dtype=np.float32,
+        )
         ep_flush += float(info.get("reward_mk_penalty", 0.0))
-        stability_total_penalty = float(info.get("reward_stability_total_penalty", stability_total_penalty))
         obs = next_obs
     rewards_arr = np.asarray(rewards, dtype=np.float32)
+    actions_arr = np.asarray(actions, dtype=np.int64)
 
     return {
         "states": np.asarray(states, dtype=np.float32),
@@ -231,19 +388,20 @@ def collect_episode(
         "event_ids": np.asarray(event_ids, dtype=np.int64),
         "actual_tds": np.asarray(actual_tds, dtype=np.float32),
         "baseline_step_tds": np.asarray(baseline_step_tds, dtype=np.float32),
-        "shape_rewards": np.asarray(step_shape_rewards, dtype=np.float32),
+        "td_rewards": np.asarray(step_td_rewards, dtype=np.float32),
         "episode_return": float(np.sum(rewards_arr)),
         "episode_mk": float(info.get("episode_makespan", 0.0)),
         "episode_td": float(info.get("episode_tardiness", 0.0)),
         "episode_rel": int(info.get("release_count", 0)),
+        "hold_count": int(np.count_nonzero(actions_arr == HOLD_ACTION)),
+        "lower_method_counts": lower_method_counts,
         "reward_buffer": float(ep_buf),
-        "reward_shaping": float(ep_shape),
-        "reward_terminal": float(ep_term),
+        "reward_td": float(ep_td),
         "reward_stability": float(ep_stab),
-        "stability_total_penalty": float(stability_total_penalty),
+        "stability_metrics": ep_stability_metrics,
         "reward_flush": float(ep_flush),
-        "release_bias_sum": float(release_bias_sum),
-        "release_bias_count": int(release_bias_count),
+        "non_hold_max_prob_sum": float(non_hold_max_prob_sum),
+        "non_hold_max_prob_count": int(non_hold_max_prob_count),
     }
 
 
@@ -279,18 +437,20 @@ def collect_episode_batch_vectorized(
     ep_event_ids = [[] for _ in range(num_envs)]
     ep_actual_tds = [[] for _ in range(num_envs)]
     ep_baseline_step_tds = [[] for _ in range(num_envs)]
-    ep_shape_rewards = [[] for _ in range(num_envs)]
+    ep_td_rewards = [[] for _ in range(num_envs)]
     ep_buf = np.zeros(num_envs, dtype=np.float32)
-    ep_shape = np.zeros(num_envs, dtype=np.float32)
-    ep_term = np.zeros(num_envs, dtype=np.float32)
+    ep_td = np.zeros(num_envs, dtype=np.float32)
     ep_stab = np.zeros(num_envs, dtype=np.float32)
+    ep_stability_metrics = np.zeros(
+        (num_envs, len(STABILITY_METRIC_NAMES)), dtype=np.float32
+    )
     ep_flush = np.zeros(num_envs, dtype=np.float32)
-    ep_stab_total = np.zeros(num_envs, dtype=np.float32)
-    ep_release_bias_sum = np.zeros(num_envs, dtype=np.float32)
-    ep_release_bias_count = np.zeros(num_envs, dtype=np.int64)
+    ep_non_hold_max_prob_sum = np.zeros(num_envs, dtype=np.float32)
+    ep_non_hold_max_prob_count = np.zeros(num_envs, dtype=np.int64)
     episode_mk = np.zeros(num_envs, dtype=np.float32)
     episode_td = np.zeros(num_envs, dtype=np.float32)
     episode_rel = np.zeros(num_envs, dtype=np.int64)
+    ep_lower_method_counts = np.zeros((num_envs, len(LOWER_METHODS)), dtype=np.int64)
 
     curr_states = np.asarray(states, dtype=np.float32).copy()
 
@@ -299,7 +459,7 @@ def collect_episode_batch_vectorized(
         actions = np.zeros(num_envs, dtype=np.int64)
         logps = np.zeros(num_envs, dtype=np.float32)
         values = np.zeros(num_envs, dtype=np.float32)
-        release_biases = np.zeros(num_envs, dtype=np.float32)
+        non_hold_max_probs = np.zeros(num_envs, dtype=np.float32)
         forced_last_mask = np.zeros(num_envs, dtype=np.bool_)
 
         active_idx = np.flatnonzero(active_mask)
@@ -309,7 +469,12 @@ def collect_episode_batch_vectorized(
                 logits, value = model(obs_active)
                 dist = Categorical(logits=logits)
                 action = dist.sample()
-                last_mask = obs_active[:, -1] >= 0.5
+                if lower_methods_mode():
+                    last_mask = (
+                        is_last_step_from_obs(obs_active)
+                    ) & (action == HOLD_ACTION)
+                else:
+                    last_mask = is_last_step_from_obs(obs_active)
                 if torch.any(last_mask):
                     action = action.clone()
                     action[last_mask] = 1
@@ -318,7 +483,9 @@ def collect_episode_batch_vectorized(
             actions[active_idx] = action.cpu().numpy()
             logps[active_idx] = logp.cpu().numpy()
             values[active_idx] = value.cpu().numpy()
-            release_biases[active_idx] = (probs[:, 1] - probs[:, 0]).cpu().numpy()
+            non_hold_probs = probs[:, 1:]
+            if non_hold_probs.shape[1] > 0:
+                non_hold_max_probs[active_idx] = torch.max(non_hold_probs, dim=1).values.cpu().numpy()
             forced_last_mask[active_idx] = last_mask.cpu().numpy()
 
         next_states, rewards, terminated, truncated, infos = envs.step(actions)
@@ -335,16 +502,36 @@ def collect_episode_batch_vectorized(
             ep_event_ids[idx].append(int(get_info_value(infos, "event_id", idx, len(ep_event_ids[idx]) + 1)))
             ep_actual_tds[idx].append(float(get_info_value(infos, "actual_td", idx, 0.0)))
             ep_baseline_step_tds[idx].append(float(get_info_value(infos, "baseline_event_td", idx, 0.0)))
-            ep_shape_rewards[idx].append(float(get_info_value(infos, "reward_shaping_penalty", idx, 0.0)))
-            if int(actions[idx]) == 1 and not bool(forced_last_mask[idx]):
-                ep_release_bias_sum[idx] += float(release_biases[idx])
-                ep_release_bias_count[idx] += 1
+            ep_td_rewards[idx].append(float(get_info_value(infos, "reward_td_penalty", idx, 0.0)))
+            action_idx = int(actions[idx]) - 1
+            if 0 <= action_idx < len(LOWER_METHODS):
+                ep_lower_method_counts[idx, action_idx] += 1
+            if bool(is_release_action(actions[idx])) and not bool(forced_last_mask[idx]):
+                ep_non_hold_max_prob_sum[idx] += float(non_hold_max_probs[idx])
+                ep_non_hold_max_prob_count[idx] += 1
             ep_buf[idx] += float(get_info_value(infos, "reward_buffer_penalty", idx, 0.0))
-            ep_shape[idx] += float(get_info_value(infos, "reward_shaping_penalty", idx, 0.0))
-            ep_term[idx] += float(get_info_value(infos, "reward_td_penalty", idx, 0.0))
-            ep_stab[idx] += float(get_info_value(infos, "reward_stability_penalty", idx, 0.0))
+            ep_td[idx] += float(get_info_value(infos, "reward_td_penalty", idx, 0.0))
+            stability_reward = float(
+                get_info_value(infos, "reward_stability_penalty", idx, 0.0)
+            )
+            ep_stab[idx] += stability_reward
+            ep_stability_metrics[idx] += np.asarray(
+                [
+                    float(
+                        get_info_value(
+                            infos, "release_abs_start_time_deviation", idx, 0.0
+                        )
+                    ),
+                    float(get_info_value(infos, "release_pair_flip_count", idx, 0.0)),
+                    float(
+                        get_info_value(
+                            infos, "release_machine_change_count", idx, 0.0
+                        )
+                    ),
+                ],
+                dtype=np.float32,
+            )
             ep_flush[idx] += float(get_info_value(infos, "reward_mk_penalty", idx, 0.0))
-            ep_stab_total[idx] = float(get_info_value(infos, "reward_stability_total_penalty", idx, ep_stab_total[idx]))
             if done:
                 completed[idx] = True
                 episode_mk[idx] = float(get_info_value(infos, "episode_makespan", idx, 0.0))
@@ -364,6 +551,7 @@ def collect_episode_batch_vectorized(
     episodes: List[Dict[str, np.ndarray]] = []
     for idx in range(num_envs):
         rewards_arr = np.asarray(ep_rewards[idx], dtype=np.float32)
+        actions_arr = np.asarray(ep_actions[idx], dtype=np.int64)
         episodes.append({
             "states": np.asarray(ep_states[idx], dtype=np.float32),
             "actions": np.asarray(ep_actions[idx], dtype=np.int64),
@@ -374,19 +562,20 @@ def collect_episode_batch_vectorized(
             "event_ids": np.asarray(ep_event_ids[idx], dtype=np.int64),
             "actual_tds": np.asarray(ep_actual_tds[idx], dtype=np.float32),
             "baseline_step_tds": np.asarray(ep_baseline_step_tds[idx], dtype=np.float32),
-            "shape_rewards": np.asarray(ep_shape_rewards[idx], dtype=np.float32),
+            "td_rewards": np.asarray(ep_td_rewards[idx], dtype=np.float32),
             "episode_return": float(np.sum(rewards_arr)),
             "episode_mk": float(episode_mk[idx]),
             "episode_td": float(episode_td[idx]),
             "episode_rel": int(episode_rel[idx]),
+            "hold_count": int(np.count_nonzero(actions_arr == HOLD_ACTION)),
+            "lower_method_counts": ep_lower_method_counts[idx].copy(),
             "reward_buffer": float(ep_buf[idx]),
-            "reward_shaping": float(ep_shape[idx]),
-            "reward_terminal": float(ep_term[idx]),
+            "reward_td": float(ep_td[idx]),
             "reward_stability": float(ep_stab[idx]),
-            "stability_total_penalty": float(ep_stab_total[idx]),
+            "stability_metrics": ep_stability_metrics[idx].copy(),
             "reward_flush": float(ep_flush[idx]),
-            "release_bias_sum": float(ep_release_bias_sum[idx]),
-            "release_bias_count": int(ep_release_bias_count[idx]),
+            "non_hold_max_prob_sum": float(ep_non_hold_max_prob_sum[idx]),
+            "non_hold_max_prob_count": int(ep_non_hold_max_prob_count[idx]),
         })
     return episodes
 
@@ -396,19 +585,6 @@ def merge_episode_batch(
     gamma: float,
     gae_lambda: float,
 ) -> Tuple[Dict[str, np.ndarray], np.ndarray, np.ndarray, Dict[str, float]]:
-    use_release_redistribute = (resolve_td_credit_mode() == "redistribute")
-    release_decay = float(getattr(configs, "hl_release_reward_decay", 0.9))
-    if use_release_redistribute:
-        for ep in episodes:
-            ep["rewards"] = redistribute_release_rewards(
-                rewards=ep["rewards"],
-                actions=ep["actions"],
-                shaping_rewards=ep["shape_rewards"],
-                decay=release_decay,
-            )
-            ep["episode_return"] = float(np.sum(ep["rewards"]))
-    for ep in episodes:
-        apply_stability_mode_to_episode(ep)
     batch = {
         "states": np.concatenate([ep["states"] for ep in episodes], axis=0),
         "actions": np.concatenate([ep["actions"] for ep in episodes], axis=0),
@@ -424,20 +600,80 @@ def merge_episode_batch(
         ret_list.append(ret)
     advantages = np.concatenate(adv_list, axis=0)
     returns = np.concatenate(ret_list, axis=0)
-    total_release_bias_count = int(sum(int(ep.get("release_bias_count", 0)) for ep in episodes))
-    total_release_bias_sum = float(sum(float(ep.get("release_bias_sum", 0.0)) for ep in episodes))
+    total_non_hold_max_prob_count = int(
+        sum(int(ep.get("non_hold_max_prob_count", 0)) for ep in episodes)
+    )
+    total_non_hold_max_prob_sum = float(
+        sum(float(ep.get("non_hold_max_prob_sum", 0.0)) for ep in episodes)
+    )
+    lower_method_counts = np.asarray(
+        [
+            np.asarray(
+                ep.get("lower_method_counts", np.zeros(len(LOWER_METHODS), dtype=np.float32)),
+                dtype=np.float32,
+            )
+            for ep in episodes
+        ],
+        dtype=np.float32,
+    )
+    hold_counts = np.asarray(
+        [float(ep.get("hold_count", 0.0)) for ep in episodes],
+        dtype=np.float32,
+    )
+    action_counts = np.mean(
+        np.concatenate([hold_counts[:, None], lower_method_counts], axis=1),
+        axis=0,
+    )
+    stability_metrics = np.asarray(
+        [
+            np.asarray(
+                ep.get(
+                    "stability_metrics",
+                    np.zeros(len(STABILITY_METRIC_NAMES), dtype=np.float32),
+                ),
+                dtype=np.float32,
+            )
+            for ep in episodes
+        ],
+        dtype=np.float32,
+    )
+    stability_metrics = np.mean(stability_metrics, axis=0)
+    stability_reward_components_mean = stability_reward_components(stability_metrics)
+    mean_makespan = float(np.mean([ep["episode_mk"] for ep in episodes]))
+    mean_tardiness = float(np.mean([ep["episode_td"] for ep in episodes]))
+    weighted_objective_components = compute_objective_weighted_components(
+        mean_makespan,
+        mean_tardiness,
+        stability_metrics,
+    )
+    objective = compute_training_objective(
+        mean_makespan,
+        mean_tardiness,
+        stability_metrics,
+    )
     summary = {
         "episode_return": float(np.mean([ep["episode_return"] for ep in episodes])),
         "episode_mk": float(np.mean([ep["episode_mk"] for ep in episodes])),
         "episode_td": float(np.mean([ep["episode_td"] for ep in episodes])),
         "episode_rel": float(np.mean([ep["episode_rel"] for ep in episodes])),
+        "action_counts": action_counts,
         "reward_buffer": float(np.mean([ep["reward_buffer"] for ep in episodes])),
-        "reward_shaping": float(np.mean([ep["reward_shaping"] for ep in episodes])),
-        "reward_terminal": float(np.mean([ep["reward_terminal"] for ep in episodes])),
+        "reward_td": float(np.mean([ep["reward_td"] for ep in episodes])),
         "reward_stability": float(np.mean([ep["reward_stability"] for ep in episodes])),
         "reward_flush": float(np.mean([ep["reward_flush"] for ep in episodes])),
-        "release_bias": float(total_release_bias_sum / total_release_bias_count) if total_release_bias_count else 0.0,
-        "release_bias_count": total_release_bias_count,
+        "non_hold_max_prob": (
+            float(total_non_hold_max_prob_sum / total_non_hold_max_prob_count)
+            if total_non_hold_max_prob_count
+            else 0.0
+        ),
+        "lower_method_counts": np.mean(lower_method_counts, axis=0),
+        "stability_metrics": stability_metrics,
+        "stability_reward_components": stability_reward_components_mean,
+        "objective_weighted_components": weighted_objective_components,
+        "objective_component_shares": compute_objective_component_shares(
+            weighted_objective_components
+        ),
+        "objective": float(objective),
         "samples_per_update": int(batch["states"].shape[0]),
     }
     return batch, advantages, returns, summary
@@ -530,7 +766,7 @@ def eval_same_problem_greedy(model: HLPPOGateNet, device: torch.device, eval_see
         with torch.no_grad():
             logits, _ = model(torch.as_tensor(obs, dtype=torch.float32, device=device).unsqueeze(0))
             act = int(torch.argmax(logits, dim=1).item())
-        if float(obs[-1]) >= 0.5:
+        if bool(is_last_step_from_obs(obs)):
             act = 1
         obs, _, terminated, truncated, info = env.step(act)
         done = bool(terminated or truncated)
@@ -552,7 +788,7 @@ def _validate_one_greedy(
         with torch.no_grad():
             logits, _ = model(torch.as_tensor(obs, dtype=torch.float32, device=device).unsqueeze(0))
             act = int(torch.argmax(logits, dim=1).item())
-        if float(obs[-1]) >= 0.5:
+        if bool(is_last_step_from_obs(obs)):
             act = 1
         obs, _, terminated, truncated, info = env.step(act)
         done = bool(terminated or truncated)
@@ -587,7 +823,7 @@ def train_hl_ppo_gate():
     device = torch.device(getattr(configs, "device", "cpu"))
     model = HLPPOGateNet(
         obs_dim=get_hl_gate_state_dim(configs),
-        n_actions=2,
+        n_actions=get_hl_action_dim(configs),
         hidden=int(getattr(configs, "hl_ppo_hidden_dim", 256)),
         num_layers=int(getattr(configs, "hl_ppo_num_layers", 3)),
         separate_trunks=bool(getattr(configs, "hl_ppo_separate_trunks", False)),
@@ -677,9 +913,16 @@ def train_hl_ppo_gate():
     history_kl, history_clip, history_ev = [], [], []
     history_raw_adv_mean, history_raw_adv_std, history_raw_adv_pos = [], [], []
     history_return_std, history_value_std = [], []
-    history_lr, history_release_bias, history_release_bias_count = [], [], []
-    history_mk, history_td, history_rel = [], [], []
-    history_buf, history_shape, history_term, history_stab, history_flush = [], [], [], [], []
+    history_lr, history_non_hold_max_prob = [], []
+    history_mk, history_td = [], []
+    history_action_counts = [[] for _ in ACTION_NAMES]
+    history_lower_method_counts = [[] for _ in LOWER_METHODS]
+    history_buf, history_td_reward, history_flush = [], [], []
+    history_stability_metrics = [[] for _ in STABILITY_METRIC_NAMES]
+    history_stability_rewards = [[] for _ in STABILITY_METRIC_NAMES]
+    history_obj = []
+    history_obj_weighted = [[] for _ in OBJECTIVE_COMPONENT_NAMES]
+    history_obj_shares = [[] for _ in OBJECTIVE_COMPONENT_NAMES]
     history_gmk, history_gtd, history_grel = [], [], []
     history_val_mk, history_val_td, history_val_rel = [], [], []
     history_collect_s, history_reset_s, history_merge_s, history_update_s, history_val_s = [], [], [], [], []
@@ -741,15 +984,34 @@ def train_hl_ppo_gate():
         history_return_std.append(float(upd["return_std"]))
         history_value_std.append(float(upd["value_std"]))
         history_lr.append(float(lr_now))
-        history_release_bias.append(float(ep["release_bias"]))
-        history_release_bias_count.append(int(ep["release_bias_count"]))
+        history_non_hold_max_prob.append(float(ep["non_hold_max_prob"]))
         history_mk.append(float(ep["episode_mk"]))
         history_td.append(float(ep["episode_td"]))
-        history_rel.append(float(ep["episode_rel"]))
+        for action_idx in range(len(ACTION_NAMES)):
+            history_action_counts[action_idx].append(
+                float(ep["action_counts"][action_idx])
+            )
+        for method_idx in range(len(LOWER_METHODS)):
+            history_lower_method_counts[method_idx].append(
+                float(ep["lower_method_counts"][method_idx])
+            )
         history_buf.append(float(ep["reward_buffer"]))
-        history_shape.append(float(ep["reward_shaping"]))
-        history_term.append(float(ep["reward_terminal"]))
-        history_stab.append(float(ep["reward_stability"]))
+        history_td_reward.append(float(ep["reward_td"]))
+        for metric_idx in range(len(STABILITY_METRIC_NAMES)):
+            history_stability_metrics[metric_idx].append(
+                float(ep["stability_metrics"][metric_idx])
+            )
+            history_stability_rewards[metric_idx].append(
+                float(ep["stability_reward_components"][metric_idx])
+            )
+        history_obj.append(float(ep["objective"]))
+        for component_idx in range(len(OBJECTIVE_COMPONENT_NAMES)):
+            history_obj_weighted[component_idx].append(
+                float(ep["objective_weighted_components"][component_idx])
+            )
+            history_obj_shares[component_idx].append(
+                float(ep["objective_component_shares"][component_idx])
+            )
         history_flush.append(float(ep["reward_flush"]))
         history_val_mk.append(float("nan"))
         history_val_td.append(float("nan"))
@@ -795,12 +1057,21 @@ def train_hl_ppo_gate():
             f"MK={history_mk[-1]:7.1f}",
             f"TD={history_td[-1]:8.1f}",
 
-            f"Rel={history_rel[-1]:4.0f}",
-            f"Rbuf={history_buf[-1]:7.2f}",
-            f"RTD={history_term[-1]:7.2f}",
-            f"Rstab={history_stab[-1]:7.2f}",
-            f"ReleaseBias={history_release_bias[-1]:7.3f}",
-            f"RelSamples={history_release_bias_count[-1]:4d}",
+            f"PPO={history_lower_method_counts[0][-1]:4.0f}",
+            f"G={history_lower_method_counts[1][-1]:4.0f}",
+            f"App={history_lower_method_counts[2][-1]:4.0f}",
+            f"R_buf={history_buf[-1]:7.2f}",
+            f"RTD={history_td_reward[-1]:7.2f}",
+            "RStab[A/F/M]="
+            f"{history_stability_rewards[0][-1]:7.2f}/"
+            f"{history_stability_rewards[1][-1]:7.2f}/"
+            f"{history_stability_rewards[2][-1]:7.2f}",
+            "M[A/F/M]="
+            f"{history_stability_metrics[0][-1]:7.2f}/"
+            f"{history_stability_metrics[1][-1]:7.2f}/"
+            f"{history_stability_metrics[2][-1]:7.2f}",
+            f"OBJ={history_obj[-1]:9.2f}",
+            f"NonHoldMaxProb={history_non_hold_max_prob[-1]:7.3f}",
             f"KL={history_kl[-1]:7.4f}",
             f"Clip={history_clip[-1] * 100.0:5.1f}%",
             f"EV={history_ev[-1]:6.3f}",
@@ -808,8 +1079,6 @@ def train_hl_ppo_gate():
             f"RawAdv+={history_raw_adv_pos[-1] * 100.0:5.1f}%",
             f"T[c/u/v]={collect_s:5.1f}/{update_s:4.1f}/{val_s:4.1f}s",
         ]
-        if abs(history_shape[-1]) > 1e-12:
-            line_parts.insert(9, f"Rshape={history_shape[-1]:7.2f}")
         if abs(history_flush[-1]) > 1e-12:
             insert_idx = len(line_parts) - 1
             line_parts.insert(insert_idx, f"RMK={history_flush[-1]:7.2f}")
@@ -836,10 +1105,17 @@ def train_hl_ppo_gate():
         writer.writerow([
             "Update", "Return", "Loss", "Policy_Loss", "Value_Loss", "Entropy", "Approx_KL", "Clip_Frac", "Explained_Var",
             "Raw_Adv_Mean", "Raw_Adv_Std", "Raw_Adv_Pos_Ratio", "Return_Std", "Value_Std",
-            "LR", "Release_Bias", "Release_Bias_Samples",
+            "LR", "NonHold_Max_Prob",
             "Val_Makespan", "Val_Tardiness", "Val_Release_Count",
-            "Makespan", "Tardiness", "Release_Count",
-            "Buffer_Reward", "Shaping_Reward", "TD_Reward", "Stability_Reward", "MK_Reward",
+            "Makespan", "Tardiness",
+            "Hold_Count", "PPO_Count", "G_Count", "App_Count",
+            "R_buf", "TD_Reward",
+            "Abs_Start_Time_Deviation", "Pair_Flip_Count", "Machine_Change_Count",
+            "RStab_ASD", "RStab_Flip", "RStab_MCh", "OBJ",
+            "OBJ_MK_Weighted", "OBJ_TD_Weighted", "OBJ_ASD_Weighted",
+            "OBJ_Flip_Weighted", "OBJ_MCh_Weighted",
+            "OBJ_MK_Share", "OBJ_TD_Share", "OBJ_ASD_Share",
+            "OBJ_Flip_Share", "OBJ_MCh_Share", "MK_Reward",
             "Collect_Seconds", "Reset_Seconds", "Merge_Seconds", "Update_Seconds", "Validate_Seconds",
         ])
         for i in range(len(history_ret)):
@@ -847,10 +1123,24 @@ def train_hl_ppo_gate():
                 i + 1, history_ret[i], history_loss[i], history_ploss[i], history_vloss[i], history_entropy[i],
                 history_kl[i], history_clip[i], history_ev[i],
                 history_raw_adv_mean[i], history_raw_adv_std[i], history_raw_adv_pos[i], history_return_std[i], history_value_std[i],
-                history_lr[i], history_release_bias[i], history_release_bias_count[i],
+                history_lr[i], history_non_hold_max_prob[i],
                 history_val_mk[i], history_val_td[i], history_val_rel[i],
-                history_mk[i], history_td[i], history_rel[i],
-                history_buf[i], history_shape[i], history_term[i], history_stab[i], history_flush[i],
+                history_mk[i], history_td[i],
+                history_action_counts[0][i],
+                history_action_counts[1][i],
+                history_action_counts[2][i],
+                history_action_counts[3][i],
+                history_buf[i], history_td_reward[i],
+                history_stability_metrics[0][i],
+                history_stability_metrics[1][i],
+                history_stability_metrics[2][i],
+                history_stability_rewards[0][i],
+                history_stability_rewards[1][i],
+                history_stability_rewards[2][i],
+                history_obj[i],
+                *[history_obj_weighted[j][i] for j in range(len(OBJECTIVE_COMPONENT_NAMES))],
+                *[history_obj_shares[j][i] for j in range(len(OBJECTIVE_COMPONENT_NAMES))],
+                history_flush[i],
                 history_collect_s[i], history_reset_s[i], history_merge_s[i], history_update_s[i], history_val_s[i],
             ])
 
@@ -880,6 +1170,29 @@ def train_hl_ppo_gate():
     fig.tight_layout()
     fig.savefig(os.path.join(plot_dir, f"curve_{name}.png"), dpi=150)
     plt.close(fig)
+
+    action_count_array = np.asarray(history_action_counts, dtype=np.float32).T
+    stability_reward_array = np.asarray(history_stability_rewards, dtype=np.float32).T
+    objective_weighted_array = np.asarray(history_obj_weighted, dtype=np.float32).T
+    objective_share_array = np.asarray(history_obj_shares, dtype=np.float32).T
+    save_action_count_plot(plot_dir, name, x, action_count_array)
+    save_reward_components_plot(
+        plot_dir,
+        name,
+        x,
+        np.asarray(history_ret, dtype=np.float32),
+        np.asarray(history_td_reward, dtype=np.float32),
+        np.asarray(history_buf, dtype=np.float32),
+        stability_reward_array,
+    )
+    save_objective_breakdown_plot(
+        plot_dir,
+        name,
+        x,
+        np.asarray(history_obj, dtype=np.float32),
+        objective_weighted_array,
+        objective_share_array,
+    )
 
     elapsed = max(0.0, time.time() - start_ts)
     with open(os.path.join(log_dir, f"time_{name}.txt"), "w", encoding="utf-8") as f:

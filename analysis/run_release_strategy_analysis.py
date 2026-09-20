@@ -280,7 +280,7 @@ def _slack_summary(values: Sequence[float]) -> Tuple[float, float, float, float]
 
 
 def _wip_details(orch, all_due: Mapping[int, float], now: float) -> Dict[str, float]:
-    """Mirror GlobalTimelineOrchestrator.get_wip_stats and add op/q25 counts."""
+    """Mirror the active WIP job/operation scopes and add analysis counts."""
     rows_by_job: Dict[int, List[dict]] = {}
     for row in getattr(orch, "_last_full_rows", []) or []:
         rows_by_job.setdefault(int(row["job"]), []).append(row)

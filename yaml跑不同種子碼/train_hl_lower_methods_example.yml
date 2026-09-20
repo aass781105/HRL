@@ -1,0 +1,7 @@
+# Unified upper policy: HOLD plus three lower scheduling methods.
+hl_action_mode: lower_methods
+hl_gate_policy: ppo
+hl_gate_decision_interval: 1
+scheduler_type: PPO
+hl_ppo_name: hl_lower_methods_4action
+hl_ppo_model_path: trained_weights/high_level/hl_lower_methods_4action.pth

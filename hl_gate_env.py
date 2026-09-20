@@ -14,13 +14,68 @@ from dynamic_job_stream import register_initial_jobs, sample_initial_jobs
 from hrl_orchestrator import GlobalTimelineOrchestrator, EventBurstGenerator
 from ll_fjsp_env import LLFJSPEnv
 from model.ll_dan_model import LLMLPNet
-from model.hl_gate_state import HL_LL_BUFFER_EMBED_DIM, calculate_hl_gate_state, get_hl_gate_state_dim
+from model.hl_gate_state import (
+    HL_LL_BUFFER_EMBED_DIM,
+    calculate_hl_gate_state,
+    compute_buffer_slack_stats,
+    compute_wip_machine_tail_stats,
+    get_hl_gate_state_dim,
+)
 from hl_env_scenarios import make_burst_sampler, resolve_hl_env_scenario, scenario_config
 from common_utils import resolve_lower_level_weight_path, setup_seed
+from stability_metrics import compute_dynamic_stability_counts, compute_release_stability_cost
 
 
 _LL_ENCODER_MODEL = None
 _LL_ENCODER_LOAD_FAILED = False
+
+HOLD_ACTION = 0
+LOWER_METHODS = ("ppo_reschedule", "greedy_insertion", "ppo_append")
+HL_ACTION_DIM = 1 + len(LOWER_METHODS)
+
+
+def resolve_hl_action_mode(config=configs) -> str:
+    mode = str(getattr(config, "hl_action_mode", "lower_methods")).strip().lower()
+    if mode != "lower_methods":
+        raise ValueError(
+            "Only hl_action_mode=lower_methods is supported; it provides HOLD "
+            "plus the three lower scheduling methods."
+        )
+    interval = int(getattr(config, "hl_gate_decision_interval", 1))
+    if interval < 1:
+        raise ValueError("hl_gate_decision_interval must be a positive integer")
+    scheduler = str(getattr(config, "scheduler_type", "PPO")).strip().upper()
+    if scheduler != "PPO":
+        raise ValueError("hl_action_mode=lower_methods requires scheduler_type=PPO")
+    return mode
+
+
+def lower_method_for_action(action: int) -> Optional[str]:
+    if isinstance(action, (bool, np.bool_)) or not isinstance(action, (int, np.integer)):
+        raise ValueError(f"high-level action must be one of 0, 1, 2, 3; got {action!r}")
+    if int(action) < HOLD_ACTION or int(action) >= HL_ACTION_DIM:
+        raise ValueError(f"high-level action must be one of 0, 1, 2, 3; got {action!r}")
+    if int(action) == HOLD_ACTION:
+        return None
+    return LOWER_METHODS[int(action) - 1]
+
+
+def get_hl_action_dim(config=configs) -> int:
+    resolve_hl_action_mode(config)
+    return HL_ACTION_DIM
+
+
+def release_with_lower_method(orch, t_event: float, event_id=None, lower_method: str = None,
+                              *, select_buffer: bool = True):
+    """Dispatch a release without changing the protected legacy orchestrator."""
+    if lower_method is None:
+        return orch.event_release_and_reschedule(t_event, event_id=event_id)
+    if lower_method not in LOWER_METHODS:
+        raise ValueError(f"Unknown lower method {lower_method!r}")
+    if not select_buffer:
+        return orch.event_release_and_reschedule(
+            t_event, event_id=event_id, lower_method=lower_method, select_buffer=False)
+    return orch.event_release_and_reschedule(t_event, event_id=event_id, lower_method=lower_method)
 
 
 def _zero_ll_buffer_embedding(config=configs) -> np.ndarray:
@@ -293,6 +348,10 @@ class HLGateEnv(gym.Env):
         self.episode_tardiness = 0.0
         self.release_count = 0
         self.agent_release_count = 0
+        self.release_stability_cost_total = 0.0
+        self.release_abs_start_time_deviation = 0.0
+        self.release_pair_flip_count = 0
+        self.release_machine_change_count = 0
         self.all_job_due_dates = {}
         self.baseline_final_td = 0.0
         self.baseline_final_mk = 0.0
@@ -316,78 +375,26 @@ class HLGateEnv(gym.Env):
             shape=(get_hl_gate_state_dim(configs),),
             dtype=np.float32,
         )
-        self.action_space = spaces.Discrete(2)
-
-    @staticmethod
-    def _compute_total_stability_penalty(agent_release_count: int) -> float:
-        stability_scale = float(getattr(configs, "hl_stability_scale", 0.0))
-        if abs(stability_scale) <= 1e-12:
-            return 0.0
-        mode = HLGateEnv._resolve_stability_mode()
-        if mode == "off":
-            return 0.0
-        if mode in ("immediate_all", "immediate_all_terminal"):
-            return float(-stability_scale * max(0, int(agent_release_count)))
-        free_releases = max(0, int(getattr(configs, "hl_stability_free_releases", 0)))
-        excess_releases = max(0, int(agent_release_count) - free_releases)
-        stability_power = float(getattr(configs, "hl_stability_power", 0.0))
-        if stability_power > 0.0:
-            return float(-stability_scale * (float(excess_releases) ** stability_power))
-        return float(-stability_scale * (excess_releases * (excess_releases + 1) / 2.0))
+        self.hl_action_mode = resolve_hl_action_mode(configs)
+        self.action_space = spaces.Discrete(get_hl_action_dim(configs))
 
     @staticmethod
     def _resolve_td_signal_source() -> str:
-        explicit = str(getattr(configs, "hl_td_signal_source", "")).strip().lower()
-        if explicit:
-            return explicit
-        shaping_reward_coef = float(getattr(configs, "hl_shaping_reward_coef", 0.0))
-        td_reward_coef = float(getattr(configs, "hl_td_reward_coef", 0.0))
-        if abs(shaping_reward_coef) > 1e-12:
-            return "baseline_gap_release_interval"
-        if abs(td_reward_coef) > 1e-12:
-            return "baseline_gap_final"
-        return "none"
+        source = str(
+            getattr(configs, "hl_td_signal_source", "baseline_gap_final")
+        ).strip().lower()
+        return source or "baseline_gap_final"
 
     @staticmethod
     def _resolve_td_credit_mode() -> str:
-        explicit = str(getattr(configs, "hl_td_credit_mode", "")).strip().lower()
-        if explicit:
-            return explicit
-        shaping_reward_coef = float(getattr(configs, "hl_shaping_reward_coef", 0.0))
-        td_reward_coef = float(getattr(configs, "hl_td_reward_coef", 0.0))
-        if abs(shaping_reward_coef) > 1e-12:
-            return "redistribute" if bool(getattr(configs, "hl_release_reward_redistribute", False)) else "step_only"
-        if abs(td_reward_coef) > 1e-12:
-            return "terminal_only"
-        return "step_only"
+        mode = str(
+            getattr(configs, "hl_td_credit_mode", "terminal_only")
+        ).strip().lower()
+        return mode or "terminal_only"
 
     @staticmethod
-    def _resolve_stability_mode() -> str:
-        explicit = str(getattr(configs, "hl_stability_mode_v2", "")).strip().lower()
-        if explicit:
-            return explicit
-        legacy = str(getattr(configs, "hl_stability_mode", "immediate_all")).strip().lower()
-        if abs(float(getattr(configs, "hl_stability_scale", 0.0))) <= 1e-12:
-            return "off"
-        if legacy == "immediate_all":
-            return "immediate_all"
-        if bool(getattr(configs, "hl_stability_terminal_only", False)):
-            return "free_threshold_terminal"
-        return "free_threshold_distributed"
-
-    @staticmethod
-    def _resolve_td_step_coef() -> float:
-        shaping_reward_coef = float(getattr(configs, "hl_shaping_reward_coef", 0.0))
-        if abs(shaping_reward_coef) > 1e-12:
-            return shaping_reward_coef
+    def _resolve_td_coef() -> float:
         return float(getattr(configs, "hl_td_reward_coef", 0.0))
-
-    @staticmethod
-    def _resolve_td_terminal_coef() -> float:
-        td_reward_coef = float(getattr(configs, "hl_td_reward_coef", 0.0))
-        if abs(td_reward_coef) > 1e-12:
-            return td_reward_coef
-        return float(getattr(configs, "hl_shaping_reward_coef", 0.0))
 
     @staticmethod
     def _compress_rel_tail(raw_value: float, threshold: float = 2.0, tail_scale: float = 1.0) -> float:
@@ -555,7 +562,12 @@ class HLGateEnv(gym.Env):
         mx_l = np.max(rem)
         w_idle, u_idle = self.orch.compute_idle_stats(t_now, mx_l)
         buf_stats = self._get_buffer_stats(t_now)
-        wip_stats = self.orch.get_wip_stats(t_now)
+        wip_job_stats = self.orch.get_wip_job_stats(t_now)
+        wip_machine_tail_stats = compute_wip_machine_tail_stats(
+            self.orch.machine_free_time,
+            t_now,
+            self.M,
+        )
         inter_arrival_scaled = float((t_now - self._prev_arrival_time) / self.time_scale) if self.time_scale > 0 else 0.0
         is_last_step = bool((self.events_done + 1) >= self.event_horizon)
         decision_interval = max(1, int(getattr(configs, "hl_gate_decision_interval", 1)))
@@ -570,7 +582,9 @@ class HLGateEnv(gym.Env):
             w_idle,
             u_idle,
             buf_stats,
-            wip_stats,
+            wip_job_stats,
+            wip_op_count=wip_job_stats.get("wip_op_count", 0.0),
+            wip_machine_tail_stats=wip_machine_tail_stats,
             inter_arrival_scaled=inter_arrival_scaled,
             steps_since_last_release=self.steps_since_last_release,
             release_count_so_far=self.agent_release_count,
@@ -615,36 +629,39 @@ class HLGateEnv(gym.Env):
         return compute_hl_ll_buffer_embedding(self.orch, self.t_now, self.M, configs)
 
     def _get_buffer_stats(self, t_now: float):
-        if not self.orch.buffer:
-            return {
-                "buffer_neg_slack_ratio": 0.0,
-                "min_slack": 0.0,
-                "avg_slack": 0.0,
-                "slack_std": 0.0,
-                "slack_q25": 0.0,
-                "neg_slack_sum": 0.0,
-                "total_work": 0.0,
-            }
-        slacks, neg_count = [], 0
-        neg_slack_sum, total_work = 0.0, 0.0
-        for j in self.orch.buffer:
-            mw = float(j.meta.get("total_proc_time", 0.0))
-            if mw <= 0.0:
-                mw = float(sum(float(getattr(op, "avg_proc_time", 0.0)) for op in getattr(j, "operations", []) or []))
-            due = self.all_job_due_dates[j.job_id]; s = due - t_now - mw
-            total_work += mw
-            slacks.append(s)
-            if t_now + mw > due:
-                neg_count += 1
-                neg_slack_sum += float(-s)
+        current_stats = compute_buffer_slack_stats(
+            self.orch.buffer,
+            self.all_job_due_dates,
+            t_now,
+        )
+        wip_tail = compute_wip_machine_tail_stats(
+            self.orch.machine_free_time,
+            t_now,
+            self.M,
+        )
+        tail_stats = compute_buffer_slack_stats(
+            self.orch.buffer,
+            self.all_job_due_dates,
+            wip_tail["avg_machine_last_completion_time"],
+        )
         return {
-            "buffer_neg_slack_ratio": neg_count / len(self.orch.buffer),
-            "min_slack": min(slacks),
-            "avg_slack": sum(slacks) / len(slacks),
-            "slack_std": float(np.std(slacks)),
-            "slack_q25": float(np.percentile(slacks, 25)),
-            "neg_slack_sum": neg_slack_sum,
-            "total_work": total_work,
+            "buffer_neg_slack_ratio": current_stats["negative_slack_ratio"],
+            "min_slack": current_stats["min_slack"],
+            "avg_slack": current_stats["avg_slack"],
+            "slack_std": current_stats["slack_std"],
+            "slack_q25": current_stats["slack_q25"],
+            "neg_slack_sum": current_stats["negative_slack_sum"],
+            "total_work": current_stats["total_work"],
+            "buffer_wip_tail_negative_slack_ratio": tail_stats[
+                "negative_slack_ratio"
+            ],
+            "buffer_wip_tail_min_slack": tail_stats["min_slack"],
+            "buffer_wip_tail_avg_slack": tail_stats["avg_slack"],
+            "buffer_wip_tail_slack_std": tail_stats["slack_std"],
+            "buffer_wip_tail_slack_q25": tail_stats["slack_q25"],
+            "buffer_wip_tail_negative_slack_sum": tail_stats[
+                "negative_slack_sum"
+            ],
         }
 
     def reset(self, seed: Optional[int] = None, options: Optional[dict] = None):
@@ -677,6 +694,10 @@ class HLGateEnv(gym.Env):
         )
         self.episode_tardiness, self.events_done = 0.0, 0
         self.agent_release_count = 0
+        self.release_stability_cost_total = 0.0
+        self.release_abs_start_time_deviation = 0.0
+        self.release_pair_flip_count = 0
+        self.release_machine_change_count = 0
         setattr(configs, "ll_eval_action_selection", "greedy")
         self.baseline_cadence = int(getattr(configs, "baseline_cadence", 1))
         self.baseline_event_cadence = self._effective_baseline_event_cadence(self.baseline_cadence)
@@ -695,8 +716,12 @@ class HLGateEnv(gym.Env):
             self.baseline_final_mk = 0.0
             self.baseline_release_count = 0
             self.baseline_event_td = []
+
+        # The first release compares against the episode's initial global TD,
+        # not zero. Later releases replace this checkpoint after each release.
+        initial_td = self.orch.get_total_tardiness_estimate(self.all_job_due_dates)
         self._last_release_event_idx = 0
-        self._last_release_td = 0.0
+        self._last_release_td = float(initial_td)
         self._prev_arrival_time = 0.0
         self.steps_since_last_release = 0
 
@@ -740,9 +765,11 @@ class HLGateEnv(gym.Env):
             
             # Accumulate info metrics
             for k in [
-                "reward_buffer_penalty", "reward_shaping_penalty", 
-                "reward_td_penalty", "reward_release_raw_penalty", 
-                "reward_td_terminal_penalty", "reward_stability_penalty", 
+                "reward_buffer_penalty", "reward_td_penalty",
+                "reward_stability_penalty",
+                "release_stability_cost", "release_abs_start_time_deviation",
+                "release_pair_flip_count", "release_machine_change_count",
+                "release_common_operation_count",
                 "reward_mk_penalty"
             ]:
                 if k in accumulated_info and k in info_auto:
@@ -754,7 +781,7 @@ class HLGateEnv(gym.Env):
                     accumulated_info[k] = info_auto[k]
                     
             if done:
-                for k in ["episode_tardiness", "episode_makespan", "release_count", "agent_final_td", "reward_stability_total_penalty"]:
+                for k in ["episode_tardiness", "episode_makespan", "release_count", "agent_final_td", "stability_cost_total"]:
                     if k in info_auto:
                         accumulated_info[k] = info_auto[k]
                         
@@ -765,30 +792,86 @@ class HLGateEnv(gym.Env):
         t_next = float(self.t_next)
         current_event_idx = int(self.events_done + 1)
         inter_arrival = float(t_event - self._prev_arrival_time)
-        forced_last_release = bool(current_event_idx >= self.event_horizon)
-        executed_action = 1 if forced_last_release else int(action)
+        lower_mode = self.hl_action_mode == "lower_methods"
+        executed_action = int(action)
+        if lower_mode:
+            if executed_action < HOLD_ACTION or executed_action >= HL_ACTION_DIM:
+                raise ValueError(f"high-level action must be one of 0, 1, 2, 3; got {action!r}")
+            forced_last_release = bool(
+                current_event_idx >= self.event_horizon and executed_action == HOLD_ACTION
+            )
+            if forced_last_release:
+                executed_action = HOLD_ACTION + 1
+            release = executed_action != HOLD_ACTION
+            lower_method = lower_method_for_action(executed_action)
+        else:
+            forced_last_release = bool(current_event_idx >= self.event_horizon)
+            executed_action = 1 if forced_last_release else executed_action
+            release = executed_action == 1
+            lower_method = None
         td_signal_source = self._resolve_td_signal_source()
         td_credit_mode = self._resolve_td_credit_mode()
-        td_step_coef = self._resolve_td_step_coef()
-        td_terminal_coef = self._resolve_td_terminal_coef()
+        td_coef = self._resolve_td_coef()
 
-        if int(executed_action) == 1:
-            self.orch.event_release_and_reschedule(t_event)
+        release_stability_metrics = {
+            "abs_start_time_deviation": 0.0,
+            "pair_flip_count": 0,
+            "machine_change_count": 0,
+            "common_operation_count": 0,
+        }
+        release_stability_cost = 0.0
+        if release:
+            before_plan_rows = [
+                dict(row) for row in getattr(self.orch, "_last_full_rows", [])
+            ]
+            release_with_lower_method(self.orch, t_event, lower_method=lower_method)
             self.release_count += 1
             self.agent_release_count += 1
             self.steps_since_last_release = 0
+            after_plan_rows = [
+                dict(row) for row in getattr(self.orch, "_last_full_rows", [])
+            ]
+            release_stability_metrics = compute_dynamic_stability_counts(
+                before_plan_rows,
+                after_plan_rows,
+                t_event,
+            )
+            release_stability_cost = compute_release_stability_cost(
+                release_stability_metrics
+            )
+            self.release_stability_cost_total = float(
+                getattr(self, "release_stability_cost_total", 0.0)
+            ) + release_stability_cost
+            self.release_abs_start_time_deviation = float(
+                getattr(self, "release_abs_start_time_deviation", 0.0)
+            ) + float(
+                release_stability_metrics["abs_start_time_deviation"]
+            )
+            self.release_pair_flip_count = int(
+                getattr(self, "release_pair_flip_count", 0)
+            ) + int(
+                release_stability_metrics["pair_flip_count"]
+            )
+            self.release_machine_change_count = int(
+                getattr(self, "release_machine_change_count", 0)
+            ) + int(
+                release_stability_metrics["machine_change_count"]
+            )
         else:
             self.orch.tick_without_release(t_event)
             self.steps_since_last_release += 1
         actual_td_now = float(self.orch.get_total_tardiness_estimate(self.all_job_due_dates))
 
-        # Common rewards (Buffer, Stability)
+        # Buffer and release-level schedule stability rewards.
         scale = self.time_scale
-        stability_mode = self._resolve_stability_mode()
-        stability_scale = float(getattr(configs, "hl_stability_scale", 0.0))
-        r_stab = 0.0
-        if stability_mode == "immediate_all":
-            r_stab = -stability_scale if int(executed_action) == 1 else 0.0
+        stability_reward_coef = float(
+            getattr(configs, "hl_stability_reward_coef", 0.01)
+        )
+        r_stab = (
+            -stability_reward_coef * release_stability_cost
+            if release
+            else 0.0
+        )
         total_neg_slack = 0.0
         for job_state in self.orch.buffer:
             due_abs = float(job_state.meta.get("due_date", t_event))
@@ -807,7 +890,6 @@ class HLGateEnv(gym.Env):
         r_td = 0.0
         r_mk = 0.0
         ep_mk = 0.0
-        r_stab_total = 0.0
         phi_before = 0.0
         phi_after = 0.0
         td_gap = 0.0
@@ -819,34 +901,44 @@ class HLGateEnv(gym.Env):
         baseline_td_delta = 0.0
         if done:
             while len(self.orch.buffer) > 0:
-                self.orch.event_release_and_reschedule(t_next)
+                before_flush = [dict(row) for row in self.orch._last_full_rows]
+                release_with_lower_method(self.orch, t_next, lower_method=lower_method, select_buffer=False)
                 self.release_count += 1
+                flush_metrics = compute_dynamic_stability_counts(
+                    before_flush, self.orch._last_full_rows, t_next)
+                flush_cost = compute_release_stability_cost(flush_metrics)
+                release_stability_cost += flush_cost
+                self.release_stability_cost_total += flush_cost
+                for key in release_stability_metrics:
+                    release_stability_metrics[key] += flush_metrics[key]
+                self.release_abs_start_time_deviation += flush_metrics["abs_start_time_deviation"]
+                self.release_pair_flip_count += flush_metrics["pair_flip_count"]
+                self.release_machine_change_count += flush_metrics["machine_change_count"]
+            r_stab = -stability_reward_coef * release_stability_cost
             
             final = self.orch.get_final_kpi_stats(self.all_job_due_dates)
             self.episode_tardiness = final["tardiness"]
+            # Settle against the completed plan, including terminal buffer flush.
+            actual_td_now = float(self.episode_tardiness)
+            baseline_step_td = float(self.baseline_final_td)
             ep_mk = final["makespan"]
             terminal_scale = max(scale, 1e-8)
             td_gap = float(self.episode_tardiness - self.baseline_final_td)
-            if td_credit_mode == "terminal_only":
+            if td_credit_mode == "terminal_only" and abs(td_coef) > 1e-12:
                 if td_signal_source == "baseline_gap_final":
-                    r_td = float((-(td_gap) / terminal_scale) * td_terminal_coef)
+                    r_td = float((-(td_gap) / terminal_scale) * td_coef)
                 elif td_signal_source == "agent_only":
-                    r_td = float((-(self.episode_tardiness) / terminal_scale) * td_terminal_coef)
+                    r_td = float((-(self.episode_tardiness) / terminal_scale) * td_coef)
             
             mk_norm = max(scale * float(self.event_horizon), scale)
             mk_ratio = (ep_mk / mk_norm)
             r_mk_raw = -(((mk_ratio + 1.0) ** 2) - 1.0) * float(getattr(configs, "hl_mk_reward_coef", 0.0))
             r_mk = float(r_mk_raw)
-            if stability_mode in ("immediate_all_terminal", "free_threshold_terminal", "free_threshold_distributed"):
-                r_stab_total = self._compute_total_stability_penalty(self.agent_release_count)
-                if stability_mode in ("immediate_all_terminal", "free_threshold_terminal"):
-                    r_stab = float(r_stab_total)
         else:
             self._advance_to_next_arrival()
         self._prev_arrival_time = t_event
 
-        r_shape = 0.0
-        if int(executed_action) == 1 and td_credit_mode in ("step_only", "redistribute") and abs(td_step_coef) > 1e-12:
+        if (release or done) and td_credit_mode == "step_only" and abs(td_coef) > 1e-12:
             agent_td_delta = float(actual_td_now - self._last_release_td)
             baseline_td_delta = float(baseline_step_td - prev_baseline_td)
             if td_signal_source == "agent_only":
@@ -855,12 +947,10 @@ class HLGateEnv(gym.Env):
                 td_signal_value = float(agent_td_delta - baseline_td_delta)
             else:
                 td_signal_value = 0.0
-            r_shape = float((-(td_signal_value) / scale) * td_step_coef)
-            if r_shape > 0.0:
-                r_shape = 0.0
+            r_td = float((-(td_signal_value) / scale) * td_coef)
             self._last_release_event_idx = int(current_event_idx)
             self._last_release_td = float(actual_td_now)
-            if bool(getattr(configs, "debug_reward_trace", False)) and r_shape > float(getattr(configs, "debug_reward_positive_threshold", 0.5)):
+            if bool(getattr(configs, "debug_reward_trace", False)) and r_td > float(getattr(configs, "debug_reward_positive_threshold", 0.5)):
                 print(
                     "[REWARD+]"
                     f" seed={self.instance_seed}"
@@ -873,14 +963,9 @@ class HLGateEnv(gym.Env):
                     f" base_prev_td={prev_baseline_td:.2f}"
                     f" base_now_td={baseline_step_td:.2f}"
                     f" base_delta={baseline_td_delta:.2f}"
-                    f" r_shape={r_shape:.4f}"
+                    f" r_td={r_td:.4f}"
                 )
-        elif done and td_signal_source == "agent_only" and td_credit_mode in ("step_only", "redistribute") and abs(td_step_coef) > 1e-12:
-            agent_td_delta = float(self.episode_tardiness - self._last_release_td)
-            r_shape = float((-(agent_td_delta) / scale) * td_step_coef)
-            if r_shape > 0.0:
-                r_shape = 0.0
-        reward = r_stab + r_buf + r_shape + r_td + r_mk
+        reward = r_stab + r_buf + r_td + r_mk
 
         info = {
             "event_id": current_event_idx,
@@ -889,6 +974,7 @@ class HLGateEnv(gym.Env):
             "forced_last_release": bool(forced_last_release),
             "requested_action": int(action),
             "executed_action": int(executed_action),
+            "lower_method": lower_method,
             "actual_td": actual_td_now,
             "baseline_td": float(self.baseline_final_td),
             "baseline_event_td": float(baseline_step_td),
@@ -896,12 +982,24 @@ class HLGateEnv(gym.Env):
             "episode_makespan": ep_mk,
             "release_count": self.release_count, 
             "reward_buffer_penalty": r_buf, 
-            "reward_shaping_penalty": r_shape,
             "reward_td_penalty": r_td,
-            "reward_release_raw_penalty": r_shape,
-            "reward_td_terminal_penalty": r_td,
-            "reward_stability_penalty": r_stab, 
-            "reward_stability_total_penalty": float(r_stab_total),
+            "reward_stability_penalty": r_stab,
+            "release_stability_cost": float(release_stability_cost),
+            "release_abs_start_time_deviation": float(
+                release_stability_metrics["abs_start_time_deviation"]
+            ),
+            "release_pair_flip_count": int(
+                release_stability_metrics["pair_flip_count"]
+            ),
+            "release_machine_change_count": int(
+                release_stability_metrics["machine_change_count"]
+            ),
+            "release_common_operation_count": int(
+                release_stability_metrics["common_operation_count"]
+            ),
+            "stability_cost_total": float(
+                getattr(self, "release_stability_cost_total", 0.0)
+            ),
             "reward_mk_penalty": r_mk,
             "phi_before": float(phi_before),
             "phi_after": float(phi_after),

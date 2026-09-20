@@ -445,8 +445,8 @@ def run_event_driven_ortools_cadence(
         "Raw_Buffer_Count", "Raw_Avg_Load", "Raw_Min_Load", "Raw_Max_Load", "Raw_Load_Std",
         "Raw_Weighted_Idle", "Raw_Unweighted_Idle",
         "Raw_Buffer_NegSlack_Ratio", "Raw_Buf_Min_Slack", "Raw_Buf_Avg_Slack", "Raw_Buf_Slack_Std", "Raw_Buf_Slack_Q25",
-        "Raw_WIP_Job_Count", "Raw_WIP_Tardy_Ratio", "Raw_WIP_Min_Slack", "Raw_WIP_Avg_Slack", "Raw_WIP_Slack_Std",
-        "Raw_WIP_Planned_TD", "Raw_WIP_Total_Rem_Work",
+        "Raw_WIP_Job_Count", "Raw_WIP_Job_Tardy_Ratio", "Raw_WIP_Job_Min_Slack", "Raw_WIP_Job_Avg_Slack", "Raw_WIP_Job_Slack_Std",
+        "Raw_WIP_Job_Planned_TD", "Raw_WIP_Total_Rem_Work", "Raw_WIP_OP_Count",
         "Baseline_Step_TD", "Baseline_Prev_Release_Event_ID", "Baseline_Prev_Release_TD", "Baseline_TD_Delta",
         "Agent_Prev_Release_Event_ID", "Agent_Prev_Release_TD", "Agent_TD_Delta",
         "Actual_TD",
@@ -456,13 +456,13 @@ def run_event_driven_ortools_cadence(
     ]
     obs_headers = [
         "Event_ID", "Time", "Inter_Arrival", "Action", "Action_Str",
-        "Log_Buffer_Count", "Norm_Avg_Load", "Norm_Min_Load", "Norm_Load_Range", "Norm_Load_Std",
-        "Norm_Weighted_Idle", "Norm_Unweighted_Idle",
+        "Log_Buffer_Count",
         "Buffer_NegSlack_Ratio", "Norm_Buf_Min_Slack", "Norm_Buf_Avg_Slack", "Norm_Buf_Slack_Std", "Norm_Buf_Slack_Q25",
-        "WIP_Job_Count", "WIP_Tardy_Ratio", "Norm_WIP_Min_Slack", "Norm_WIP_Avg_Slack", "Norm_WIP_Slack_Std",
-        "Clipped_Planned_TD_Ratio", "Avg_WIP_Slack_Per_Job",
-        "Scaled_Inter_Arrival", "Log_Steps_Since_Last_Release", "Release_Rate_So_Far",
-        "Buffer_Demand_Max_Share", "Buffer_WIP_Load_Overlap", "Is_Last_Step",
+        "Buffer_Demand_Max_Share", "Buffer_WIP_Load_Overlap",
+        "WIP_Job_Count", "WIP_OP_Count", "WIP_Job_Tardy_Ratio", "Norm_WIP_Job_Min_Slack", "Norm_WIP_Job_Avg_Slack", "Norm_WIP_Job_Slack_Std",
+        "Clipped_WIP_Job_Planned_TD_Ratio", "Norm_WIP_Total_Remaining_Work",
+        "Norm_Avg_Load", "Norm_Min_Load", "Norm_Load_Std", "Norm_Load_Range", "Norm_Weighted_Idle", "Norm_Unweighted_Idle",
+        "Scaled_Inter_Arrival", "Log_Steps_Since_Last_Release", "Release_Rate_So_Far", "Is_Last_Step",
         "Baseline_Step_TD", "Baseline_Prev_Release_Event_ID", "Baseline_Prev_Release_TD", "Baseline_TD_Delta",
         "Agent_Prev_Release_Event_ID", "Agent_Prev_Release_TD", "Agent_TD_Delta",
         "Actual_TD",
@@ -470,7 +470,7 @@ def run_event_driven_ortools_cadence(
         "Phi_Before", "Phi_After", "Agent_Final_TD", "TD_Gap_vs_Baseline_Cadence",
         "Final_Makespan", "Final_Tardiness", "Release_Count",
     ]
-    obs_csv_order = [0, 1, 2, 15, 10, 3, 17, 4, 5, 6, 12, 23, 14, 9, 7, 8, 13, 11, 16, 18, 19, 20, 21, 22, 24]
+    obs_csv_order = [0, 1, 2, 3, 4, 5, 8, 9, 14, 17, 12, 10, 11, 13, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
     raw_csv_writer.writerow(raw_headers)
     obs_csv_writer.writerow(obs_headers)
     ort_csv_writer.writerow([
@@ -512,7 +512,7 @@ def run_event_driven_ortools_cadence(
             np.std(b_slacks),
             np.percentile(b_slacks, 25),
         ) if orchestrator.buffer else (0.0, 0.0, 0.0, 0.0, 0.0)
-        wip = orchestrator.get_wip_stats(t_now)
+        wip = orchestrator.get_wip_job_stats(t_now)
         mft = np.asarray(orchestrator.machine_free_time, dtype=float)
         rem = np.maximum(0.0, mft - t_now)
         mx_l = np.max(rem)
@@ -531,13 +531,14 @@ def run_event_driven_ortools_cadence(
             b_stats[2],
             b_stats[3],
             b_stats[4],
-            wip["wip_count"],
-            wip["wip_tardy_ratio"],
-            wip["wip_min_slack"],
-            wip["wip_avg_slack"],
-            wip["wip_slack_std"],
-            wip["planned_td"],
-            wip["total_rem_work"],
+            wip["wip_job_count"],
+            wip["wip_job_tardy_ratio"],
+            wip["wip_job_min_slack"],
+            wip["wip_job_avg_slack"],
+            wip["wip_job_slack_std"],
+            wip["wip_job_planned_td"],
+            wip["wip_total_remaining_work"],
+            wip["wip_op_count"],
         ]
 
     def save_details(t_marker: float, seq: int, label: str = ""):
@@ -760,13 +761,14 @@ def run_event_driven_ortools_cadence(
             "slack_q25": raw_s[11],
         }
         w_dict = {
-            "wip_count": raw_s[12],
-            "wip_tardy_ratio": raw_s[13],
-            "wip_min_slack": raw_s[14],
-            "wip_avg_slack": raw_s[15],
-            "wip_slack_std": raw_s[16],
-            "planned_td": raw_s[17],
-            "total_rem_work": raw_s[18],
+            "wip_job_count": raw_s[12],
+            "wip_job_tardy_ratio": raw_s[13],
+            "wip_job_min_slack": raw_s[14],
+            "wip_job_avg_slack": raw_s[15],
+            "wip_job_slack_std": raw_s[16],
+            "wip_job_planned_td": raw_s[17],
+            "wip_total_remaining_work": raw_s[18],
+            "wip_op_count": raw_s[19],
         }
         obs = calculate_hl_gate_state(
             len(orch.buffer),
@@ -779,6 +781,7 @@ def run_event_driven_ortools_cadence(
             raw_s[6],
             b_dict,
             w_dict,
+            wip_op_count=raw_s[19],
             inter_arrival_scaled=(float(inter_arrival) / float(reward_scale)) if reward_scale > 0 else 0.0,
             steps_since_last_release=steps_since_last_release,
             release_count_so_far=release_count,
@@ -888,10 +891,10 @@ def run_event_driven_ortools_cadence(
     for row in pending_obs_rows:
         obs_csv_writer.writerow(row)
 
-    raw_summary = ["END", f"{t_now:.2f}", "", "", "SUMMARY"] + [""] * 18 + [
+    raw_summary = ["END", f"{t_now:.2f}", "", "", "SUMMARY"] + [""] * 19 + [
         f"{total_td:.2f}", "", "", "", "", "", "", "", "", "", f"{final_mk:.2f}", f"{total_td:.2f}", release_count
     ]
-    obs_summary = ["END", f"{t_now:.2f}", "", "", "SUMMARY"] + [""] * 18 + [
+    obs_summary = ["END", f"{t_now:.2f}", "", "", "SUMMARY"] + [""] * 19 + [
         f"{total_td:.2f}", "", "", "", "", "", "", "", "", "", f"{final_mk:.2f}", f"{total_td:.2f}", release_count
     ]
     raw_csv_writer.writerow(raw_summary)

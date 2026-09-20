@@ -249,6 +249,37 @@ class GlobalTimelineOrchestrator:
         self.last_batch_manifest = None
         self.last_batch_rows = []
 
+    def current_plan_makespan(self, t_now: Optional[float] = None) -> float:
+        """Return the absolute makespan of the current plan before new jobs."""
+        reference_now = self.t if t_now is None else float(t_now)
+        values = [reference_now]
+        machine_free = np.asarray(self.machine_free_time, dtype=float).reshape(-1)
+        if machine_free.size:
+            values.append(float(np.nanmax(machine_free)))
+        values.extend(float(row["end"]) for row in self._last_full_rows)
+        return max(values)
+
+    def _makespan_reference_time(
+        self,
+        t_now: Optional[float],
+        ratio: float,
+    ) -> float:
+        reference_now = self.t if t_now is None else float(t_now)
+        ratio = max(0.0, float(ratio))
+        return max(reference_now, self.current_plan_makespan(reference_now) * ratio)
+
+    def tail_slack_reference_time(self, t_now: Optional[float] = None) -> float:
+        """Return the reference used by tail-slack state and rule triggers."""
+        ratio = float(getattr(configs, "hl_tail_slack_makespan_ratio", 0.75))
+        return self._makespan_reference_time(t_now, ratio)
+
+    def append_anchor_reference_time(self, t_now: Optional[float] = None) -> float:
+        """Return the APP-only anchor, falling back to the tail-slack ratio."""
+        ratio = getattr(configs, "hl_append_anchor_makespan_ratio", None)
+        if ratio is None:
+            ratio = getattr(configs, "hl_tail_slack_makespan_ratio", 0.75)
+        return self._makespan_reference_time(t_now, float(ratio))
+
     def _extend_global_rows_dedup(self, rows: List[Dict]):
         for r in rows:
             k = (int(r["job"]), int(r["op"]), int(r["machine"]), float(r["start"]), float(r["end"]))
@@ -460,7 +491,93 @@ class GlobalTimelineOrchestrator:
         sub_tardiness = float(env.accumulated_tardiness[best_k])
         return rows, best_k
 
-    def event_release_and_reschedule(self, t_e: float, event_id: Optional[int] = None) -> Dict:
+    def event_release_and_reschedule(self, t_e: float, event_id: Optional[int] = None,
+                                     *, lower_method: Optional[str] = None,
+                                     select_buffer: bool = True) -> Dict:
+        """Solve a dynamic snapshot; all input and output times are absolute.
+
+        Explicit PPO modes require a loaded PPO scheduler. The legacy default
+        continues to support the configured heuristic scheduler as well.
+        """
+        method = "legacy" if lower_method is None else lower_method
+        if method not in {"legacy", "ppo_reschedule", "greedy_insertion", "ppo_append"}:
+            raise ValueError(f"Unknown lower scheduling method: {method}")
+        if not np.isfinite(t_e) or float(t_e) < self.t:
+            raise ValueError("Release time must be finite and cannot go backwards")
+        if method in {"ppo_reschedule", "ppo_append"} and (self.method != "PPO" or self._ppo is None):
+            raise ValueError(f"{method} requires scheduler_type=PPO and a PPO policy")
+        old_ids = {int(j.job_id) for j in self._last_jobs_snapshot}
+        historical_ids = {int(r["job"]) for r in self._last_full_rows}
+        new_ids = [int(j.job_id) for j in self.buffer]
+        if len(set(new_ids)) != len(new_ids) or set(new_ids) & (old_ids | historical_ids):
+            raise ValueError("Buffer job IDs must be unique and distinct from scheduled jobs")
+        if any(not j.operations for j in self.buffer):
+            raise ValueError("A released job must contain at least one operation")
+        # A failed solve must not consume the buffer or commit partial history.
+        fields = ("t", "current_event_id", "_release_count", "buffer", "machine_free_time",
+                  "_global_rows", "_global_row_keys", "_job_history_finishes",
+                  "_last_full_rows", "_last_jobs_snapshot", "last_batch_manifest",
+                  "last_batch_rows", "_committed_jobs", "_last_batch_timings")
+        saved = {key: copy.deepcopy(getattr(self, key)) for key in fields if hasattr(self, key)}
+        before = copy.deepcopy(self._last_full_rows)
+        try:
+            selected = list(self.buffer)
+            if select_buffer and method in {"greedy_insertion", "ppo_append"}:
+                from model.hl_gate_state import compute_buffer_slack_stats
+                selection_scope = str(
+                    getattr(configs, "greedy_selection_reference", "tail")
+                ).strip().lower()
+                if method == "greedy_insertion" and selection_scope == "ordinary":
+                    reference = float(t_e)
+                elif method == "ppo_append":
+                    reference = self.append_anchor_reference_time(t_e)
+                else:
+                    reference = self.tail_slack_reference_time(t_e)
+                ranked = [(compute_buffer_slack_stats([job], reference_time=reference)["avg_slack"], job)
+                          for job in selected]
+                ranked.sort(key=lambda item: item[0])
+                if method == "greedy_insertion":
+                    selected = [job for slack, job in ranked if slack < 0.0][:5]
+                else:
+                    selected = [job for slack, job in ranked if slack >= 0.0]
+            selected_ids = {int(job.job_id) for job in selected}
+            retained = [job for job in self.buffer if int(job.job_id) not in selected_ids]
+            self.buffer = list(selected)
+            jobs = list(self._last_jobs_snapshot) + selected
+            if method in {"legacy", "ppo_reschedule"}:
+                result = self._event_full_reschedule(t_e, event_id)
+            else:
+                result = self._event_preserve_schedule(t_e, event_id, method)
+            from lower_schedule_validation import validate_schedule
+            fixed_before = None
+            if method == "ppo_append" and self.last_batch_manifest is not None:
+                fixed_before = self.last_batch_manifest.get("append_floor_abs")
+            validate_schedule(
+                self._last_full_rows,
+                jobs,
+                self.M,
+                before,
+                float(t_e),
+                method,
+                fixed_before=fixed_before,
+            )
+            self.buffer.extend(retained)
+            result["released_job_ids"] = [int(job.job_id) for job in selected]
+            result["retained_job_ids"] = [int(job.job_id) for job in retained]
+            if lower_method is not None:
+                result["lower_method"] = method
+            if lower_method is not None and self.last_batch_manifest is not None:
+                self.last_batch_manifest["lower_method"] = method
+            return result
+        except Exception:
+            for key in fields:
+                if key in saved:
+                    setattr(self, key, saved[key])
+                elif hasattr(self, key):
+                    delattr(self, key)
+            raise
+
+    def _event_full_reschedule(self, t_e: float, event_id: Optional[int] = None) -> Dict:
         self.t = float(t_e)
         self.current_event_id = event_id
         self._release_count += 1 # [NEW] Incremental release count
@@ -477,31 +594,120 @@ class GlobalTimelineOrchestrator:
         buffer_jobs = list(self.buffer); self.buffer.clear()
         self._last_jobs_snapshot.extend(buffer_jobs)
 
-        # 2. Filter and Slice for the current PPO Batch
+        jobs_new = self._slice_unstarted_jobs(self._last_jobs_snapshot, self._last_full_rows)
+        if not jobs_new:
+            self.last_batch_manifest = None
+            self.last_batch_rows = []
+            self._committed_jobs = []
+            self._prune_finished_jobs()
+            return {"event": "tick", "t": self.t}
+
+        rows, env, best_k, K = self._solve_residual_jobs(jobs_new, event_id)
+        self.last_batch_rows = [dict(r) for r in rows]
+
+        self.machine_free_time = env.true_mch_free_time[best_k].astype(float).copy()
+        f_dict = {(int(r["job"]), int(r["op"])): r for r in self._last_full_rows}
+        committed_job_ids = {js.job_id for js in jobs_new}
+        to_del = [k for k, r in f_dict.items() if k[0] in committed_job_ids and float(r["start"]) >= self.t]
+        for k in to_del:
+            del f_dict[k]
+        for r in rows:
+            f_dict[(int(r["job"]), int(r["op"]))] = r
+        self._last_full_rows = sorted(f_dict.values(), key=lambda x: (x["job"], x["op"]))
+        self._prune_finished_jobs()
+        return {
+            "event": "batch_finalized", "t": self.t, "rows": rows,
+            "jobs_count": len(jobs_new), "operations_count": len(rows), "K": K,
+            "sub_makespan": float(env.true_mch_free_time[best_k].max()),
+            "sub_tardiness": float(env.accumulated_tardiness[best_k]),
+        }
+
+    def _slice_unstarted_jobs(self, jobs, plan):
+        """Slice suffixes while retaining global job and operation identities."""
         by_j = {}
-        for r in self._last_full_rows: by_j.setdefault(int(r["job"]), []).append(r)
+        for r in plan: by_j.setdefault(int(r["job"]), []).append(r)
         
         jobs_new = []
-        for js in self._last_jobs_snapshot:
+        for js in jobs:
             jid = int(js.job_id); rows = by_j.get(jid, [])
-            started = [r for r in rows if float(r["start"]) < self.t]
-            total_ops = int(js.meta.get("total_ops", len(js.operations)))
+            base_offset = int(js.meta.get("op_offset", 0))
+            started = [r for r in rows if int(r["op"]) >= base_offset and float(r["start"]) < self.t]
+            total_ops = len(js.operations)
             
             if len(started) < total_ops:
                 # Optimized replacement for deepcopy
                 js_b = JobSpec(job_id=js.job_id, operations=js.operations[len(started):], meta=js.meta.copy())
-                js_b.meta["op_offset"] = len(started)
+                js_b.meta["op_offset"] = base_offset + len(started)
                 
-                inprog = [r for r in rows if float(r["start"]) <= self.t < float(r["end"])]
-                js_b.meta["ready_at"] = float(inprog[0]["end"]) if inprog else max(float(js.meta.get("t_arrive", 0.0)), self.t)
+                inprog = [r for r in rows if float(r["start"]) < self.t < float(r["end"])]
+                js_b.meta["ready_at"] = max(
+                    float(inprog[0]["end"]) if inprog else self.t,
+                    float(js.meta.get("t_arrive", 0.0)), float(js.meta.get("ready_at", self.t)))
                 jobs_new.append(js_b)
-        
-        if not jobs_new:
-            self.last_batch_manifest = None
-            self.last_batch_rows = []
-            return {"event": "tick", "t": self.t}
-        
+        return jobs_new
+
+    def _slice_jobs_from_anchor(self, jobs, plan, anchor):
+        """Return old-job suffixes that are allowed to move after ``anchor``.
+
+        The prefix of each job remains in the committed schedule. The suffix
+        keeps global operation IDs through ``op_offset`` and receives a ready
+        time that accounts for both the fixed prefix and the APP anchor.
+        """
+        anchor = float(anchor)
+        by_job = {}
+        for row in plan:
+            by_job.setdefault(int(row["job"]), []).append(row)
+
+        residual = []
+        for job in jobs:
+            rows = sorted(by_job.get(int(job.job_id), []), key=lambda r: int(r["op"]))
+            if not rows:
+                continue
+
+            meta = job.meta.copy()
+            base_offset = int(meta.get("op_offset", 0))
+            total_ops = int(meta.get("total_ops", base_offset + len(job.operations)))
+            scheduled_ops = {int(row["op"]) for row in rows}
+            future_rows = [row for row in rows if float(row["start"]) >= anchor - 1e-9]
+            if future_rows:
+                first_global = min(int(row["op"]) for row in future_rows)
+            else:
+                missing = [op_id for op_id in range(base_offset, base_offset + len(job.operations))
+                           if op_id not in scheduled_ops]
+                if not missing:
+                    continue
+                first_global = min(missing)
+
+            local_start = first_global - base_offset
+            if local_start < 0 or local_start >= len(job.operations):
+                raise ValueError(
+                    f"Cannot slice job {job.job_id} at global operation {first_global}"
+                )
+
+            prefix_rows = [row for row in rows if int(row["op"]) < first_global]
+            prefix_end = max((float(row["end"]) for row in prefix_rows), default=self.t)
+            meta["op_offset"] = int(first_global)
+            meta["total_ops"] = max(total_ops, first_global + len(job.operations) - local_start)
+            meta["ready_at"] = max(
+                anchor,
+                self.t,
+                float(meta.get("t_arrive", self.t)),
+                float(meta.get("ready_at", self.t)),
+                prefix_end,
+            )
+            residual.append(JobSpec(
+                job_id=job.job_id,
+                operations=job.operations[local_start:],
+                meta=meta,
+            ))
+        return residual
+
+    def _solve_residual_jobs(self, jobs_new, event_id=None, *, append=False, fixed_rows=None):
+        """Shared PPO adapter: relative state due dates, absolute true times."""
         K = int(getattr(configs, "ll_rollout_k", 1))
+        if K < 1:
+            raise ValueError("ll_rollout_k must be positive")
+        fixed_rows = [] if fixed_rows is None else [dict(row) for row in fixed_rows]
         jl, pt = self._build_batch(jobs_new)
         jl_duplicated = jl * K
         pt_duplicated = pt * K
@@ -544,7 +750,20 @@ class GlobalTimelineOrchestrator:
             initial_true_candidate_free_time_list=initial_ready_abs,
             time_origin_list=[self.t] * K,
         )
-        if bool(getattr(configs, "enable_gap_insertion", False)):
+        if append:
+            # APP keeps the prefix before its anchor fixed and reschedules the
+            # residual old suffixes together with new jobs using PPO.
+            env.enable_gap_insertion = True
+            fixed_intervals_single = [[] for _ in range(self.M)]
+            for old_row in fixed_rows:
+                start = float(old_row["start"])
+                end = float(old_row["end"])
+                if end <= self.t:
+                    continue
+                fixed_intervals_single[int(old_row["machine"])].append((start, end))
+            fixed_intervals = [copy.deepcopy(fixed_intervals_single) for _ in range(K)]
+            env.set_fixed_machine_intervals(fixed_intervals, base_time=[self.t] * K)
+        elif bool(getattr(configs, "enable_gap_insertion", False)):
             fixed_intervals_single = [[] for _ in range(self.M)]
             for r in self._global_rows:
                 if float(r["start"]) < self.t < float(r["end"]):
@@ -552,35 +771,135 @@ class GlobalTimelineOrchestrator:
             fixed_intervals = [copy.deepcopy(fixed_intervals_single) for _ in range(K)]
             env.set_fixed_machine_intervals(fixed_intervals, base_time=[self.t] * K)
         self._committed_jobs = jobs_new; rows, best_k = self.solve_current_batch_static(env, env.rebuild_state_from_current())
-        self.last_batch_rows = [dict(r) for r in rows]
-        
-        # Finalize
-        self.machine_free_time = env.true_mch_free_time[best_k].astype(float).copy()
-        f_dict = {(int(r["job"]), int(r["op"])): r for r in self._last_full_rows}
-        committed_job_ids = {js.job_id for js in jobs_new}
-        to_del = [k for k, r in f_dict.items() if k[0] in committed_job_ids and float(r["start"]) >= self.t]
-        for k in to_del: del f_dict[k]
-        for r in rows: f_dict[(int(r["job"]), int(r["op"]))] = r
-        self._last_full_rows = sorted(list(f_dict.values()), key=lambda x: (x["job"], x["op"]))
-        
+        return rows, env, best_k, K
+
+    def _prune_finished_jobs(self):
         fins = set()
         for jid in {js.job_id for js in self._last_jobs_snapshot}:
             j_rows = [r for r in self._last_full_rows if int(r["job"]) == jid]
             if j_rows and max(float(r["end"]) for r in j_rows) <= self.t: fins.add(jid)
         self._last_jobs_snapshot = [js for js in self._last_jobs_snapshot if js.job_id not in fins]
         
-        sub_makespan = float(env.true_mch_free_time[best_k].max())
-        sub_tardiness = float(env.accumulated_tardiness[best_k])
-        return {
-            "event": "batch_finalized",
-            "t": self.t,
-            "rows": rows,
-            "jobs_count": len(jobs_new),
-            "operations_count": len(rows),
-            "K": K,
-            "sub_makespan": sub_makespan,
-            "sub_tardiness": sub_tardiness,
-        }
+    def _event_preserve_schedule(self, t_e, event_id, method):
+        self.t = float(t_e)
+        self.current_event_id = event_id
+        self._release_count += 1
+        self._extend_global_rows_dedup([dict(r) for r in self._last_full_rows if float(r["start"]) < self.t])
+        old_jobs = list(self._last_jobs_snapshot)
+        new_jobs = [JobSpec(j.job_id, j.operations, dict(j.meta)) for j in self.buffer]
+        append_floor = self.append_anchor_reference_time(t_e) if method == "ppo_append" else None
+        fixed_prefix_rows = []
+        replan_jobs = list(new_jobs)
+        if append_floor is not None:
+            fixed_prefix_rows = [
+                dict(row) for row in self._last_full_rows
+                if float(row["start"]) < append_floor
+            ]
+            replan_jobs = self._slice_jobs_from_anchor(
+                old_jobs, self._last_full_rows, append_floor
+            ) + new_jobs
+        for job in replan_jobs:
+            ready_at = max(
+                self.t,
+                float(job.meta.get("t_arrive", self.t)),
+                float(job.meta.get("ready_at", self.t)),
+            )
+            if append_floor is not None:
+                ready_at = max(ready_at, append_floor)
+            job.meta["ready_at"] = ready_at
+        self.machine_free_time = np.full(self.M, self.t, dtype=float)
+        rows_for_machine_state = fixed_prefix_rows if append_floor is not None else self._last_full_rows
+        for row in rows_for_machine_state:
+            m = int(row["machine"])
+            self.machine_free_time[m] = max(self.machine_free_time[m], float(row["end"]))
+        if not new_jobs:
+            self.last_batch_manifest = None
+            self.last_batch_rows = []
+            self._committed_jobs = []
+            self._prune_finished_jobs()
+            return {"event": "tick", "t": self.t}
+        if method == "ppo_append":
+            rows, env, best_k, K = self._solve_residual_jobs(
+                replan_jobs,
+                event_id,
+                append=True,
+                fixed_rows=fixed_prefix_rows,
+            )
+            if self.last_batch_manifest is not None:
+                self.last_batch_manifest["append_floor_abs"] = float(append_floor)
+                self.last_batch_manifest["append_anchor_reschedule"] = True
+                self.last_batch_manifest["append_partial_reschedule"] = True
+                self.last_batch_manifest["append_fixed_prefix_row_count"] = int(len(fixed_prefix_rows))
+                old_job_ids = {int(job.job_id) for job in old_jobs}
+                self.last_batch_manifest["append_rescheduled_old_job_ids"] = [
+                    int(job.job_id) for job in replan_jobs
+                    if int(job.job_id) in old_job_ids
+                ]
+            self._last_full_rows = sorted(
+                fixed_prefix_rows + rows,
+                key=lambda r: (r["job"], r["op"]),
+            )
+            self.machine_free_time = env.true_mch_free_time[best_k].astype(float).copy()
+        else:
+            from greedy_insertion import greedy_insert
+            import time
+            active_ids = {int(j.job_id) for j in old_jobs}
+            active_rows = [r for r in self._last_full_rows if int(r["job"]) in active_ids]
+            history = [r for r in self._last_full_rows if int(r["job"]) not in active_ids]
+            self._committed_jobs = self._slice_unstarted_jobs(old_jobs + new_jobs, active_rows)
+            self.machine_free_time = np.full(self.M, self.t, dtype=float)
+            for row in active_rows:
+                if float(row["start"]) < self.t < float(row["end"]):
+                    m = int(row["machine"])
+                    self.machine_free_time[m] = max(self.machine_free_time[m], float(row["end"]))
+            jl, pt = self._build_batch(self._committed_jobs)
+            due = [float(j.meta.get("due_date", 0.0)) for j in self._committed_jobs]
+            self.last_batch_manifest = self._build_last_batch_manifest(
+                jobs_new=self._committed_jobs, batch_time=self.t,
+                pt_scale=(float(configs.low) + float(configs.high)) / 2,
+                jl=jl, pt=pt, due_dates_state_abs=[d - self.t for d in due],
+                due_dates_abs=due, event_id=event_id)
+            self.last_batch_manifest.update(
+                old_job_ids=[j.job_id for j in old_jobs], new_job_ids=[j.job_id for j in new_jobs],
+                old_backbone_rows=copy.deepcopy(active_rows))
+            started = time.perf_counter()
+            planned = greedy_insert(
+                active_rows,
+                old_jobs,
+                new_jobs,
+                self.t,
+                self.M,
+                variant=getattr(configs, "greedy_variant", "baseline"),
+                repair_time_budget_sec=getattr(
+                    configs, "greedy_repair_time_budget_sec", None
+                ),
+                repair_max_candidates=getattr(
+                    configs, "greedy_repair_max_candidates", None
+                ),
+                repair_passes=getattr(configs, "greedy_repair_passes", 2),
+            )
+            self._last_batch_timings = {"t_greedy": time.perf_counter() - started}
+            self._last_full_rows = sorted(history + planned, key=lambda r: (r["job"], r["op"]))
+            rows = [dict(r) for r in planned if float(r["start"]) >= self.t]
+            self.machine_free_time = np.full(self.M, self.t, dtype=float)
+            for row in self._last_full_rows:
+                m = int(row["machine"])
+                self.machine_free_time[m] = max(self.machine_free_time[m], float(row["end"]))
+            K = 1
+        self.buffer.clear()
+        self._last_jobs_snapshot.extend(new_jobs)
+        self.last_batch_rows = [dict(r) for r in rows]
+        finish = {}
+        for row in self._last_full_rows:
+            jid = int(row["job"])
+            finish[jid] = max(finish.get(jid, 0.0), float(row["end"]))
+        td = sum(max(0.0, finish[int(j.job_id)] - float(j.meta.get("due_date", 0.0)))
+                 for j in old_jobs + new_jobs)
+        self._prune_finished_jobs()
+        return {"event": "batch_finalized", "t": self.t, "rows": rows,
+                "jobs_count": len(self._committed_jobs),
+                "operations_count": len(rows), "K": K,
+                "sub_makespan": float(self.machine_free_time.max()), "sub_tardiness": float(td)}
 
     def tick_without_release(self, t_e: float) -> Dict:
         self.t = float(t_e)
@@ -636,47 +955,55 @@ class GlobalTimelineOrchestrator:
     def compute_unweighted_idle(self, t_now: float, horizon: float) -> float:
         return self.compute_idle_stats(t_now, horizon)[1]
 
-    def get_wip_stats(self, t_now: float) -> Dict[str, float]:
-        slacks, n_tardy, n_act, p_td, total_rem_w = [], 0, 0, 0.0, 0.0
+    def get_wip_job_stats(self, t_now: float) -> Dict[str, float]:
+        """Return job-level WIP stats and all scheduled future work.
+
+        A job is WIP when it has at least one current schedule row with
+        ``start > t_now``. This includes future operations of jobs that have
+        already started, while buffer jobs and completed jobs are excluded.
+        All WIP work and slack values use the future rows for that job.
+        """
+        def row_work(row):
+            duration = row.get("duration")
+            if duration is None:
+                duration = float(row["end"]) - float(row["start"])
+            return max(0.0, float(duration))
+
+        future_rows = [
+            r for r in self._last_full_rows
+            if float(r["start"]) > float(t_now) and float(r["end"]) > float(t_now)
+        ]
+        total_rem_w = sum(row_work(r) for r in future_rows)
+        slacks, n_tardy, n_wip_jobs, p_td = [], 0, 0, 0.0
         if not self._last_jobs_snapshot:
             return {
-                "wip_min_slack": 0.0,
-                "wip_avg_slack": 0.0,
-                "wip_tardy_ratio": 0.0,
-                "planned_td": 0.0,
-                "total_rem_work": 0.0,
-                "wip_slack_std": 0.0,
-                "wip_count": 0,
+                "wip_job_min_slack": 0.0,
+                "wip_job_avg_slack": 0.0,
+                "wip_job_tardy_ratio": 0.0,
+                "wip_job_planned_td": 0.0,
+                "wip_total_remaining_work": total_rem_w,
+                "wip_job_slack_std": 0.0,
+                "wip_job_count": 0,
+                "wip_op_count": len(future_rows),
             }
         
         job_rows = {}
         for r in self._last_full_rows: job_rows.setdefault(int(r["job"]), []).append(r)
+        future_job_rows = {}
+        for r in future_rows: future_job_rows.setdefault(int(r["job"]), []).append(r)
         
         for js in self._last_jobs_snapshot:
-            jid = int(js.job_id); rows = job_rows.get(jid, [])
-            if not rows: # New buffer jobs
-                n_act += 1; rem_w = 0.0
-                for op in js.operations:
-                    rem_w += float(op.avg_proc_time)
-                total_rem_w += rem_w
-                due = float(js.meta.get("due_date", 0.0))
-                slacks.append(due - (t_now + rem_w))
+            jid = int(js.job_id)
+            rows = job_rows.get(jid, [])
+            future_rows_for_job = future_job_rows.get(jid, [])
+            if not future_rows_for_job:
                 continue
-            
-            # Check if job is truly finished (last planned op ended before t_now)
-            p_finish = max(float(r["end"]) for r in rows)
-            if p_finish <= t_now: continue
-            
-            # This is an active WIP job
-            n_act += 1
-            # [FIX] js.operations is ALREADY sliced in event_release_and_reschedule.
-            # Do NOT slice it again with len(started_rows).
-            rem_w = 0.0
-            for op in js.operations:
-                rem_w += float(op.avg_proc_time)
-            total_rem_w += rem_w
+
+            n_wip_jobs += 1
+            rem_w = sum(row_work(r) for r in future_rows_for_job)
             
             # Planned TD is based on the FINAL operation's end time in current PPO global plan
+            p_finish = max(float(r["end"]) for r in rows)
             due = float(js.meta.get("due_date", 0.0))
             p_td += max(0.0, p_finish - due)
             
@@ -687,24 +1014,26 @@ class GlobalTimelineOrchestrator:
             # [DEBUG] Track Job 1 specifically if needed
             # if jid == 1: print(f"  [DEBUG WIP] Job 1: t_now={t_now:.1f}, p_finish={p_finish:.1f}, rem_w={rem_w:.1f}, due={due:.1f}")
 
-        if n_act == 0:
+        if n_wip_jobs == 0:
             return {
-                "wip_min_slack": 0.0,
-                "wip_avg_slack": 0.0,
-                "wip_tardy_ratio": 0.0,
-                "planned_td": 0.0,
-                "total_rem_work": 0.0,
-                "wip_slack_std": 0.0,
-                "wip_count": 0,
+                "wip_job_min_slack": 0.0,
+                "wip_job_avg_slack": 0.0,
+                "wip_job_tardy_ratio": 0.0,
+                "wip_job_planned_td": 0.0,
+                "wip_total_remaining_work": total_rem_w,
+                "wip_job_slack_std": 0.0,
+                "wip_job_count": 0,
+                "wip_op_count": len(future_rows),
             }
         return {
-            "wip_min_slack": min(slacks),
-            "wip_avg_slack": np.mean(slacks),
-            "wip_tardy_ratio": n_tardy/n_act,
-            "planned_td": p_td,
-            "total_rem_work": total_rem_w,
-            "wip_slack_std": float(np.std(slacks)),
-            "wip_count": n_act,
+            "wip_job_min_slack": min(slacks),
+            "wip_job_avg_slack": np.mean(slacks),
+            "wip_job_tardy_ratio": n_tardy/n_wip_jobs,
+            "wip_job_planned_td": p_td,
+            "wip_total_remaining_work": total_rem_w,
+            "wip_job_slack_std": float(np.std(slacks)),
+            "wip_job_count": n_wip_jobs,
+            "wip_op_count": len(future_rows),
         }
 
     def get_final_kpi_stats(self, all_due: Dict[int, float]) -> Dict[str, float]:
@@ -724,6 +1053,6 @@ class GlobalTimelineOrchestrator:
         pt = np.zeros((int(jl.sum()), self.M), dtype=float); row = 0
         for j in jobs:
             for op in j.operations:
-                tr = np.asarray(op.time_row, dtype=float)
+                tr = np.asarray([op.proc_time_on(m) for m in range(self.M)], dtype=float)
                 pt[row, :] = np.where(tr > 0, tr, 0.0); row += 1
         return [jl], [pt]

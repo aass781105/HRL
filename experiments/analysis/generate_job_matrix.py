@@ -117,7 +117,7 @@ def run_matrix_tracing_simulation():
         record_snapshot(orch, t_now, f"Step_{i}")
         if gate_policy == "ppo":
             mft_abs = np.asarray(orch.machine_free_time, dtype=float); rem = np.maximum(0.0, mft_abs - t_now); max_load = np.max(rem); mean_pt = (float(configs.low) + float(configs.high)) / 2.0
-            b_dict = get_buffer_stats_for_obs(orch, t_now); w_dict = orch.get_wip_stats(t_now)
+            b_dict = get_buffer_stats_for_obs(orch, t_now); w_dict = orch.get_wip_job_stats(t_now)
             inter_arrival_scaled = float((t_now - t_prev) / mean_pt) if mean_pt > 0 else 0.0
             obs = calculate_hl_gate_state(
                 len(orch.buffer),
@@ -130,6 +130,7 @@ def run_matrix_tracing_simulation():
                 orch.compute_unweighted_idle(t_now, float(max_load)) if max_load > 0 else 0.0,
                 b_dict,
                 w_dict,
+                wip_op_count=w_dict.get("wip_op_count", 0.0),
                 inter_arrival_scaled=inter_arrival_scaled,
                 steps_since_last_release=steps_since_last_release,
                 release_count_so_far=gate_release_count,

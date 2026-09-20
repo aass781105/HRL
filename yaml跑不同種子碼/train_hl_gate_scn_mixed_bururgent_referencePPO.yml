@@ -1,22 +1,22 @@
 # High-level PPO gate training on baseline + urgent + burst_cluster.
-# Lower-level scheduler: stabilityPPO.
+# Lower-level scheduler: referencePPO.
 
 hl_gate_policy: ppo
 scheduler_type: PPO
-ll_ppo_model_path: trained_weights\lower_level\stabilityPPO.pth
-hl_ppo_model_path: trained_weights\high_level\hlgate_mix_stab_e16.pth
+ll_ppo_model_path: trained_weights\lower_level\referencePPO.pth
+hl_ppo_model_path: trained_weights\high_level\hlgate_mix_ref_e16.pth
 
-# Lower-level model shape/state contract. These values must match stabilityPPO.pth.
+# Lower-level model shape/state contract. These values must match referencePPO.pth.
 fea_j_input_dim: 20
 fea_m_input_dim: 9
-fea_pair_input_dim: 13
+fea_pair_input_dim: 8
 layer_fea_output_dim: [64, 64, 64]
 separate_actor_critic_encoder: false
 num_mlp_layers_actor: 3
 hidden_dim_actor: 512
 num_mlp_layers_critic: 3
 hidden_dim_critic: 256
-ll_stability_enable: true
+ll_stability_enable: false
 ll_stability_critic_summary: false
 
 n_m: 5
@@ -52,19 +52,14 @@ ll_rollout_k: 1
 hl_initial_release_prob: 0.25
 
 hl_td_credit_mode: terminal_only
-hl_release_reward_decay: 0.9
 hl_td_signal_source: baseline_gap_final
 hl_td_reward_coef: 0.1
-hl_shaping_reward_coef: 0.0
 hl_mk_reward_coef: 0.0
 hl_buffer_penalty_coef: 0.01
 
-hl_stability_mode_v2: immediate_all
-hl_stability_scale: 0.5
-hl_stability_power: 0.0
-hl_stability_free_releases: 0
+hl_stability_reward_coef: 0.001
 
-hl_ppo_name: hlgate_mix_stab_e16
+hl_ppo_name: hlgate_mix_ref_e16
 hl_ppo_updates: 200
 hl_ppo_num_envs: 16
 hl_ppo_use_async_envs: true

@@ -37,13 +37,10 @@ hl_td_credit_mode: terminal_only
 hl_release_reward_decay: 0.9
 hl_td_signal_source: baseline_gap_final
 hl_td_reward_coef: 0.1
-hl_shaping_reward_coef: 0.0
 hl_mk_reward_coef: 0.0
 hl_buffer_penalty_coef: 0.01
 
-hl_stability_mode_v2: free_threshold_distributed
-hl_stability_scale: 0.5
-hl_stability_free_releases: 10
+hl_stability_reward_coef: 0.001
 
 hl_ppo_name: hlgate_scn_bneck_s05_e4
 hl_ppo_updates: 200

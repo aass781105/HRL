@@ -174,11 +174,25 @@ class HLPPOGateNet(nn.Module):
 
         self.policy_head = nn.Linear(policy_in_dim, n_actions)
         initial_release_prob = float(initial_release_prob)
-        if n_actions == 2 and 0.0 < initial_release_prob < 1.0:
+        if n_actions >= 2 and 0.0 < initial_release_prob < 1.0:
             with torch.no_grad():
                 self.policy_head.weight.zero_()
                 self.policy_head.bias.zero_()
-                self.policy_head.bias[1] = torch.logit(torch.tensor(initial_release_prob, dtype=self.policy_head.bias.dtype))
+                if n_actions == 2:
+                    self.policy_head.bias[1] = torch.logit(
+                        torch.tensor(initial_release_prob, dtype=self.policy_head.bias.dtype)
+                    )
+                else:
+                    # For HOLD plus multiple methods, split the release prior evenly across methods.
+                    lower_prob = initial_release_prob / float(n_actions - 1)
+                    prior = torch.full(
+                        (n_actions,),
+                        lower_prob,
+                        dtype=self.policy_head.bias.dtype,
+                        device=self.policy_head.bias.device,
+                    )
+                    prior[0] = 1.0 - initial_release_prob
+                    self.policy_head.bias.copy_(torch.log(prior))
 
         value_hidden = int(hidden if value_hidden is None else value_hidden)
         value_layers = []

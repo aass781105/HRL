@@ -37,7 +37,7 @@ parser.add_argument('--data_source', type=str, default='SD2', help='Suffix of te
 # ============================
 parser.add_argument('--cover_data_flag', type=str2bool, default=False, help='Whether covering the generated data')
 parser.add_argument('--debug_reward_trace', type=str2bool, default=False, help='Whether printing detailed gate reward traces')
-parser.add_argument('--debug_reward_positive_threshold', type=float, default=0.5, help='Print shaping traces when reward_shaping_penalty exceeds this threshold')
+parser.add_argument('--debug_reward_positive_threshold', type=float, default=0.5, help='Print TD traces when reward_td_penalty exceeds this threshold')
 
 
 # ============================
@@ -178,11 +178,17 @@ parser.add_argument('--enable_gap_insertion', type=str2bool, default=False, help
 
 
 parser.add_argument('--hl_gate_policy', type=str, default='ppo',
-                    choices=['ppo', 'cadence', 'slack_threshold', 'random'],
-                    help='High-level gate policy: ppo=actor-critic, cadence=fixed event release cadence, slack_threshold=release when buffer min slack is below threshold, random=random probability release')
+                    choices=['ppo', 'always_ppo', 'cadence', 'slack_threshold', 'random'],
+                    help='High-level gate policy: ppo=actor-critic, always_ppo=use lower PPO at every arrival, cadence=fixed event release cadence, slack_threshold=release when buffer min slack is below threshold, random=random probability release')
+parser.add_argument('--hl_action_mode', type=str, default='lower_methods', choices=['lower_methods'],
+                    help='Unified four-action high-level policy: HOLD, PPO reschedule, greedy insertion, or PPO append.')
 parser.add_argument('--hl_gate_cadence', type=int, default=5, help='當 gate_policy=cadence 時，每隔幾個到達事件釋放一次緩衝區')
 parser.add_argument('--hl_gate_decision_interval', type=int, default=1, help='高階 Agent 的決策步長/間隔 (Arrive 事件數)')
 parser.add_argument('--hl_buffer_slack_release_threshold', type=float, default=0.0, help='When gate_policy=slack_threshold, release if current buffer min slack is below this threshold')
+parser.add_argument('--hl_tail_slack_makespan_ratio', type=float, default=0.75,
+                    help='Tail-slack reference and PPO-APP start floor as a fraction of the current makespan.')
+parser.add_argument('--hl_append_anchor_makespan_ratio', type=float, default=None,
+                    help='Optional APP-only anchor ratio; when unset, reuse hl_tail_slack_makespan_ratio.')
 parser.add_argument('--hl_eval_action_selection', type=str, default='sample',
                     choices=['sample', 'greedy'],
                     help='Action selection mode for high-level gate during evaluation: sample or greedy')
@@ -191,8 +197,8 @@ parser.add_argument('--ll_eval_action_selection', type=str, default='sample',
                     help='Action selection mode for low-level scheduler during evaluation: sample or greedy')
 parser.add_argument('--ll_rollout_k', type=int, default=10,
                     help='Number of parallel candidate schedules generated for the low-level subproblem (when > 1, forces sampling mode).')
-parser.add_argument('--hl_ppo_model_path', type=str, default=r"trained_weights\high_level\hl_ppo_gate_formal_stab_none.pth", help='PPO gate 推論權重路徑（.pth）')
-parser.add_argument('--hl_ppo_name', type=str, default='test', help='PPO gate 訓練存檔名稱 (不含 .pth)')
+parser.add_argument('--hl_ppo_model_path', type=str, default=r"trained_weights\high_level\hl_lower_methods_4action.pth", help='Four-action high-level PPO checkpoint path (.pth).')
+parser.add_argument('--hl_ppo_name', type=str, default='hl_lower_methods_4action', help='Four-action high-level PPO checkpoint name (without .pth).')
 
 
 # ============================
@@ -215,7 +221,6 @@ parser.add_argument('--ll_td_split_exp_decay', type=float, default=0.8, help='De
 parser.add_argument('--ll_td_split_max_share', type=float, default=0.5, help='Max reward share per selected op for terminal_split_ops_job_ct_delta. Set <=0 or >=1 to disable.')
 parser.add_argument('--ll_system_slack_beta_mode', type=str, default='fixed', choices=['fixed', 'by_n_j'], help='Scaling mode for system slack reward modes: fixed uses ll_system_slack_beta; by_n_j divides the system slack delta by the instance job count.')
 parser.add_argument('--ll_system_slack_beta', type=float, default=0.05, help='Fixed beta for system slack reward modes when ll_system_slack_beta_mode=fixed.')
-parser.add_argument('--hl_stability_scale', type=float, default=0.0, help='決策穩定性懲罰 (Action 1 的額外扣分)。設為 0 代表純效能模式。')
 parser.add_argument('--ll_overdue_progress_coef', type=float, default=0.0, help='Extra low-level coefficient for the terminal overdue completion-time penalty.')
 parser.add_argument('--ll_overdue_ct_power', type=float, default=1.25, help='Exponent for terminal overdue completion-time penalty: -coef * overdue_weight * (completion_time/mean_pt)^power.')
 parser.add_argument('--ll_ready_overdue_wait_coef', type=float, default=0.0, help='Extra low-level reward coefficient that penalizes not choosing the most overdue ready job at each decision.')
@@ -256,17 +261,11 @@ parser.add_argument('--ll_stability_cut_low', type=float, default=0.10,
 parser.add_argument('--ll_stability_cut_high', type=float, default=0.50,
                     help='Upper fraction of the frozen reference schedule used as a virtual cut.')
 parser.add_argument('--hl_buffer_penalty_coef', type=float, default=0.0, help='Coefficient for buffer tardiness penalty')
-parser.add_argument('--hl_stability_mode', type=str, default='immediate_all', choices=['immediate_all', 'free_threshold'], help='Stability reward mode: immediate_all = current per-release penalty; free_threshold = releases are free until stability_free_releases, then penalize via terminal or redistribution.')
-parser.add_argument('--hl_stability_terminal_only', type=str2bool, default=False, help='If true, apply stability penalty only once at episode end using agent-chosen release count.')
-parser.add_argument('--hl_stability_free_releases', type=int, default=0, help='Number of agent-chosen releases that are free before stability penalty starts.')
-parser.add_argument('--hl_stability_power', type=float, default=0.0, help='Optional power for free-threshold stability penalty. Set >0 to use scale * excess^power; 0 keeps legacy triangular penalty.')
 parser.add_argument('--release_penalty_coef', type=float, default=0.1, help='Deprecated legacy parameter. No longer used by gate reward logic.')
-parser.add_argument('--hl_release_reward_decay', type=float, default=0.9, help='Decay rate for high-level release reward redistribution.')
-parser.add_argument('--hl_td_signal_source', type=str, default='agent_only', choices=['', 'none', 'agent_only', 'baseline_gap_final', 'baseline_gap_release_interval'], help='High-level TD reward source selector. Empty string keeps legacy compatibility.')
-parser.add_argument('--hl_td_credit_mode', type=str, default='', choices=['', 'step_only', 'redistribute', 'terminal_only'], help='High-level TD credit assignment mode. Empty string keeps legacy compatibility.')
-parser.add_argument('--hl_stability_mode_v2', type=str, default='', choices=['', 'off', 'immediate_all', 'immediate_all_terminal', 'free_threshold_terminal', 'free_threshold_distributed'], help='High-level stability mode selector. Empty string keeps legacy compatibility.')
-parser.add_argument('--hl_shaping_reward_coef', type=float, default=0.0, help='Coefficient for shaping reward term')
-parser.add_argument('--hl_td_reward_coef', type=float, default=0.1, help='Coefficient for final TD reward term')
+parser.add_argument('--hl_td_signal_source', type=str, default='baseline_gap_final', choices=['', 'none', 'agent_only', 'baseline_gap_final', 'baseline_gap_release_interval'], help='High-level TD reward source selector. Empty string keeps legacy compatibility.')
+parser.add_argument('--hl_td_credit_mode', type=str, default='terminal_only', choices=['', 'step_only', 'terminal_only'], help='High-level TD credit assignment mode.')
+parser.add_argument('--hl_stability_reward_coef', type=float, default=0.01, help='Weight for the raw release-level stability cost.')
+parser.add_argument('--hl_td_reward_coef', type=float, default=0.1, help='Coefficient for the TD reward term')
 parser.add_argument('--hl_mk_reward_coef', type=float, default=0.0, help='Weight for final MK reward term at simulation end')
 
 
