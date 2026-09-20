@@ -1,0 +1,1067 @@
+{
+  "manuscript": "C:\\Users\\123\\Desktop\\李信翰\\碩一\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\CIIE\\CIIE2026_摘要與前三章_25篇文獻版.docx",
+  "pdf": "C:\\Users\\123\\Desktop\\李信翰\\碩一\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\CIIE\\qa\\CIIE2026_摘要與前三章_25篇文獻版.pdf",
+  "references": [
+    {
+      "key": "An2023",
+      "reference": "An, Youjun, Chen, Xiaohui, Gao, Kaizhou, Li, Yinghe, and Zhang, Lin (2023). “Multiobjective Flexible Job-Shop Rescheduling With New Job Insertion and Machine Preventive Maintenance.” IEEE Transactions on Cybernetics, 53(5), 3101–3113. doi:10.1109/TCYB.2022.3151855.",
+      "doi": "10.1109/tcyb.2022.3151855",
+      "source_group": "base",
+      "sort_author": "An",
+      "read_record": "refs/evidence-map.md",
+      "original_url": "https://www.researchgate.net/publication/359238776_Multiobjective_Flexible_Job-Shop_Rescheduling_With_New_Job_Insertion_and_Machine_Preventive_Maintenance",
+      "number": 1
+    },
+    {
+      "key": "Aytug2005",
+      "authors": [
+        "Haldun Aytug",
+        "Mark A. Lawley",
+        "Kenneth McKay",
+        "Shantha Mohan",
+        "Reha Uzsoy"
+      ],
+      "year": 2005,
+      "title": "Executing production schedules in the face of uncertainties: A review and some future directions",
+      "venue": "European Journal of Operational Research",
+      "volume": "161",
+      "issue": "1",
+      "pages": "86–110",
+      "doi": "10.1016/j.ejor.2003.08.027",
+      "original_url": "https://cepac.cheme.cmu.edu/pasi2011/library/henning/Executing_production_schedules_in_the_face_of_uncertainties_a_REVIEW_and_some_future_directions.pdf",
+      "local_pdf": "refs/fulltext/Aytug2005.pdf",
+      "reference": "Aytug, Haldun, Lawley, Mark A., McKay, Kenneth, Mohan, Shantha, and Uzsoy, Reha (2005). “Executing production schedules in the face of uncertainties: A review and some future directions.” European Journal of Operational Research, 161(1), 86–110. doi:10.1016/j.ejor.2003.08.027.",
+      "read_sections": [
+        "CMU保存原刊PDF，p.1原刊p.86與pp.4–6原刊pp.89–91：問題及排程用途",
+        "PDF pp.11–12原刊pp.96–97：Sec.4.3與4.3.1",
+        "PDF pp.15–16原刊pp.100–101：Sec.4.3.4",
+        "PDF pp.20–21原刊pp.105–106：Sec.6.1–6.3；未通讀其餘綜論分支"
+      ],
+      "claims": [
+        "生產排程除了安排加工，也供人員、工具與上下游活動預先協調，因此重排代價不能只以新排程的完工績效描述。",
+        "預測反應式排程須決定何時重排與採取何種修正；每次事件皆重排可能耗費計算並引起非必要變動。",
+        "重排模型可同時納入生產績效和變動代價，透過多目標方式表示取捨；具體重配置成本與系統條件有關。"
+      ],
+      "limitations": [
+        "綜述支持問題界定，不將其引用的原始模擬結果當作本文已重讀或重現的證據。",
+        "其討論涵蓋多種製造環境，不能將概括觀察提升為對所有FJSP成立的效能定理。",
+        "線上2003，正式卷期2005；依原刊書目採2005。"
+      ],
+      "proposed_citation_location": "1.1排程變動與資源協調；2.2介入頻率；2.3穩定性與績效共同量測",
+      "source_group": "classical",
+      "sort_author": "Aytug",
+      "read_record": "refs/expanded/classical-reading.md",
+      "bibliographic_url": "https://doi.org/10.1016/j.ejor.2003.08.027",
+      "number": 2
+    },
+    {
+      "key": "Burke2013",
+      "reference": "Burke, Edmund K., Gendreau, Michel, Hyde, Matthew, Kendall, Graham, Ochoa, Gabriela, Özcan, Ender, and Qu, Rong (2013). “Hyper-heuristics: a survey of the state of the art.” Journal of the Operational Research Society, 64(12), 1695–1724. doi:10.1057/jors.2013.71.",
+      "doi": "10.1057/jors.2013.71",
+      "source_group": "base",
+      "sort_author": "Burke",
+      "read_record": "refs/evidence-map.md",
+      "original_url": "https://people.cs.nott.ac.uk/pszrq/files/HHSurveyJORS2013.pdf",
+      "number": 3
+    },
+    {
+      "key": "Chang2022",
+      "reference": "Chang, Jingru, Yu, Dong, Hu, Yi, He, Wuwei, and Yu, Haoyu (2022). “Deep Reinforcement Learning for Dynamic Flexible Job Shop Scheduling with Random Job Arrival.” Processes, 10(4), 760. doi:10.3390/pr10040760.",
+      "doi": "10.3390/pr10040760",
+      "source_group": "base",
+      "sort_author": "Chang",
+      "read_record": "refs/evidence-map.md",
+      "original_url": "https://mdpi-res.com/d_attachment/processes/processes-10-00760/article_deploy/processes-10-00760-v2.pdf",
+      "number": 4
+    },
+    {
+      "key": "Dietterich2000",
+      "reference": "Dietterich, Thomas G. (2000). “Hierarchical Reinforcement Learning with the MAXQ Value Function Decomposition.” Journal of Artificial Intelligence Research, 13, 227–303. doi:10.1613/jair.639.",
+      "doi": "10.1613/jair.639",
+      "source_group": "base",
+      "sort_author": "Dietterich",
+      "read_record": "refs/evidence-map.md",
+      "original_url": "https://aima.eecs.berkeley.edu/~russell/classes/cs294/f05/papers/dietterich-2000.pdf",
+      "number": 5
+    },
+    {
+      "key": "Fuladi2024",
+      "authors": [
+        "Shubhendu Kshitij Fuladi",
+        "Chang-Soo Kim"
+      ],
+      "year": 2024,
+      "title": "Dynamic Events in the Flexible Job-Shop Scheduling Problem: Rescheduling with a Hybrid Metaheuristic Algorithm",
+      "venue": "Algorithms",
+      "volume": "17",
+      "issue": "4",
+      "pages": "142",
+      "doi": "10.3390/a17040142",
+      "original_url": "https://mdpi-res.com/d_attachment/algorithms/algorithms-17-00142/article_deploy/algorithms-17-00142-v2.pdf",
+      "local_pdf": "refs/fulltext/Fuladi2024.pdf",
+      "reference": "Fuladi, Shubhendu Kshitij, and Kim, Chang-Soo (2024). “Dynamic Events in the Flexible Job-Shop Scheduling Problem: Rescheduling with a Hybrid Metaheuristic Algorithm.” Algorithms, 17(4), 142. doi:10.3390/a17040142.",
+      "read_sections": [
+        "出版社20頁PDF，pp.3、5：Sec.3問題、式(1)及靜態假設",
+        "pp.5、7–8：Sec.4混合GA、SA、VNS與修復",
+        "pp.8–11：Sec.5動態重排規則；p.18：Sec.7結論",
+        "未完整閱讀Sec.6所有案例，沒有採用其優越性數字"
+      ],
+      "claims": [
+        "該研究以GA結合SA及VNS處理FJSP，並將同一混合求解架構用於動態重排。",
+        "其動態事件包含新工單與機台故障，優化目標為最大完工時間。",
+        "新工單到達時先排除已開始的工序，再將未開始工序與新工單共同形成待重排子問題。"
+      ],
+      "limitations": [
+        "不是強化學習方法；其目標不包含本文總延遲或排程穩定性。",
+        "原文故障情境篩選條件有文字與不等號不一致，SA接受描述也不完整；僅引用清楚的新工單篩選與方法組成，不照抄其程式規則。",
+        "原文靜態比較使用La基準，不將其結論延伸為在一般FJSP或本文條件下已優於DRL；不引用38/40等效能宣稱。",
+        "142是文章編號，不是頁碼範圍。"
+      ],
+      "proposed_citation_location": "2.2與ShenYao並列非學習動態重排方法，對照其makespan目標與本文TD／穩定性",
+      "source_group": "classical",
+      "sort_author": "Fuladi",
+      "read_record": "refs/expanded/classical-reading.md",
+      "bibliographic_url": "https://doi.org/10.3390/a17040142",
+      "number": 6
+    },
+    {
+      "key": "Gao2006",
+      "reference": "Gao, Jie, Gen, Mitsuo, and Sun, Linyan (2006). “A Hybrid of Genetic Algorithm and Bottleneck Shifting for Flexible Job Shop Scheduling Problem.” Proceedings of the 8th Annual Conference on Genetic and Evolutionary Computation (GECCO ’06), 1157–1164. doi:10.1145/1143997.1144181.",
+      "doi": "10.1145/1143997.1144181",
+      "source_group": "base",
+      "sort_author": "Gao",
+      "read_record": "refs/evidence-map.md",
+      "original_url": "https://www.cs.york.ac.uk/rts/docs/GECCO_2006/docs/p1157.pdf",
+      "number": 7
+    },
+    {
+      "key": "Lei2024",
+      "reference": "Lei, Kun, Guo, Peng, Wang, Yi, Zhang, Jian, Meng, Xiangyin, and Qian, Linmao (2024). “Large-Scale Dynamic Scheduling for Flexible Job-Shop With Random Arrivals of New Jobs by Hierarchical Reinforcement Learning.” IEEE Transactions on Industrial Informatics, 20(1), 1007–1018. doi:10.1109/TII.2023.3272661.",
+      "doi": "10.1109/tii.2023.3272661",
+      "source_group": "base",
+      "sort_author": "Lei",
+      "read_record": "refs/evidence-map.md",
+      "original_url": "https://www.scribd.com/document/751477259/Large-Scale-Dynamic-Scheduling-for-Flexible-Job-Shop-With-Random-Arrivals-of-New",
+      "number": 8
+    },
+    {
+      "key": "Oh2022",
+      "authors": [
+        "Seung Heon Oh",
+        "Young In Cho",
+        "Jong Hun Woo"
+      ],
+      "year": 2022,
+      "title": "Distributional reinforcement learning with the independent learners for flexible job shop scheduling problem with high variability",
+      "venue": "Journal of Computational Design and Engineering",
+      "volume": "9",
+      "issue": "4",
+      "pages": "1157–1174",
+      "doi": "10.1093/jcde/qwac044",
+      "original_url": "https://academic.oup.com/jcde/article/9/4/1157/6633004",
+      "local_pdf": null,
+      "local_html": "refs/fulltext/Oh2022.html",
+      "local_text": "refs/fulltext/Oh2022.txt",
+      "reference": "Oh, Seung Heon, Cho, Young In, and Woo, Jong Hun (2022). “Distributional reinforcement learning with the independent learners for flexible job shop scheduling problem with high variability.” Journal of Computational Design and Engineering, 9(4), 1157–1174. doi:10.1093/jcde/qwac044.",
+      "read_sections": [
+        "Sec.2: Problem Definition與全部工單起始進入Buffer之假設",
+        "Sec.3.1–3.2: ILs with parameter sharing / Implicit quantile networks及Fig.1流程",
+        "Sec.4.1.3: Reward，Eqs.(15)–(19)",
+        "Sec.5.1及5.3: 實驗環境、SimPy DES事件推進",
+        "Sec.8: Conclusions與risk-neutral IQN限制"
+      ],
+      "claims": [
+        "將獨立學習者、參數共享與隱含分位數網路結合，以局部觀察進行機台決策。",
+        "原問題的變動來源為隨機加工時間與順序相依換線時間；所有工單在回合開始已進入Buffer。",
+        "採離散事件模擬，機台完成加工後更新局部轉移，避免把所有機台強制視為同步決策。",
+        "以完工時間為目標，從閒置及換線時間構成局部回饋，討論多代理信用分配。"
+      ],
+      "limitations": [
+        "不是新工單隨機到達研究，不能用來證明HOLD/release方法。",
+        "未計本文TD及排程穩定性；其state/reward不能直接當作本文公式來源。",
+        "結論承認只使用risk-neutral IQN；不沿用其效能數字。"
+      ],
+      "proposed_citation_location": "2.4 對比不確定加工／換線與新工單到達；多代理局部回饋",
+      "dynamic_source": "隨機加工及換線時間；無回合中新增工單",
+      "rescheduling_trigger": "加工完成事件，所有空閒機台依局部觀察再次決策",
+      "old_operation_boundary": "不可搶占；即時指派待加工工序，沒有全文重排既有未來承諾的Gate",
+      "stability_evaluation": "未見舊排程偏離指標",
+      "source_group": "dynamic",
+      "sort_author": "Oh",
+      "read_record": "refs/expanded/dynamic-reading.md",
+      "bibliographic_url": "https://doi.org/10.1093/jcde/qwac044",
+      "number": 9
+    },
+    {
+      "key": "Ouelhadj2009",
+      "authors": [
+        "Djamila Ouelhadj",
+        "Sanja Petrovic"
+      ],
+      "year": 2009,
+      "title": "A survey of dynamic scheduling in manufacturing systems",
+      "venue": "Journal of Scheduling",
+      "volume": "12",
+      "issue": "4",
+      "pages": "417–431",
+      "doi": "10.1007/s10951-008-0090-8",
+      "original_url": "https://www.researchgate.net/publication/220366488_A_Survey_of_Dynamic_Scheduling_in_Manufacturing_Systems",
+      "local_pdf": null,
+      "reference": "Ouelhadj, Djamila, and Petrovic, Sanja (2009). “A survey of dynamic scheduling in manufacturing systems.” Journal of Scheduling, 12(4), 417–431. doi:10.1007/s10951-008-0090-8.",
+      "read_sections": [
+        "作者上傳原刊全文：Sec.1–3（原刊pp.417–420）",
+        "Sec.4.1修復方法定義",
+        "Sec.6 Conclusion；未通讀Sec.4其餘方法與Sec.5比較"
+      ],
+      "claims": [
+        "該綜述區分資源相關與工單相關動態事件，並整理完全反應式、預測反應式與穩健主動式排程。",
+        "重排程包含何時介入及如何修改兩項決策；更新範圍可由局部修復至完整重建。",
+        "週期、事件及混合政策在反應速度、計算需求與排程連續性之間具有不同取捨。"
+      ],
+      "limitations": [
+        "綜述的分類可直接引用，不能把它轉述的其他研究成果當作已讀那些原文。",
+        "全文由共同作者Sanja Petrovic於2014-06-25上傳；閱讀HTML原文轉錄，未下載PDF。",
+        "2008為線上年，採2009卷期年；其robustness術語較廣，不以此覆蓋本文穩定性／穩健性定義。"
+      ],
+      "proposed_citation_location": "1.1動態環境動機；2.2與Vieira共同界定介入時點和修改範圍",
+      "source_group": "classical",
+      "sort_author": "Ouelhadj",
+      "read_record": "refs/expanded/classical-reading.md",
+      "bibliographic_url": "https://doi.org/10.1007/s10951-008-0090-8",
+      "number": 10
+    },
+    {
+      "key": "Park2021",
+      "authors": [
+        "Junyoung Park",
+        "Jaehyeong Chun",
+        "Sang Hun Kim",
+        "Youngkook Kim",
+        "Jinkyoo Park"
+      ],
+      "year": 2021,
+      "title": "Learning to schedule job-shop problems: representation and policy learning using graph neural network and reinforcement learning",
+      "venue": "International Journal of Production Research",
+      "volume": "59",
+      "issue": "11",
+      "pages": "3360–3377",
+      "doi": "10.1080/00207543.2020.1870013",
+      "original_url": "https://arxiv.org/pdf/2106.01086",
+      "local_pdf": "refs/fulltext/Park2021.pdf",
+      "reference": "Park, Junyoung, Chun, Jaehyeong, Kim, Sang Hun, Kim, Youngkook, and Park, Jinkyoo (2021). “Learning to schedule job-shop problems: representation and policy learning using graph neural network and reinforcement learning.” International Journal of Production Research, 59(11), 3360–3377. doi:10.1080/00207543.2020.1870013.",
+      "read_sections": "作者arXiv原文PDF共20頁；已讀p.1、pp.4–9（完整§3–4及§5.1–5.3，§5.4開頭）、pp.16–17（運算時間討論、完整§8結論與限制）。PDF頁碼不同於正式刊頁。",
+      "claims": [
+        "§3.1–4.1，PDF pp.4–7：將工序狀態、加工與等待資訊放入圖節點，分別聚合前序、後序及共享機台鄰居資訊，反映JSP的不同關係。",
+        "§3.2–3.3，PDF pp.5–6：學習決策對應可用機台上的工序選擇；跳過沒有選擇空間的平凡transition，並累積兩個有效決策點之間的獎勵。此文明確區分transition序號和模擬時間。",
+        "§4.2及§5.3，PDF pp.8–9：actor對可行工序輸出機率，critic使用圖層級嵌入，透過PPO聯合更新表示與決策參數。",
+        "§5.2，PDF p.8：以每單位時間等待工件數的負值提供稠密回饋，其目的為改善makespan；原文稱兩者高度相關，不能改寫成普遍數學等價。",
+        "§8，PDF pp.16–17：作者指出圖嵌入計算成本隨規模增加，flexible shop與tardiness等是可另行擴充的方向，而不是已在本文完成的實驗。"
+      ],
+      "limitations": [
+        "研究為標準JSP；在排程過程中更新節點狀態，不等於包含隨機新工件到達的動態FJSP。",
+        "其半MDP壓縮的是無選擇的派工transition；不同於本研究按到達事件選擇是否釋放及重排模式。",
+        "論文曾使用較強的PPO更新改善描述；引用時依PPO原始論文保守表達，不能擴張為單調改善或收斂保證。"
+      ],
+      "proposed_citation_location": "2.4：圖結構狀態及有效決策點；3章事件序號與生產時間的區分。",
+      "source_group": "learning",
+      "sort_author": "Park",
+      "read_record": "refs/expanded/learning-reading.md",
+      "bibliographic_url": "https://doi.org/10.1080/00207543.2020.1870013",
+      "number": 11
+    },
+    {
+      "key": "Pujawan2004",
+      "authors": [
+        "I Nyoman Pujawan"
+      ],
+      "year": 2004,
+      "title": "Schedule nervousness in a manufacturing system: a case study",
+      "venue": "Production Planning & Control",
+      "volume": "15",
+      "issue": "5",
+      "pages": "515–524",
+      "doi": "10.1080/09537280410001726320",
+      "original_url": "https://www.researchgate.net/publication/238587597_Schedule_nervousness_in_a_manufacturing_system_A_case_study",
+      "local_pdf": null,
+      "reference": "Pujawan, I Nyoman (2004). “Schedule nervousness in a manufacturing system: a case study.” Production Planning & Control, 15(5), 515–524. doi:10.1080/09537280410001726320.",
+      "read_sections": [
+        "作者上傳原刊全文：Sec.1問題；Sec.3.1–3.5個案、量測與改善討論（原刊pp.517–522）",
+        "Sec.3.4式(1)–(2)及權重解釋（原刊pp.519–520）",
+        "Sec.4結語（原刊pp.522–523）；未逐筆重算資料表"
+      ],
+      "claims": [
+        "鞋業個案辨識開始時間、產品設計／規格及數量三類排程改動，指出排程變動可能影響出貨安排與作業學習。",
+        "該研究將變動類型权重與受影響訂單數量結合量測不穩定度；同時發生多類變動時採較高權重類型。",
+        "只比較週期總量可能漏掉同一週內的開始時間變動；新加入訂單本身不計為舊安排的變動。"
+      ],
+      "limitations": [
+        "單一鞋業工廠個案，不是FJSP求解器，也非本文模擬環境。",
+        "其類別為時間、設計與數量，不是機台、順序、時間；不能直接移植其權重或把其指標稱為本文ASD。",
+        "共同支持穩定性的實務意義，不作因果效果或跨產業效益量化外推。",
+        "作者於2014-05-06上傳全文，實讀HTML轉錄，未下載PDF。"
+      ],
+      "proposed_citation_location": "1.1排程變動實務代價；2.3穩定性量測與指標範圍",
+      "source_group": "classical",
+      "sort_author": "Pujawan",
+      "read_record": "refs/expanded/classical-reading.md",
+      "bibliographic_url": "https://doi.org/10.1080/09537280410001726320",
+      "number": 12
+    },
+    {
+      "key": "Ren2024",
+      "authors": [
+        "Fujie Ren",
+        "Haibin Liu"
+      ],
+      "year": 2024,
+      "title": "Dynamic scheduling for flexible job shop based on MachineRank algorithm and reinforcement learning",
+      "venue": "Scientific Reports",
+      "volume": "14",
+      "issue": "1",
+      "pages": "29741",
+      "doi": "10.1038/s41598-024-79593-8",
+      "original_url": "https://www.nature.com/articles/s41598-024-79593-8.pdf",
+      "local_pdf": "refs/fulltext/Ren2024.pdf",
+      "reference": "Ren, Fujie, and Liu, Haibin (2024). “Dynamic scheduling for flexible job shop based on MachineRank algorithm and reinforcement learning.” Scientific Reports, 14(1), 29741. doi:10.1038/s41598-024-79593-8.",
+      "read_sections": [
+        "PDF pp.3–5: Development strategy / MachineRank",
+        "pp.6–7: Problem formulation, New job insertions, Machine breakdown, Job processing time change",
+        "pp.9–11: Action space, Reward function / Algorithm 2, Network model",
+        "pp.13–14: Disturbance factors rescheduling strategy",
+        "p.15: Conclusion"
+      ],
+      "claims": [
+        "考慮新工單、機台故障、加工時間變化與AGV狀態，以D3QN選擇複合派工規則。",
+        "MachineRank將機台自身使用情形與工序跨機轉移關係納入機台評價，再建立七種複合規則。",
+        "獎勵使用預測／實際遲交率及MachineRank的狀態變化，並非本文的逐釋放TD差分。",
+        "故障案例保留正常機台的加工中工序，重排尚未開工及故障機台上受中斷工序。"
+      ],
+      "limitations": [
+        "模型含AGV、故障及加工時間變化，與本文僅工單到達的動態來源不同。",
+        "未在所讀方法與結果中見ASD、Flip、MC逐次累積的穩定性評估；不要將文中learning stability等同排程穩定性。",
+        "基本假設列所有工單於0時可用，但後續新工單小節明定陸續到達；引用以動態小節及案例為準，不沿用前述靜態表述。",
+        "不引用其改善數值或直接移植其reward。"
+      ],
+      "proposed_citation_location": "2.2 動態事件範圍；2.4 複合規則與交期狀態設計",
+      "dynamic_source": "新工單插入、故障、加工時間變化；初始工單外新增工單採Poisson到達／指數間隔",
+      "rescheduling_trigger": "工序完成、新工單到達或擾動事件；沒有學習HOLD/RELEASE之Buffer閘門",
+      "old_operation_boundary": "正常機台加工中工序繼續；未開始及故障中斷工序可重排",
+      "stability_evaluation": "未見本文形式之排程擾動指標",
+      "source_group": "dynamic",
+      "sort_author": "Ren",
+      "read_record": "refs/expanded/dynamic-reading.md",
+      "bibliographic_url": "https://doi.org/10.1038/s41598-024-79593-8",
+      "number": 13
+    },
+    {
+      "key": "Schulman2017",
+      "reference": "Schulman, John, Wolski, Filip, Dhariwal, Prafulla, Radford, Alec, and Klimov, Oleg (2017). “Proximal Policy Optimization Algorithms.” arXiv:1707.06347v2. https://arxiv.org/abs/1707.06347.",
+      "doi": null,
+      "source_group": "base",
+      "sort_author": "Schulman",
+      "read_record": "refs/evidence-map.md",
+      "original_url": "https://arxiv.org/pdf/1707.06347",
+      "number": 14
+    },
+    {
+      "key": "ShenYao2015",
+      "authors": [
+        "Xiao-Ning Shen",
+        "Xin Yao"
+      ],
+      "year": 2015,
+      "title": "Mathematical modeling and multi-objective evolutionary algorithms applied to dynamic flexible job shop scheduling problems",
+      "venue": "Information Sciences",
+      "volume": "298",
+      "issue": null,
+      "pages": "198–224",
+      "doi": "10.1016/j.ins.2014.11.036",
+      "original_url": "https://pure-oai.bham.ac.uk/ws/portalfiles/portal/18592638/Shen_Yao_Mathematical_modelling_multi_objective_evolutionary_algorithms_Information_Sciences_2014.pdf",
+      "local_pdf": "refs/fulltext/ShenYao2015.pdf",
+      "reference": "Shen, Xiao-Ning, and Yao, Xin (2015). “Mathematical modeling and multi-objective evolutionary algorithms applied to dynamic flexible job shop scheduling problems.” Information Sciences, 298, 198–224. doi:10.1016/j.ins.2014.11.036.",
+      "read_sections": [
+        "Birmingham作者接受稿46頁，PDF pp.8–15：Sec.3問題、式(1)–(14)、Sec.4.1與4.2總體方法",
+        "PDF pp.19–20：Sec.4.2.3–4.2.4，狀態更新及種群初始化",
+        "PDF pp.22–24：Sec.4.3偏好選解，式(15)–(16)，及5.1部分模擬設定",
+        "PDF pp.38–39：Sec.6結論；未完整閱讀或重現Sec.5所有實驗"
+      ],
+      "claims": [
+        "該研究在動態FJSP同時最佳化makespan、加權遲交、最大機台負荷及穩定性，效率與穩定性共同建模已有前例。",
+        "穩定性式(5)區別開始時間提前、開始時間延後與完成時間延後，且給提前較高懲罰。",
+        "ε-MOEA利用事件相關排程修復、前次排程資訊及啟發式規則建立初始種群，並由多目標候選解選擇執行排程。",
+        "其介入規則使用關鍵事件觸發，另在資源皆閒置且累積一般工單超過門檻時重排；並非每張一般工單到達即重排。"
+      ],
+      "limitations": [
+        "題名與原清單的review不同，採已核實方法論文書目。",
+        "包含機台故障與修復，與本文僅新工單到達的範圍不同。",
+        "其穩定性式不含本文機台改派與工序對反轉計數；其遲交為加權版本，不等同本文TD。",
+        "既有三種修復用於種群初始化，不能誤稱為本文由PPO選擇三種排程修改模式。",
+        "不可再宣稱首次聯合效率與穩定性，或首次延後一般工單處理。"
+      ],
+      "proposed_citation_location": "2.2動態FJSP非學習方法；2.3穩定性目標；2.5與Lei共同限定研究差異",
+      "source_group": "classical",
+      "sort_author": "Shen",
+      "read_record": "refs/expanded/classical-reading.md",
+      "bibliographic_url": "https://doi.org/10.1016/j.ins.2014.11.036",
+      "number": 15
+    },
+    {
+      "key": "Smit2025",
+      "authors": [
+        "Igor G. Smit",
+        "Jianan Zhou",
+        "Robbert Reijnen",
+        "Yaoxin Wu",
+        "Jian Chen",
+        "Cong Zhang",
+        "Zaharah Bukhsh",
+        "Yingqian Zhang",
+        "Wim Nuijten"
+      ],
+      "year": 2025,
+      "title": "Graph neural networks for job shop scheduling problems: A survey",
+      "venue": "Computers & Operations Research",
+      "volume": "176",
+      "issue": null,
+      "pages": "106914",
+      "doi": "10.1016/j.cor.2024.106914",
+      "original_url": "https://arxiv.org/pdf/2406.14096",
+      "local_pdf": "refs/fulltext/Smit2024.pdf",
+      "reference": "Smit, Igor G., Zhou, Jianan, Reijnen, Robbert, Wu, Yaoxin, Chen, Jian, Zhang, Cong, Bukhsh, Zaharah, Zhang, Yingqian, and Nuijten, Wim (2025). “Graph neural networks for job shop scheduling problems: A survey.” Computers & Operations Research, 176, 106914. doi:10.1016/j.cor.2024.106914.",
+      "read_sections": "作者arXiv v3原文PDF共45頁；已讀pp.1–8（導論、完整§2問題分類）、pp.11–14（§4.1後段及§4.2.1–4.2.2）、pp.30–37（完整§5討論、§6研究方向及§7結論）。未逐篇核實survey所列全部原文，不將被綜述文章計入已讀篇數。檔名保留下載時預印本年2024，正式書目年2025。",
+      "claims": [
+        "§2，PDF pp.5–7：區分標準JSP、可替代機台的FJSP、含時間變化事件的dynamic JSP與同時具二者的dynamic FJSP，支持跨文獻比較時先對齊問題設定。",
+        "§4.2.2，PDF p.14：常見建構式策略以當前問題和部分排程為狀態；FJSP常增添機台資訊，並將動作由工序選擇擴為工序–機台配對。",
+        "§5.1，PDF pp.30–31：圖表示選擇未有一致結論，不同測試實例、目標及計算條件使跨研究比較受限；不能以神經網路種類名稱判定優劣。",
+        "§5.2及§6，PDF pp.31–35：文獻多學習建構式派工策略，亦有學習引導改進或搜尋的方法；應分別比較求解品質、推論／搜尋時間及訓練成本。",
+        "§6–7，PDF pp.35–37：實務多目標、約束、可靠性、可解釋性與動態benchmark仍是重要課題；該survey提供研究議題，並非本研究三目標Gate之新穎性或效能證明。"
+      ],
+      "limitations": [
+        "這是綜述原文，只支持其分類及綜合觀察；不能把其中引用的每篇方法都算作本次已讀原文。",
+        "綜述跨JSP/FJSP、靜態/動態、不同目標；正文不得把其總結當作同一實驗條件下的效能排名。",
+        "不直接轉用survey對『首次』或『最佳』的敘述；本研究僅使用經本次原文核對的保守論點。",
+        "正式年2025、卷176與article106914已由作者機構典藏及Crossref核對；DOI含2024不代表引用年是2024。"
+      ],
+      "proposed_citation_location": "2.4末段：狀態圖、行動粒度、訓練與推論成本之比較；2.5研究缺口與3章實驗公平性。",
+      "source_group": "learning",
+      "sort_author": "Smit",
+      "read_record": "refs/expanded/learning-reading.md",
+      "bibliographic_url": "https://doi.org/10.1016/j.cor.2024.106914",
+      "number": 16
+    },
+    {
+      "key": "Song2022",
+      "reference": "Song, Wen, Chen, Xinyang, Li, Qiqiang, and Cao, Zhiguang (2023). “Flexible Job-Shop Scheduling via Graph Neural Network and Deep Reinforcement Learning.” IEEE Transactions on Industrial Informatics, 19(2), 1600–1610. doi:10.1109/TII.2022.3189725.",
+      "doi": "10.1109/tii.2022.3189725",
+      "source_group": "base",
+      "sort_author": "Song",
+      "read_record": "refs/evidence-map.md",
+      "original_url": "https://datadriving.github.io/pdf/2022-TII-songwen.pdf",
+      "number": 17
+    },
+    {
+      "key": "Sutton1999",
+      "reference": "Sutton, Richard S., Precup, Doina, and Singh, Satinder (1999). “Between MDPs and semi-MDPs: A framework for temporal abstraction in reinforcement learning.” Artificial Intelligence, 112(1–2), 181–211. doi:10.1016/S0004-3702(99)00052-1.",
+      "doi": "10.1016/s0004-3702(99)00052-1",
+      "source_group": "base",
+      "sort_author": "Sutton",
+      "read_record": "refs/evidence-map.md",
+      "original_url": "https://people.eecs.berkeley.edu/~russell/classes/cs294/f05/papers/sutton%2Bal-1999.pdf",
+      "number": 18
+    },
+    {
+      "key": "Tassel2021",
+      "authors": [
+        "Pierre Tassel",
+        "Martin Gebser",
+        "Konstantin Schekotihin"
+      ],
+      "year": 2021,
+      "title": "A Reinforcement Learning Environment For Job-Shop Scheduling",
+      "venue": "arXiv preprint",
+      "volume": null,
+      "issue": null,
+      "pages": "arXiv:2104.03760",
+      "doi": "10.48550/arXiv.2104.03760",
+      "original_url": "https://arxiv.org/pdf/2104.03760",
+      "local_pdf": "refs/fulltext/Tassel2021.pdf",
+      "reference": "Tassel, Pierre, Gebser, Martin, and Schekotihin, Konstantin (2021). “A Reinforcement Learning Environment For Job-Shop Scheduling.” arXiv preprint, arXiv:2104.03760. doi:10.48550/arXiv.2104.03760.",
+      "read_sections": "作者arXiv v1原文PDF共9頁；已讀p.1與pp.3–7，包含完整Job-Shop Scheduling Environment、Method、Experiments、Conclusions and Future Work。未逐頁閱讀p.2之背景與pp.8–9參考文獻。",
+      "claims": [
+        "Job-Shop Scheduling Environment／Basic Environment，PDF p.3：將job選擇與No-Op列為動作，使用合法動作向量配合排程限制；不能配置工序時推進到下一個有意義時間點。",
+        "Search-space Reduction，PDF pp.3–4：No-Op附有額外限制及領域規則，避免無意義等待；因此等待的效果依賴其環境語義與遮罩設計，不能直接把它視為本研究HOLD。",
+        "Reward Function，PDF pp.4–5：獎勵結合已配置加工量和機台閒置空洞，作者明確區分此稠密獎勵與makespan目標，只提供實驗關聯而非嚴格等價。",
+        "State Representation與Action Selection，PDF p.5：以每工件7個特徵形成矩陣、展平後輸入MLP，並遮罩非法動作，使可行性約束不必全交由代理自行學習。",
+        "Training Process及Comparison with Literature Results，PDF pp.6–7：主要評估是每實例限時訓練並取最佳排程；作者明確指出其與在生成資料上預訓練再測試的泛化方法目標不同。"
+      ],
+      "limitations": [
+        "引用為arXiv預印本，不虛構正式期刊卷期；PRL2021工作坊亦有公開版本，但本次實讀為9頁arXiv版本。",
+        "標準靜態JSP與makespan實驗，不支持動態FJSP交期及穩定性效益。",
+        "No-Op、non-final prioritization及遮罩均改變可探索排程；不把其比較結果寫成純PPO架構的公平全面優勢。",
+        "原文自行宣稱特徵可重建等價狀態；本研究不同摘要觀测不能借此宣稱Markov充分性。"
+      ],
+      "proposed_citation_location": "2.4：環境、動作遮罩和獎勵設計；2.5或3章HOLD語義與等待行動之差異；實驗公平性說明。",
+      "source_group": "learning",
+      "sort_author": "Tassel",
+      "read_record": "refs/expanded/learning-reading.md",
+      "bibliographic_url": "https://doi.org/10.48550/arXiv.2104.03760",
+      "number": 19
+    },
+    {
+      "key": "Tiacci2024",
+      "authors": [
+        "Lorenzo Tiacci",
+        "Andrea Rossi"
+      ],
+      "year": 2024,
+      "title": "A discrete event simulator to implement deep reinforcement learning for the dynamic flexible job shop scheduling problem",
+      "venue": "Simulation Modelling Practice and Theory",
+      "volume": "134",
+      "issue": null,
+      "pages": "102948",
+      "doi": "10.1016/j.simpat.2024.102948",
+      "original_url": "https://www.researchgate.net/publication/379950537_A_Discrete_Event_Simulator_to_Implement_Deep_Reinforcement_Learning_for_The_Dynamic_Flexible_Job_Shop_Scheduling_Problem",
+      "local_pdf": null,
+      "reference": "Tiacci, Lorenzo, and Rossi, Andrea (2024). “A discrete event simulator to implement deep reinforcement learning for the dynamic flexible job shop scheduling problem.” Simulation Modelling Practice and Theory, 134, 102948. doi:10.1016/j.simpat.2024.102948.",
+      "read_sections": [
+        "作者Lorenzo Tiacci於2024-04-22上傳之完整原稿正文",
+        "Sec.4: Problem formulation and DES/NS examples",
+        "Sec.4.3: Limitations of Numerical Simulation based approaches",
+        "Sec.5–5.1: Numerical experiment及比較條件",
+        "Sec.6.1–6.2: Conceptual model與object-oriented event-graph模型",
+        "Sec.8: Conclusions及公開測試實例討論"
+      ],
+      "claims": [
+        "在新工單到達的DFJSP中，以離散事件模擬維持實際事件順序，決策點包含到達及工序完成。",
+        "以機台尾端時間平均值近似當前時間、或將剛指派工序立即視為完成，可能扭曲狀態與獎勵。",
+        "提出可調整狀態特徵、派工規則與獎勵的物件導向Java模擬器，供DRL訓練及測試串接。",
+        "強調提供實際測試實例的重要性，僅公布生成規則不足以消除跨研究比較負擔。"
+      ],
+      "limitations": [
+        "本次閱讀來源為作者自行上傳原稿的完整正文轉錄，PDF下載遇403，未取得本地PDF。",
+        "不由此推論所有非DES演算法皆無效；批評針對文中具體時間近似與狀態轉移實作。",
+        "結論明定當前模擬器動態事件為新工單到達，故障／交期變化／重工為未來擴充。",
+        "不是本文穩定性成本或多修改模式Gate的實證。"
+      ],
+      "proposed_citation_location": "2.2 事件模擬與時間定義；3.2事件流程及3.8共用測試串流依據",
+      "dynamic_source": "初始工單後陸續到達的新工單；到達時進入可觀察系統",
+      "rescheduling_trigger": "新工單到達或工序完成；一次事件可指派多個eligible jobs",
+      "old_operation_boundary": "非搶占、先行工序須完成才可指派後續；即時派工模型，未定義本文future schedule三種修改預算",
+      "stability_evaluation": "研究比較總遲交及利用率，未見ASD/Flip/MC穩定性評估",
+      "source_group": "dynamic",
+      "sort_author": "Tiacci",
+      "read_record": "refs/expanded/dynamic-reading.md",
+      "bibliographic_url": "https://doi.org/10.1016/j.simpat.2024.102948",
+      "number": 20
+    },
+    {
+      "key": "Vieira2003",
+      "reference": "Vieira, Guilherme Ernani, Herrmann, Jeffrey W., and Lin, Edward (2003). “Rescheduling Manufacturing Systems: A Framework of Strategies, Policies, and Methods.” Journal of Scheduling, 6(1), 39–62. doi:10.1023/A:1022235519958.",
+      "doi": "10.1023/a:1022235519958",
+      "source_group": "base",
+      "sort_author": "Vieira",
+      "read_record": "refs/evidence-map.md",
+      "original_url": "https://isr.umd.edu/Labs/CIM/projects/jos-rescheduling.pdf",
+      "number": 21
+    },
+    {
+      "key": "Wang2024",
+      "authors": [
+        "Runqing Wang",
+        "Gang Wang",
+        "Jian Sun",
+        "Fang Deng",
+        "Jie Chen"
+      ],
+      "year": 2024,
+      "title": "Flexible Job Shop Scheduling via Dual Attention Network-Based Reinforcement Learning",
+      "venue": "IEEE Transactions on Neural Networks and Learning Systems",
+      "volume": "35",
+      "issue": "3",
+      "pages": "3091–3102",
+      "doi": "10.1109/TNNLS.2023.3306421",
+      "original_url": "https://arxiv.org/pdf/2305.05119",
+      "local_pdf": "refs/fulltext/Wang2024.pdf",
+      "reference": "Wang, Runqing, Wang, Gang, Sun, Jian, Deng, Fang, and Chen, Jie (2024). “Flexible Job Shop Scheduling via Dual Attention Network-Based Reinforcement Learning.” IEEE Transactions on Neural Networks and Learning Systems, 35(3), 3091–3102. doi:10.1109/TNNLS.2023.3306421.",
+      "read_sections": "作者arXiv原文PDF共11頁；已讀p.1與pp.3–7（完整§II–III方法及§IV.A–C開頭）、p.10（§IV.E、完整§V結論、附錄特徵定義大部）。未逐表讀全部效能表，不引用未查表之百分比。正式年2024由Crossref核對。",
+      "claims": [
+        "§II.A，PDF p.3：標準FJSP假設所有工件於Ts=0到達，需同時決定可行機台及開始時間，以最大完工時間最小化為目標。",
+        "§III.A，PDF pp.4–5：選擇當前可開始加工的工序–機台配對；state保留與後續決策相關的工序與機台，並隨排程進展移除已不相關實體。",
+        "§III.B，PDF pp.5–6：DANIEL用工序注意力處理同工件前後序關係，以機台注意力明確表示機台對共同可加工工序的競爭。",
+        "§III.C–D，PDF p.6：actor將工序、機台、全局及配對特徵結合為配對分數，透過PPO訓練；目標是直接建構排程，非高層選擇重排自由度。",
+        "§III.A及§V，PDF pp.5、10：差分makespan下界獎勵在γ=1時與最終makespan一致；新工件插入等動態不確定性在結論列為未來研究。"
+      ],
+      "limitations": [
+        "不能因決策隨生產時間推進而稱其已驗證動態到達；原文明確所有工件同時到達。",
+        "僅makespan與靜態FJSP，未證明tardiness、穩定性、HOLD或四模式Gate的效果。",
+        "表徵中刪除已完成工序的合理性建立在該文目標與問題上；本文若需計算對舊排程的偏離，仍須保留相關基準資料。",
+        "arXiv2023稿與正式2024卷期並存；參考文獻用正式年2024，閱讀頁碼用本地11頁作者稿。"
+      ],
+      "proposed_citation_location": "2.1及2.4：FJSP工序–機台聯合動作，Song2023之後的雙重注意力表示；2.5：區分靜態下層排程與動態模式控制。",
+      "source_group": "learning",
+      "sort_author": "Wang",
+      "read_record": "refs/expanded/learning-reading.md",
+      "bibliographic_url": "https://doi.org/10.1109/TNNLS.2023.3306421",
+      "number": 22
+    },
+    {
+      "key": "Wu2023",
+      "authors": [
+        "Zufa Wu",
+        "Hongbo Fan",
+        "Yimeng Sun",
+        "Manyu Peng"
+      ],
+      "year": 2023,
+      "title": "Efficient Multi-Objective Optimization on Dynamic Flexible Job Shop Scheduling Using Deep Reinforcement Learning Approach",
+      "venue": "Processes",
+      "volume": "11",
+      "issue": "7",
+      "pages": "2018",
+      "doi": "10.3390/pr11072018",
+      "original_url": "https://mdpi-res.com/d_attachment/processes/processes-11-02018/article_deploy/processes-11-02018.pdf",
+      "local_pdf": "refs/fulltext/Wu2023.pdf",
+      "reference": "Wu, Zufa, Fan, Hongbo, Sun, Yimeng, and Peng, Manyu (2023). “Efficient Multi-Objective Optimization on Dynamic Flexible Job Shop Scheduling Using Deep Reinforcement Learning Approach.” Processes, 11(7), 2018. doi:10.3390/pr11072018.",
+      "read_sections": [
+        "Sec.2 / PDF pp.6–7: Problem Formulation，Eqs.(1)–(6)",
+        "Sec.3.2: Model Architecture",
+        "Sec.3.5 / pp.16–17: Goal Formations and Reward Functions，Table2與Algorithm11",
+        "Sec.4.1 / p.18: Instance Generations",
+        "Sec.5 / pp.24–25: Conclusions and Future Research Potentials"
+      ],
+      "claims": [
+        "處理新工單陸續到達的DFJSP，並以makespan及總遲交為目標。",
+        "高層DDQN在六種目標回饋形式中選擇，下層DDQN再從七種複合派工規則選擇。",
+        "高層輸出的是目標／回饋方向，與本文選擇是否釋放及舊排程可修改範圍不同。",
+        "模型要求加工不可中斷、工序遵循先後及到達時間限制；實驗以隨機到達間隔產生新增工單。"
+      ],
+      "limitations": [
+        "所讀模型未列ASD、順序反轉或換機成本，不能稱其兼顧本文排程穩定性。",
+        "重排點在文中以序列指派t表達；沒有本文決策快照、locked/future範圍或完整DES時鐘的同等操作化細節。",
+        "作者承認有限派工規則集合限制解的品質，不宣稱全域最優。",
+        "與Wu2025不是同一第一作者；完整姓名及引用年份不可混淆。"
+      ],
+      "proposed_citation_location": "2.5 高層選目標與高層選修改模式之區別；2.4多目標回饋",
+      "dynamic_source": "初始工單以外的新工單隨機到達，實驗採Poisson到達／指數間隔",
+      "rescheduling_trigger": "序列派工／重排決策點；不主張已證明與本文arrival-only事件時鐘相同",
+      "old_operation_boundary": "執行中加工不可中斷；既有future換機／改序權限沒有本文式明確分類",
+      "stability_evaluation": "沒有本文擾動分項",
+      "source_group": "dynamic",
+      "sort_author": "Wu",
+      "read_record": "refs/expanded/dynamic-reading.md",
+      "bibliographic_url": "https://doi.org/10.3390/pr11072018",
+      "number": 23
+    },
+    {
+      "key": "Wu2025",
+      "authors": [
+        "Rui Wu",
+        "Jianxin Zheng",
+        "Xiyan Yin"
+      ],
+      "year": 2025,
+      "title": "Dynamic Scheduling for Multi-Objective Flexible Job Shops with Machine Breakdown by Deep Reinforcement Learning",
+      "venue": "Processes",
+      "volume": "13",
+      "issue": "4",
+      "pages": "1246",
+      "doi": "10.3390/pr13041246",
+      "original_url": "https://mdpi-res.com/d_attachment/processes/processes-13-01246/article_deploy/processes-13-01246.pdf",
+      "local_pdf": "refs/fulltext/Breakdown2025.pdf",
+      "reference": "Wu, Rui, Zheng, Jianxin, and Yin, Xiyan (2025). “Dynamic Scheduling for Multi-Objective Flexible Job Shops with Machine Breakdown by Deep Reinforcement Learning.” Processes, 13(4), 1246. doi:10.3390/pr13041246.",
+      "read_sections": [
+        "Sec.2.1 / PDF p.4: Problem Description與故障中斷規則",
+        "Sec.2.2 / p.5: Eqs.(1)–(3)，TD及machine offset",
+        "Sec.3 / pp.7–8: IDDQN-II及階層結構",
+        "Sec.3.2–3.4 / pp.10–13: 分離工單／機台動作、稠密及稀疏reward、Pareto權重",
+        "Sec.4.3: 實務案例問題與比較範圍",
+        "Sec.5 / pp.20–21: Conclusions and Future Work"
+      ],
+      "claims": [
+        "針對機台故障重排，以總遲交與相對原排程的換機工序數為雙目標，已有DRL結合穩定性取捨。",
+        "已完成工序不受影響，正常機台加工中工序繼續；故障機台中斷工序須重新加工。",
+        "階層IDDQN-II分離工單規則與機台規則選擇，並以自適應權重產生Pareto解。",
+        "回饋結合中間狀態的稠密訊號與完整排程相對最佳解的稀疏訊號，非本文release checkpoint差分。"
+      ],
+      "limitations": [
+        "故障為動態來源，作者在結論明言未納入急單插入等事件。",
+        "machine offset為相對初始指派的換機計數，與本文逐release累加MC及另計ASD/Flip不同。",
+        "結論首段出現makespan字樣，與Sec.2.2式(1)的TD及主要正文不一致；本稿只依正式問題公式說明TD，不沿用此結論表述。",
+        "不得宣稱本文首次把DRL與穩定性結合。"
+      ],
+      "proposed_citation_location": "1.2研究動機與邊界；2.3穩定性先行研究；2.5模式選擇差異",
+      "dynamic_source": "機台故障；本研究沒有回合中急單插入",
+      "rescheduling_trigger": "機台故障且該機正在加工或仍有待處理工作時",
+      "old_operation_boundary": "完成者固定；正常機台running繼續；故障running中止重做；後續排程可調整",
+      "stability_evaluation": "有machine offset（機台指派改變數）；非本文ASD/Flip/逐release MC累計",
+      "source_group": "dynamic",
+      "sort_author": "Wu",
+      "read_record": "refs/expanded/dynamic-reading.md",
+      "bibliographic_url": "https://doi.org/10.3390/pr13041246",
+      "number": 24
+    },
+    {
+      "key": "Zhang2020",
+      "authors": [
+        "Cong Zhang",
+        "Wen Song",
+        "Zhiguang Cao",
+        "Jie Zhang",
+        "Puay Siew Tan",
+        "Chi Xu"
+      ],
+      "year": 2020,
+      "title": "Learning to Dispatch for Job Shop Scheduling via Deep Reinforcement Learning",
+      "venue": "Advances in Neural Information Processing Systems",
+      "volume": "33",
+      "issue": null,
+      "pages": "1621–1632",
+      "doi": null,
+      "original_url": "https://arxiv.org/pdf/2010.12367",
+      "local_pdf": "refs/fulltext/Zhang2020.pdf",
+      "reference": "Zhang, Cong, Song, Wen, Cao, Zhiguang, Zhang, Jie, Tan, Puay Siew, and Xu, Chi (2020). “Learning to Dispatch for Job Shop Scheduling via Deep Reinforcement Learning.” Advances in Neural Information Processing Systems, 33, 1621–1632.",
+      "read_sections": "作者arXiv原文PDF共17頁；已讀p.1、pp.3–6（§3問題定義、完整§4方法及§5實驗設置）、p.9（DMU比較末段、完整§6結論與Broader Impact）。未逐頁閱讀全部實驗表及補充材料。",
+      "claims": [
+        "§3–4.1，PDF pp.3–4：以固定工序加工機台、先後限制與不可中斷的JSSP為對象，動作選擇可排工序，再由環境安排加工時點；這不是FJSP的機台重指派決策。",
+        "§4.2，PDF p.5：以修改後的析取圖和GIN抽取工序及全圖嵌入；共享節點參數使策略輸入不固定於單一工件數，並以稀疏加邊方式降低圖處理負擔。",
+        "§4.1，PDF p.4：用相鄰狀態makespan下界的差作為獎勵；在γ=1且初始下界固定時，累積回報為初始下界減最終makespan。",
+        "§4.3與§5，PDF p.6：以PPO訓練建構排程策略，訓練使用生成實例，測試包括未見過的較大規模及Taillard、DMU基準；不能把參數共享解讀成對所有分布皆有泛化保證。",
+        "§6及Broader Impact，PDF p.9：作者將不確定環境與其他shop類型的擴充列為後續方向，並指出深度學習派工規則的可解釋性限制。"
+      ],
+      "limitations": [
+        "靜態標準JSP與makespan證據；不是動態FJSP、tardiness或排程穩定性的直接實驗。",
+        "此文學習工序層級dispatching policy，並非從一組固定手工PDR中選擇；避免混稱rule selection。",
+        "NeurIPS目錄把末作者列為Xu Chi，PDF及作者arXiv列Chi Xu；本記錄依原文署名列Chi Xu。正式會議無已核對DOI，故doi留null；不將arXiv DOI冒充會議DOI。"
+      ],
+      "proposed_citation_location": "2.4：直接學習工序派工與規則選擇的區分；圖表示和PPO之組合。3章獎勵設計可用作差分獎勵對照，但不能代替本文目標推導。",
+      "source_group": "learning",
+      "sort_author": "Zhang",
+      "read_record": "refs/expanded/learning-reading.md",
+      "bibliographic_url": "https://proceedings.neurips.cc/paper/2020/hash/11958dfee29b6709f48a9ba0387a2431-Abstract.html",
+      "number": 25
+    }
+  ],
+  "citations": {
+    "1": [
+      {
+        "location": "2.3 排程穩定性的量測／第2段（Word正文段落27）；對照PDF第2頁",
+        "text": "An等人[1]處理新工單插入與預防維護，其不穩定度區分換機、改序及開始時間變動，並在同時發生多種改變時採取較高偏離等級。Wu等人[24]則已將深度強化學習用於機台故障重排，以總遲交及相對原指派的換機工序數為目標。這些研究支持將交期與排程變動共同衡量，也表示結合強化學習與穩定性本身不足以構成本文的研究差異。",
+        "kind": "paragraph"
+      }
+    ],
+    "2": [
+      {
+        "location": "1.1 研究背景／第2段（Word正文段落11）；對照PDF第1頁",
+        "text": "生產現場的不確定性使排程同時具有規劃與執行控制的作用。Ouelhadj與Petrovic[10]區分工單及資源相關事件，並整理完全反應式、預測反應式與穩健主動式排程；不同方法對事前規劃及事後調整的依賴程度並不相同。Aytug等人[2]進一步指出，排程也供人員、工具與上下游活動預先協調，因此更新不能只看新排程的完工績效。對已有執行計畫的環境而言，新工單若立即加入，可能與既有作業競爭產能；若持續等待，則會消耗其交期餘裕。更新時機與修改幅度因而需要一併管理。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.2 動態事件與重排程控制／第1段（Word正文段落22）；對照PDF第2頁",
+        "text": "動態排程的差異首先在於是否保有預先建立的計畫，以及哪些事件會使其更新。Ouelhadj與Petrovic[10]整理工單及資源相關事件，Vieira等人[21]則將觸發政策區分為週期性、事件驅動與混合方式，並將更新方法區分為右移、部分重排及完整重排。Aytug等人[2]指出，頻繁更新可能影響排程的協調用途，因此反應速度、計算需求與安排連續性必須共同衡量。本文以到達事件提供決策機會，但允許HOLD保留暫存工單，故事件發生並不必然導致立即重排。",
+        "kind": "paragraph"
+      }
+    ],
+    "3": [
+      {
+        "location": "2.5 階層式決策與本研究定位／第1段（Word正文段落35）；對照PDF第3頁",
+        "text": "階層化決策可依分解對象形成不同方法。Sutton等人[18]以options描述可持續多步的策略，建立時間抽象與半馬可夫決策過程的關係；Dietterich[5]的MAXQ則分解子任務與價值函數。本文借用分層與時間抽象的觀點，但不實作MAXQ，也不將其收斂條件轉移到神經網路PPO。從搜尋層次看，Burke等人[3]的選擇型超啟發式更直接對應高層在既定方法間選擇、下層產生排程的分工，因此本文定位為強化學習驅動的階層化排程策略選擇。",
+        "kind": "paragraph"
+      }
+    ],
+    "4": [
+      {
+        "location": "2.2 動態事件與重排程控制／第3段（Word正文段落24）；對照PDF第2頁",
+        "text": "學習式方法也依事件與派工層級而異。Chang等人[4]在工單到達及工序完成時，以雙重深度Q網路選擇複合派工規則，目標包含早完工與遲交懲罰；Ren與Liu[13]則以MachineRank結合D3QN處理工單插入、故障及加工時間變動，並納入搬運狀態。這些場景不能直接等同本文僅考慮到達的環境。Tiacci與Rossi[20]透過離散事件模型指出，以機台尾端時間近似當前時間，或將工序指派立即視為完成，可能扭曲狀態及獎勵。因此，比較方法時必須交代決策事件、模擬時鐘及已執行作業邊界，而不能僅比較網路名稱。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.4 學習式排程的表示、行動與獎勵／第3段（Word正文段落32）；對照PDF第2頁",
+        "text": "不同不確定性也會影響代理分工。Oh等人[9]將參數共享的獨立學習者與隱含分位數網路結合，由機台依局部狀態決策，利用閒置及換線時間形成回饋。其所有工單在回合開始即已到達，變動來源是加工及換線時間，故不能當作隨機新工單釋放的證據。相較之下，Chang等人[4]與Ren及Liu[13]採複合規則選擇來回應到達及其他事件。本文把高層模式選擇與下層工序決策分開，使動態反應與排程建構各有明確責任。",
+        "kind": "paragraph"
+      }
+    ],
+    "5": [
+      {
+        "location": "2.5 階層式決策與本研究定位／第1段（Word正文段落35）；對照PDF第3頁",
+        "text": "階層化決策可依分解對象形成不同方法。Sutton等人[18]以options描述可持續多步的策略，建立時間抽象與半馬可夫決策過程的關係；Dietterich[5]的MAXQ則分解子任務與價值函數。本文借用分層與時間抽象的觀點，但不實作MAXQ，也不將其收斂條件轉移到神經網路PPO。從搜尋層次看，Burke等人[3]的選擇型超啟發式更直接對應高層在既定方法間選擇、下層產生排程的分工，因此本文定位為強化學習驅動的階層化排程策略選擇。",
+        "kind": "paragraph"
+      }
+    ],
+    "6": [
+      {
+        "location": "2.2 動態事件與重排程控制／第2段（Word正文段落23）；對照PDF第2頁",
+        "text": "在非學習方法中，Shen與Yao[15]以多目標演化演算法處理動態FJSP，利用事件修復、歷史排程與啟發式規則初始化種群，再依偏好選擇執行解；其觸發條件也包含關鍵事件，以及資源閒置與累積一般工單的門檻。Fuladi與Kim[6]則以遺傳演算法、模擬退火及變動鄰域搜尋組成混合方法，在新工單事件下保留已開始作業，對未開始及新工序重新排程。前者同時考慮效率與穩定性，後者以最大完工時間為目標，說明相同的「動態重排」仍可能具有不同的接受準則與修改代價。",
+        "kind": "paragraph"
+      }
+    ],
+    "7": [
+      {
+        "location": "1.1 研究背景／第1段（Word正文段落10）；對照PDF第1頁",
+        "text": "彈性零工式生產排程問題（Flexible Job Shop Scheduling Problem, FJSP）允許每道工序由多台可行機台擇一加工，排程者須同時處理機台指派與工序排序。機台選擇改變加工時間及負載分布，工序排序則影響等待與後續作業的開始時點，兩者相互牽動。Gao等人[7]以機台指派及工序序列的雙向量表示結合遺傳演算法與瓶頸搜尋；Song等人[17]則將工序與機台關係納入異質圖，以強化學習逐步建立排程。這些方法提供求解聯合決策的基礎，但在工單持續到達時，仍須決定何時將新增工作納入，以及如何處理已有安排。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.1 彈性零工式生產排程／第1段（Word正文段落19）；對照PDF第1頁",
+        "text": "FJSP須滿足工序先後、可行機台及機台容量限制，其解同時包含加工路徑與工序順序。Gao等人[7]以雙向量編碼分別表達指派與排序，再結合遺傳演算法及瓶頸搜尋改善排程；此表示說明更換機台與調整順序雖可分別操作，仍透過負載與關鍵路徑相互影響。對動態重排而言，允許修改哪些變數，將決定能探索的排程集合，因此本文以機台、相對順序及開始時間作為模式限制的基礎。",
+        "kind": "paragraph"
+      }
+    ],
+    "8": [
+      {
+        "location": "1.2 研究動機與目的／第2段（Word正文段落15）；對照PDF第1頁",
+        "text": "階層式強化學習已被用於不同層次的動態控制。Lei等人[8]由高層決定是否釋放暫存工單，下層求解形成的排程子問題；Wu等人[23]以高層選擇目標回饋、下層選擇派工規則；另一項Wu等人[24]的研究則在機台故障情境中兼顧總遲交與機台改派。這些研究顯示，釋放時機、目標權衡及階層分工皆有既有基礎。本文關注的控制變數是釋放後可修改的排程範圍：同一批工單可透過完整重排、嚴格尾端追加或保留舊機台及順序的受限插入處理，而高層亦可暫緩釋放。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.5 階層式決策與本研究定位／第2段（Word正文段落36）；對照PDF第3頁",
+        "text": "與本文最接近的釋放架構為Lei等人[8]，其高層DDQN依暫存工單數與機台完工時間變異決定釋放，下層分別處理工序及機台。另一類分層方式是Wu等人[23]由高層選擇六種目標回饋形式，下層再選擇複合規則，藉此兼顧最大完工時間及總遲交；Wu等人[24]則針對故障情境分離工單與機台規則，並處理交期與換機的取捨。三者的高層控制對象各有不同，不能僅以代理層數或是否多目標來判定本文貢獻。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.5 階層式決策與本研究定位／表1第3列（含表頭）",
+        "text": "Lei等人[8]｜高層釋放、下層排程｜釋放時機已有學習先例",
+        "kind": "table"
+      }
+    ],
+    "9": [
+      {
+        "location": "2.4 學習式排程的表示、行動與獎勵／第3段（Word正文段落32）；對照PDF第2頁",
+        "text": "不同不確定性也會影響代理分工。Oh等人[9]將參數共享的獨立學習者與隱含分位數網路結合，由機台依局部狀態決策，利用閒置及換線時間形成回饋。其所有工單在回合開始即已到達，變動來源是加工及換線時間，故不能當作隨機新工單釋放的證據。相較之下，Chang等人[4]與Ren及Liu[13]採複合規則選擇來回應到達及其他事件。本文把高層模式選擇與下層工序決策分開，使動態反應與排程建構各有明確責任。",
+        "kind": "paragraph"
+      }
+    ],
+    "10": [
+      {
+        "location": "1.1 研究背景／第2段（Word正文段落11）；對照PDF第1頁",
+        "text": "生產現場的不確定性使排程同時具有規劃與執行控制的作用。Ouelhadj與Petrovic[10]區分工單及資源相關事件，並整理完全反應式、預測反應式與穩健主動式排程；不同方法對事前規劃及事後調整的依賴程度並不相同。Aytug等人[2]進一步指出，排程也供人員、工具與上下游活動預先協調，因此更新不能只看新排程的完工績效。對已有執行計畫的環境而言，新工單若立即加入，可能與既有作業競爭產能；若持續等待，則會消耗其交期餘裕。更新時機與修改幅度因而需要一併管理。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.2 動態事件與重排程控制／第1段（Word正文段落22）；對照PDF第2頁",
+        "text": "動態排程的差異首先在於是否保有預先建立的計畫，以及哪些事件會使其更新。Ouelhadj與Petrovic[10]整理工單及資源相關事件，Vieira等人[21]則將觸發政策區分為週期性、事件驅動與混合方式，並將更新方法區分為右移、部分重排及完整重排。Aytug等人[2]指出，頻繁更新可能影響排程的協調用途，因此反應速度、計算需求與安排連續性必須共同衡量。本文以到達事件提供決策機會，但允許HOLD保留暫存工單，故事件發生並不必然導致立即重排。",
+        "kind": "paragraph"
+      }
+    ],
+    "11": [
+      {
+        "location": "2.4 學習式排程的表示、行動與獎勵／第1段（Word正文段落30）；對照PDF第2頁",
+        "text": "深度強化學習排程可選擇既定規則，也可直接決定工序。Zhang等人[25]以析取圖與圖同構網路學習JSP工序優先決策；Park等人[11]則分別聚合前序、後序及共享機台鄰居資訊，並略過沒有選擇空間的平凡轉移。兩者處理標準JSP，並未包含FJSP的可替代機台指派。Song等人[17]與Wang等人[22]將策略動作擴為工序—機台配對，適合作為學習型下層排程器的表示依據，但仍須針對本文保留舊安排的限制重建遮罩。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.4 學習式排程的表示、行動與獎勵／第2段（Word正文段落31）；對照PDF第2頁",
+        "text": "環境設計亦會改變策略能探索的排程。Tassel等人[19]將No-Op與工單選擇共同納入JSP動作集合，並用合法動作遮罩及領域規則限制等待；其主要比較是對每個實例限時訓練後取最佳解，與離線預訓練後直接推論不同。No-Op代表派工層暫不配置工序，不能視為本文將新工單留在釋放池的HOLD。相似地，Park等人[11]以等待工件數建立稠密回饋，而Tassel等人以加工量及機台空閒構造回饋，均需區別訓練訊號與最終完工目標。",
+        "kind": "paragraph"
+      }
+    ],
+    "12": [
+      {
+        "location": "1.1 研究背景／第3段（Word正文段落12）；對照PDF第1頁",
+        "text": "排程變動的代價亦取決於現場承諾的內容。Pujawan[12]在鞋業工廠個案中區分開始時間、產品設計與數量變動，說明單一總量不足以描述所有不穩定性；這些類別雖不同於FJSP的機台與工序安排，仍提醒量測必須對應實際受影響的決策。Vieira等人[21]所整理的穩定性觀點則提供比較原定與更新排程的依據。本文據此聚焦工序開始時間、機台指派與相對順序，將生產績效及既有安排的變動分開記錄。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.3 排程穩定性的量測／第1段（Word正文段落26）；對照PDF第2頁",
+        "text": "穩定性衡量既有安排的變動，與擾動發生後仍能維持績效的穩健性有所區別[21]。其具體量尺則依決策層級而定：Pujawan[12]的製造個案以開始時間、設計及數量變動描述排程不穩定度；Shen與Yao[15]在動態FJSP區分開始時間提前、開始時間延後及完成時間延後，並對提前安排賦予較高懲罰。前者關心訂單與規劃變化，後者關心工序時間偏離，均不能直接視為本文三項擾動的相同定義。",
+        "kind": "paragraph"
+      }
+    ],
+    "13": [
+      {
+        "location": "2.2 動態事件與重排程控制／第3段（Word正文段落24）；對照PDF第2頁",
+        "text": "學習式方法也依事件與派工層級而異。Chang等人[4]在工單到達及工序完成時，以雙重深度Q網路選擇複合派工規則，目標包含早完工與遲交懲罰；Ren與Liu[13]則以MachineRank結合D3QN處理工單插入、故障及加工時間變動，並納入搬運狀態。這些場景不能直接等同本文僅考慮到達的環境。Tiacci與Rossi[20]透過離散事件模型指出，以機台尾端時間近似當前時間，或將工序指派立即視為完成，可能扭曲狀態及獎勵。因此，比較方法時必須交代決策事件、模擬時鐘及已執行作業邊界，而不能僅比較網路名稱。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.4 學習式排程的表示、行動與獎勵／第3段（Word正文段落32）；對照PDF第2頁",
+        "text": "不同不確定性也會影響代理分工。Oh等人[9]將參數共享的獨立學習者與隱含分位數網路結合，由機台依局部狀態決策，利用閒置及換線時間形成回饋。其所有工單在回合開始即已到達，變動來源是加工及換線時間，故不能當作隨機新工單釋放的證據。相較之下，Chang等人[4]與Ren及Liu[13]採複合規則選擇來回應到達及其他事件。本文把高層模式選擇與下層工序決策分開，使動態反應與排程建構各有明確責任。",
+        "kind": "paragraph"
+      }
+    ],
+    "14": [
+      {
+        "location": "2.4 學習式排程的表示、行動與獎勵／第4段（Word正文段落33）；對照PDF第2頁",
+        "text": "Smit等人[16]的圖神經網路排程綜述指出，表示方式、建構式或改進式策略、問題目標及計算條件均影響比較，尚不能由網路類型直接判定優劣。本文採近端策略最佳化（Proximal Policy Optimization, PPO）訓練高層及學習型下層；PPO以新舊動作機率比及裁剪目標限制過大更新的誘因[14]，但不自動確保排程可行或目標改善。先後關係、容量及鎖定條件仍由環境、遮罩與輸出驗證維持；方法比較亦須分開呈現訓練成本、推論時間及必要搜尋量。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "3.3 高層觀察與策略更新／第6段（Word正文段落57）；對照PDF第4頁",
+        "text": "Gate及兩個學習型下層策略規劃採用 PPO，其裁剪替代目標限制策略更新的誘因幅度 [14]：",
+        "kind": "paragraph"
+      }
+    ],
+    "15": [
+      {
+        "location": "1.2 研究動機與目的／第1段（Word正文段落14）；對照PDF第1頁",
+        "text": "動態排程不只需要求解器，也需要決定何時呼叫求解器，以及允許改動多少既有工作。Vieira等人[21]將重排程政策與方法分別討論，前者決定觸發時機，後者決定修復或重建方式。效率與穩定性共同最佳化亦已有研究：Shen與Yao[15]在動態FJSP同時考慮完工時間、加權遲交、機台負荷及穩定性，並以關鍵事件及資源狀態設定介入條件。因此，研究問題並非單純增加一項穩定性指標，而是如何依當下產能與交期壓力，在不同介入選項間作出一致決策。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.2 動態事件與重排程控制／第2段（Word正文段落23）；對照PDF第2頁",
+        "text": "在非學習方法中，Shen與Yao[15]以多目標演化演算法處理動態FJSP，利用事件修復、歷史排程與啟發式規則初始化種群，再依偏好選擇執行解；其觸發條件也包含關鍵事件，以及資源閒置與累積一般工單的門檻。Fuladi與Kim[6]則以遺傳演算法、模擬退火及變動鄰域搜尋組成混合方法，在新工單事件下保留已開始作業，對未開始及新工序重新排程。前者同時考慮效率與穩定性，後者以最大完工時間為目標，說明相同的「動態重排」仍可能具有不同的接受準則與修改代價。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.3 排程穩定性的量測／第1段（Word正文段落26）；對照PDF第2頁",
+        "text": "穩定性衡量既有安排的變動，與擾動發生後仍能維持績效的穩健性有所區別[21]。其具體量尺則依決策層級而定：Pujawan[12]的製造個案以開始時間、設計及數量變動描述排程不穩定度；Shen與Yao[15]在動態FJSP區分開始時間提前、開始時間延後及完成時間延後，並對提前安排賦予較高懲罰。前者關心訂單與規劃變化，後者關心工序時間偏離，均不能直接視為本文三項擾動的相同定義。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.5 階層式決策與本研究定位／表1第2列（含表頭）",
+        "text": "Shen與Yao[15]｜事件觸發、多目標演化重排｜已考慮效率與時間穩定性",
+        "kind": "table"
+      }
+    ],
+    "16": [
+      {
+        "location": "2.4 學習式排程的表示、行動與獎勵／第4段（Word正文段落33）；對照PDF第2頁",
+        "text": "Smit等人[16]的圖神經網路排程綜述指出，表示方式、建構式或改進式策略、問題目標及計算條件均影響比較，尚不能由網路類型直接判定優劣。本文採近端策略最佳化（Proximal Policy Optimization, PPO）訓練高層及學習型下層；PPO以新舊動作機率比及裁剪目標限制過大更新的誘因[14]，但不自動確保排程可行或目標改善。先後關係、容量及鎖定條件仍由環境、遮罩與輸出驗證維持；方法比較亦須分開呈現訓練成本、推論時間及必要搜尋量。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "3.8 受控比較與驗證規劃／第3段（Word正文段落90）；對照PDF第5頁",
+        "text": "依Smit等人[16]對跨方法比較的討論，另列下層預訓練、高層訓練與測試推論成本，並公開使用的測試實例及到達序列。若納入逐實例訓練的求解器，其訓練時間須計入該實例預算，與預訓練後直接推論分開呈現；Tassel等人[19]的評估方式即說明此區別的重要性。",
+        "kind": "paragraph"
+      }
+    ],
+    "17": [
+      {
+        "location": "1.1 研究背景／第1段（Word正文段落10）；對照PDF第1頁",
+        "text": "彈性零工式生產排程問題（Flexible Job Shop Scheduling Problem, FJSP）允許每道工序由多台可行機台擇一加工，排程者須同時處理機台指派與工序排序。機台選擇改變加工時間及負載分布，工序排序則影響等待與後續作業的開始時點，兩者相互牽動。Gao等人[7]以機台指派及工序序列的雙向量表示結合遺傳演算法與瓶頸搜尋；Song等人[17]則將工序與機台關係納入異質圖，以強化學習逐步建立排程。這些方法提供求解聯合決策的基礎，但在工單持續到達時，仍須決定何時將新增工作納入，以及如何處理已有安排。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.1 彈性零工式生產排程／第2段（Word正文段落20）；對照PDF第2頁",
+        "text": "直接學習排程的方法亦須表達相同聯合決策。Song等人[17]以異質圖描述工序及機台，對可行工序—機台配對給定策略機率；Wang等人[22]的雙重注意力模型則分別擷取工序關係與機台對可加工工序的競爭。兩者皆以靜態FJSP的最大完工時間為主要目標。即使策略能處理不同規模，動態使用時仍須另外決定工單何時加入、已執行作業如何鎖定，以及既有未開工工序能否改派；靜態求解器本身並未完成這些控制規則。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.4 學習式排程的表示、行動與獎勵／第1段（Word正文段落30）；對照PDF第2頁",
+        "text": "深度強化學習排程可選擇既定規則，也可直接決定工序。Zhang等人[25]以析取圖與圖同構網路學習JSP工序優先決策；Park等人[11]則分別聚合前序、後序及共享機台鄰居資訊，並略過沒有選擇空間的平凡轉移。兩者處理標準JSP，並未包含FJSP的可替代機台指派。Song等人[17]與Wang等人[22]將策略動作擴為工序—機台配對，適合作為學習型下層排程器的表示依據，但仍須針對本文保留舊安排的限制重建遮罩。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "3.4 三種下層策略／第1段（Word正文段落62）；對照PDF第4頁",
+        "text": "完整重排以 Ft 與新釋放工單為輸入，保留 Lt，重新決定其餘工序的機台與機台順序。下層借用 Song 等人的工序—機台配對決策概念 [17]，以遮罩排除不可行機台、前置工序尚未排定及模式禁止修改的工序，再依當前時間、前置完成時間與機台占用區間解碼。原研究的即時可開工配對在本文改為快照子問題中的可排定配對，故須重新建立狀態與遮罩，並非直接沿用其原始環境。",
+        "kind": "paragraph"
+      }
+    ],
+    "18": [
+      {
+        "location": "2.5 階層式決策與本研究定位／第1段（Word正文段落35）；對照PDF第3頁",
+        "text": "階層化決策可依分解對象形成不同方法。Sutton等人[18]以options描述可持續多步的策略，建立時間抽象與半馬可夫決策過程的關係；Dietterich[5]的MAXQ則分解子任務與價值函數。本文借用分層與時間抽象的觀點，但不實作MAXQ，也不將其收斂條件轉移到神經網路PPO。從搜尋層次看，Burke等人[3]的選擇型超啟發式更直接對應高層在既定方法間選擇、下層產生排程的分工，因此本文定位為強化學習驅動的階層化排程策略選擇。",
+        "kind": "paragraph"
+      }
+    ],
+    "19": [
+      {
+        "location": "2.4 學習式排程的表示、行動與獎勵／第2段（Word正文段落31）；對照PDF第2頁",
+        "text": "環境設計亦會改變策略能探索的排程。Tassel等人[19]將No-Op與工單選擇共同納入JSP動作集合，並用合法動作遮罩及領域規則限制等待；其主要比較是對每個實例限時訓練後取最佳解，與離線預訓練後直接推論不同。No-Op代表派工層暫不配置工序，不能視為本文將新工單留在釋放池的HOLD。相似地，Park等人[11]以等待工件數建立稠密回饋，而Tassel等人以加工量及機台空閒構造回饋，均需區別訓練訊號與最終完工目標。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "3.8 受控比較與驗證規劃／第3段（Word正文段落90）；對照PDF第5頁",
+        "text": "依Smit等人[16]對跨方法比較的討論，另列下層預訓練、高層訓練與測試推論成本，並公開使用的測試實例及到達序列。若納入逐實例訓練的求解器，其訓練時間須計入該實例預算，與預訓練後直接推論分開呈現；Tassel等人[19]的評估方式即說明此區別的重要性。",
+        "kind": "paragraph"
+      }
+    ],
+    "20": [
+      {
+        "location": "2.2 動態事件與重排程控制／第3段（Word正文段落24）；對照PDF第2頁",
+        "text": "學習式方法也依事件與派工層級而異。Chang等人[4]在工單到達及工序完成時，以雙重深度Q網路選擇複合派工規則，目標包含早完工與遲交懲罰；Ren與Liu[13]則以MachineRank結合D3QN處理工單插入、故障及加工時間變動，並納入搬運狀態。這些場景不能直接等同本文僅考慮到達的環境。Tiacci與Rossi[20]透過離散事件模型指出，以機台尾端時間近似當前時間，或將工序指派立即視為完成，可能扭曲狀態及獎勵。因此，比較方法時必須交代決策事件、模擬時鐘及已執行作業邊界，而不能僅比較網路名稱。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "3.2 事件流程與階層決策／第3段（Word正文段落50）；對照PDF第3頁",
+        "text": "事件時鐘依實際模擬事件推進，工序只有在加工完成時才轉為已完成，預排工序不因指派便視為執行完畢。這與Tiacci及Rossi[20]所強調的事件語義一致。機台尾端時間僅作為負載及交期壓力特徵，不用其平均值取代當前時間t；到達事件之間的工序開工與完工仍由環境更新，但不另觸發Gate。",
+        "kind": "paragraph"
+      }
+    ],
+    "21": [
+      {
+        "location": "1.1 研究背景／第3段（Word正文段落12）；對照PDF第1頁",
+        "text": "排程變動的代價亦取決於現場承諾的內容。Pujawan[12]在鞋業工廠個案中區分開始時間、產品設計與數量變動，說明單一總量不足以描述所有不穩定性；這些類別雖不同於FJSP的機台與工序安排，仍提醒量測必須對應實際受影響的決策。Vieira等人[21]所整理的穩定性觀點則提供比較原定與更新排程的依據。本文據此聚焦工序開始時間、機台指派與相對順序，將生產績效及既有安排的變動分開記錄。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "1.2 研究動機與目的／第1段（Word正文段落14）；對照PDF第1頁",
+        "text": "動態排程不只需要求解器，也需要決定何時呼叫求解器，以及允許改動多少既有工作。Vieira等人[21]將重排程政策與方法分別討論，前者決定觸發時機，後者決定修復或重建方式。效率與穩定性共同最佳化亦已有研究：Shen與Yao[15]在動態FJSP同時考慮完工時間、加權遲交、機台負荷及穩定性，並以關鍵事件及資源狀態設定介入條件。因此，研究問題並非單純增加一項穩定性指標，而是如何依當下產能與交期壓力，在不同介入選項間作出一致決策。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.2 動態事件與重排程控制／第1段（Word正文段落22）；對照PDF第2頁",
+        "text": "動態排程的差異首先在於是否保有預先建立的計畫，以及哪些事件會使其更新。Ouelhadj與Petrovic[10]整理工單及資源相關事件，Vieira等人[21]則將觸發政策區分為週期性、事件驅動與混合方式，並將更新方法區分為右移、部分重排及完整重排。Aytug等人[2]指出，頻繁更新可能影響排程的協調用途，因此反應速度、計算需求與安排連續性必須共同衡量。本文以到達事件提供決策機會，但允許HOLD保留暫存工單，故事件發生並不必然導致立即重排。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.3 排程穩定性的量測／第1段（Word正文段落26）；對照PDF第2頁",
+        "text": "穩定性衡量既有安排的變動，與擾動發生後仍能維持績效的穩健性有所區別[21]。其具體量尺則依決策層級而定：Pujawan[12]的製造個案以開始時間、設計及數量變動描述排程不穩定度；Shen與Yao[15]在動態FJSP區分開始時間提前、開始時間延後及完成時間延後，並對提前安排賦予較高懲罰。前者關心訂單與規劃變化，後者關心工序時間偏離，均不能直接視為本文三項擾動的相同定義。",
+        "kind": "paragraph"
+      }
+    ],
+    "22": [
+      {
+        "location": "2.1 彈性零工式生產排程／第2段（Word正文段落20）；對照PDF第2頁",
+        "text": "直接學習排程的方法亦須表達相同聯合決策。Song等人[17]以異質圖描述工序及機台，對可行工序—機台配對給定策略機率；Wang等人[22]的雙重注意力模型則分別擷取工序關係與機台對可加工工序的競爭。兩者皆以靜態FJSP的最大完工時間為主要目標。即使策略能處理不同規模，動態使用時仍須另外決定工單何時加入、已執行作業如何鎖定，以及既有未開工工序能否改派；靜態求解器本身並未完成這些控制規則。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.4 學習式排程的表示、行動與獎勵／第1段（Word正文段落30）；對照PDF第2頁",
+        "text": "深度強化學習排程可選擇既定規則，也可直接決定工序。Zhang等人[25]以析取圖與圖同構網路學習JSP工序優先決策；Park等人[11]則分別聚合前序、後序及共享機台鄰居資訊，並略過沒有選擇空間的平凡轉移。兩者處理標準JSP，並未包含FJSP的可替代機台指派。Song等人[17]與Wang等人[22]將策略動作擴為工序—機台配對，適合作為學習型下層排程器的表示依據，但仍須針對本文保留舊安排的限制重建遮罩。",
+        "kind": "paragraph"
+      }
+    ],
+    "23": [
+      {
+        "location": "1.2 研究動機與目的／第2段（Word正文段落15）；對照PDF第1頁",
+        "text": "階層式強化學習已被用於不同層次的動態控制。Lei等人[8]由高層決定是否釋放暫存工單，下層求解形成的排程子問題；Wu等人[23]以高層選擇目標回饋、下層選擇派工規則；另一項Wu等人[24]的研究則在機台故障情境中兼顧總遲交與機台改派。這些研究顯示，釋放時機、目標權衡及階層分工皆有既有基礎。本文關注的控制變數是釋放後可修改的排程範圍：同一批工單可透過完整重排、嚴格尾端追加或保留舊機台及順序的受限插入處理，而高層亦可暫緩釋放。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.5 階層式決策與本研究定位／第2段（Word正文段落36）；對照PDF第3頁",
+        "text": "與本文最接近的釋放架構為Lei等人[8]，其高層DDQN依暫存工單數與機台完工時間變異決定釋放，下層分別處理工序及機台。另一類分層方式是Wu等人[23]由高層選擇六種目標回饋形式，下層再選擇複合規則，藉此兼顧最大完工時間及總遲交；Wu等人[24]則針對故障情境分離工單與機台規則，並處理交期與換機的取捨。三者的高層控制對象各有不同，不能僅以代理層數或是否多目標來判定本文貢獻。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.5 階層式決策與本研究定位／表1第4列（含表頭）",
+        "text": "Wu等人[23]｜高層選目標、下層選規則｜高層控制對象不同",
+        "kind": "table"
+      }
+    ],
+    "24": [
+      {
+        "location": "1.2 研究動機與目的／第2段（Word正文段落15）；對照PDF第1頁",
+        "text": "階層式強化學習已被用於不同層次的動態控制。Lei等人[8]由高層決定是否釋放暫存工單，下層求解形成的排程子問題；Wu等人[23]以高層選擇目標回饋、下層選擇派工規則；另一項Wu等人[24]的研究則在機台故障情境中兼顧總遲交與機台改派。這些研究顯示，釋放時機、目標權衡及階層分工皆有既有基礎。本文關注的控制變數是釋放後可修改的排程範圍：同一批工單可透過完整重排、嚴格尾端追加或保留舊機台及順序的受限插入處理，而高層亦可暫緩釋放。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.3 排程穩定性的量測／第2段（Word正文段落27）；對照PDF第2頁",
+        "text": "An等人[1]處理新工單插入與預防維護，其不穩定度區分換機、改序及開始時間變動，並在同時發生多種改變時採取較高偏離等級。Wu等人[24]則已將深度強化學習用於機台故障重排，以總遲交及相對原指派的換機工序數為目標。這些研究支持將交期與排程變動共同衡量，也表示結合強化學習與穩定性本身不足以構成本文的研究差異。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.5 階層式決策與本研究定位／第2段（Word正文段落36）；對照PDF第3頁",
+        "text": "與本文最接近的釋放架構為Lei等人[8]，其高層DDQN依暫存工單數與機台完工時間變異決定釋放，下層分別處理工序及機台。另一類分層方式是Wu等人[23]由高層選擇六種目標回饋形式，下層再選擇複合規則，藉此兼顧最大完工時間及總遲交；Wu等人[24]則針對故障情境分離工單與機台規則，並處理交期與換機的取捨。三者的高層控制對象各有不同，不能僅以代理層數或是否多目標來判定本文貢獻。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "2.5 階層式決策與本研究定位／表1第5列（含表頭）",
+        "text": "Wu等人[24]｜故障後兼顧遲交與換機｜已有DRL穩定性取捨",
+        "kind": "table"
+      }
+    ],
+    "25": [
+      {
+        "location": "2.4 學習式排程的表示、行動與獎勵／第1段（Word正文段落30）；對照PDF第2頁",
+        "text": "深度強化學習排程可選擇既定規則，也可直接決定工序。Zhang等人[25]以析取圖與圖同構網路學習JSP工序優先決策；Park等人[11]則分別聚合前序、後序及共享機台鄰居資訊，並略過沒有選擇空間的平凡轉移。兩者處理標準JSP，並未包含FJSP的可替代機台指派。Song等人[17]與Wang等人[22]將策略動作擴為工序—機台配對，適合作為學習型下層排程器的表示依據，但仍須針對本文保留舊安排的限制重建遮罩。",
+        "kind": "paragraph"
+      },
+      {
+        "location": "3.5 遲交檢查點與等待獎勵／第6段（Word正文段落73）；對照PDF第5頁",
+        "text": "作為對照，Zhang等人[25]在靜態JSP以相鄰最大完工時間下界的差構成獎勵，於初始下界固定且γ＝1時，可將累積回報連結至最終最大完工時間。本文使用不同的遲交量與釋放檢查點，且另含穩定性及等待成本，故不直接移用該研究的目標等價結論。",
+        "kind": "paragraph"
+      }
+    ]
+  },
+  "note": "以25篇文獻版DOCX為準。小節段落含公式／表題等非空文字段落、不含小節標題與表格；Word正文段落為文件頂層段落順序。PDF頁碼僅列找到相同原文的位置。"
+}

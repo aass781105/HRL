@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "pages": 5,
+  "english_abstract_words": 187,
+  "references": 10,
+  "tables": 2,
+  "numbered_equations": 7,
+  "native_math_objects": 13,
+  "bytes": 34556,
+  "section_columns": [
+    "1",
+    "2"
+  ],
+  "render": "Microsoft Word COM PDF + bundled Poppler 140 dpi; all 5 pages visually inspected",
+  "limits": "Authors pending; no empirical results supplied; Lei full text read from third-party transcription"
+}

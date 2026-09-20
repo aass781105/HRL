@@ -1,0 +1,2045 @@
+[
+  {
+    "key": "An2023",
+    "status": "retrieved",
+    "DOI": "10.1109/tcyb.2022.3151855",
+    "metadata": {
+      "title": [
+        "Multiobjective Flexible Job-Shop Rescheduling With New Job Insertion and Machine Preventive Maintenance"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0000-0001-5316-2116",
+          "authenticated-orcid": false,
+          "given": "Youjun",
+          "family": "An",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "State Key Laboratory of Mechanical Transmission, Chongqing University, Chongqing, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Xiaohui",
+          "family": "Chen",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "State Key Laboratory of Mechanical Transmission, Chongqing University, Chongqing, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0002-9252-6928",
+          "authenticated-orcid": false,
+          "given": "Kaizhou",
+          "family": "Gao",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Macau Institute of Systems Engineering, Macau University of Science and Technology, Macau, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Yinghe",
+          "family": "Li",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "State Key Laboratory of Mechanical Transmission, Chongqing University, Chongqing, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Lin",
+          "family": "Zhang",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "State Key Laboratory of Mechanical Transmission, Chongqing University, Chongqing, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "IEEE Transactions on Cybernetics"
+      ],
+      "volume": "53",
+      "issue": "5",
+      "page": "3101-3113",
+      "published": {
+        "date-parts": [
+          [
+            2023,
+            5
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+      "URL": "https://doi.org/10.1109/tcyb.2022.3151855"
+    }
+  },
+  {
+    "key": "Aytug2005",
+    "status": "retrieved",
+    "DOI": "10.1016/j.ejor.2003.08.027",
+    "metadata": {
+      "title": [
+        "Executing production schedules in the face of uncertainties: A review and some future directions"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "Haldun",
+          "family": "Aytug",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Mark A.",
+          "family": "Lawley",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Kenneth",
+          "family": "McKay",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Shantha",
+          "family": "Mohan",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Reha",
+          "family": "Uzsoy",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "European Journal of Operational Research"
+      ],
+      "volume": "161",
+      "issue": "1",
+      "page": "86-110",
+      "published": {
+        "date-parts": [
+          [
+            2005,
+            2
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Elsevier BV",
+      "URL": "https://doi.org/10.1016/j.ejor.2003.08.027"
+    }
+  },
+  {
+    "key": "Burke2013",
+    "status": "retrieved",
+    "DOI": "10.1057/jors.2013.71",
+    "metadata": {
+      "title": [
+        "Hyper-heuristics: a survey of the state of the art"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "Edmund K",
+          "family": "Burke",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "University of Stirling Scotland UK"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Michel",
+          "family": "Gendreau",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Montreal Montreal Canada"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Matthew",
+          "family": "Hyde",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of East Anglia Norwich UK"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Graham",
+          "family": "Kendall",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Nottingham Nottingham UK"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Gabriela",
+          "family": "Ochoa",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Stirling Scotland UK"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Ender",
+          "family": "Özcan",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Nottingham Nottingham UK"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Rong",
+          "family": "Qu",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Nottingham Nottingham UK"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Journal of the Operational Research Society"
+      ],
+      "volume": "64",
+      "issue": "12",
+      "page": "1695-1724",
+      "published": {
+        "date-parts": [
+          [
+            2013,
+            12
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Informa UK Limited",
+      "URL": "https://doi.org/10.1057/jors.2013.71"
+    }
+  },
+  {
+    "key": "Chang2022",
+    "status": "retrieved",
+    "DOI": "10.3390/pr10040760",
+    "metadata": {
+      "title": [
+        "Deep Reinforcement Learning for Dynamic Flexible Job Shop Scheduling with Random Job Arrival"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "Jingru",
+          "family": "Chang",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "University of Chinese Academy of Sciences, Beijing 100049, China"
+            },
+            {
+              "name": "Shenyang Institute of Computing Technology, Chinese Academy of Sciences, Shenyang 110168, China"
+            },
+            {
+              "name": "Department of Software Engineering, Dalian Neusoft University of Information, Dalian 116023, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Dong",
+          "family": "Yu",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Shenyang Institute of Computing Technology, Chinese Academy of Sciences, Shenyang 110168, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Yi",
+          "family": "Hu",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Shenyang Institute of Computing Technology, Chinese Academy of Sciences, Shenyang 110168, China"
+            },
+            {
+              "name": "Shenyang Zhongke CNC Technology Co., Ltd., Shenyang 110168, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Wuwei",
+          "family": "He",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Chinese Academy of Sciences, Beijing 100049, China"
+            },
+            {
+              "name": "Shenyang Institute of Computing Technology, Chinese Academy of Sciences, Shenyang 110168, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Haoyu",
+          "family": "Yu",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Chinese Academy of Sciences, Beijing 100049, China"
+            },
+            {
+              "name": "Shenyang Institute of Computing Technology, Chinese Academy of Sciences, Shenyang 110168, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Processes"
+      ],
+      "volume": "10",
+      "issue": "4",
+      "page": "760",
+      "published": {
+        "date-parts": [
+          [
+            2022,
+            4,
+            13
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "MDPI AG",
+      "URL": "https://doi.org/10.3390/pr10040760"
+    }
+  },
+  {
+    "key": "Dietterich2000",
+    "status": "retrieved",
+    "DOI": "10.1613/jair.639",
+    "metadata": {
+      "title": [
+        "Hierarchical Reinforcement Learning with the MAXQ Value Function Decomposition"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "T. G.",
+          "family": "Dietterich",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Journal of Artificial Intelligence Research"
+      ],
+      "volume": "13",
+      "issue": null,
+      "page": "227-303",
+      "published": {
+        "date-parts": [
+          [
+            2000,
+            11,
+            1
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "AI Access Foundation",
+      "URL": "https://doi.org/10.1613/jair.639"
+    }
+  },
+  {
+    "key": "Fuladi2024",
+    "status": "retrieved",
+    "DOI": "10.3390/a17040142",
+    "metadata": {
+      "title": [
+        "Dynamic Events in the Flexible Job-Shop Scheduling Problem: Rescheduling with a Hybrid Metaheuristic Algorithm"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0009-0000-4430-5699",
+          "authenticated-orcid": false,
+          "given": "Shubhendu Kshitij",
+          "family": "Fuladi",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "Department of Information Systems, Pukyong National University, Busan 608737, Republic of Korea"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0003-2168-7983",
+          "authenticated-orcid": false,
+          "given": "Chang-Soo",
+          "family": "Kim",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Department of Information Systems, Pukyong National University, Busan 608737, Republic of Korea"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Algorithms"
+      ],
+      "volume": "17",
+      "issue": "4",
+      "page": "142",
+      "published": {
+        "date-parts": [
+          [
+            2024,
+            3,
+            28
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "MDPI AG",
+      "URL": "https://doi.org/10.3390/a17040142"
+    }
+  },
+  {
+    "key": "Gao2006",
+    "status": "retrieved",
+    "DOI": "10.1145/1143997.1144181",
+    "metadata": {
+      "title": [
+        "A hybrid of genetic algorithm and bottleneck shifting for flexible job shop scheduling problemA hybrid of genetic algorithm and bottleneck shifting for flexible job shop scheduling problem"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "Jie",
+          "family": "Gao",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "Xi'an Jiaotong University, Xi'an, China"
+            }
+          ],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "given": "Mitsuo",
+          "family": "Gen",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Waseda University, Kitakyushu, Japan"
+            }
+          ],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "given": "Linyan",
+          "family": "Sun",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Xi'an Jiaotong University, Xi'an, China"
+            }
+          ],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Proceedings of the 8th annual conference on Genetic and evolutionary computation"
+      ],
+      "volume": null,
+      "issue": null,
+      "page": "1157-1164",
+      "published": {
+        "date-parts": [
+          [
+            2006,
+            7,
+            8
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "ACM",
+      "URL": "https://doi.org/10.1145/1143997.1144181"
+    }
+  },
+  {
+    "key": "Lei2024",
+    "status": "retrieved",
+    "DOI": "10.1109/tii.2023.3272661",
+    "metadata": {
+      "title": [
+        "Large-Scale Dynamic Scheduling for Flexible Job-Shop With Random Arrivals of New Jobs by Hierarchical Reinforcement Learning"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0000-0003-0758-1488",
+          "authenticated-orcid": false,
+          "given": "Kun",
+          "family": "Lei",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "School of Mechanical Engineering, Southwest Jiaotong University, Chengdu, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0001-5520-7701",
+          "authenticated-orcid": false,
+          "given": "Peng",
+          "family": "Guo",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "School of Mechanical Engineering, Southwest Jiaotong University, Chengdu, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0003-4308-2379",
+          "authenticated-orcid": false,
+          "given": "Yi",
+          "family": "Wang",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Department of Mathematics, Auburn University at Montgomery, Montgomery, AL, USA"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0003-1655-3980",
+          "authenticated-orcid": false,
+          "given": "Jian",
+          "family": "Zhang",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "School of Mechanical Engineering, Southwest Jiaotong University, Chengdu, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Xiangyin",
+          "family": "Meng",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "School of Mechanical Engineering, Southwest Jiaotong University, Chengdu, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Linmao",
+          "family": "Qian",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "School of Mechanical Engineering, Southwest Jiaotong University, Chengdu, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "IEEE Transactions on Industrial Informatics"
+      ],
+      "volume": "20",
+      "issue": "1",
+      "page": "1007-1018",
+      "published": {
+        "date-parts": [
+          [
+            2024,
+            1
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+      "URL": "https://doi.org/10.1109/tii.2023.3272661"
+    }
+  },
+  {
+    "key": "Oh2022",
+    "status": "retrieved",
+    "DOI": "10.1093/jcde/qwac044",
+    "metadata": {
+      "title": [
+        "Distributional reinforcement learning with the independent learners for flexible job shop scheduling problem with high variability"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "Seung Heon",
+          "family": "Oh",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "Department of Naval Architecture and Ocean Engineering, Seoul National University , Seoul 08826, Republic of Korea"
+            }
+          ],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "given": "Young In",
+          "family": "Cho",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Department of Naval Architecture and Ocean Engineering, Seoul National University , Seoul 08826, Republic of Korea"
+            }
+          ],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "given": "Jong Hun",
+          "family": "Woo",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Department of Naval Architecture and Ocean Engineering, Seoul National University , Seoul 08826, Republic of Korea"
+            },
+            {
+              "name": "Research Institute of Marine Systems Engineering, Seoul National University , Seoul 08826, Republic of Korea"
+            }
+          ],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Journal of Computational Design and Engineering"
+      ],
+      "volume": "9",
+      "issue": "4",
+      "page": "1157-1174",
+      "published": {
+        "date-parts": [
+          [
+            2022,
+            7,
+            6
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Oxford University Press (OUP)",
+      "URL": "https://doi.org/10.1093/jcde/qwac044"
+    }
+  },
+  {
+    "key": "Ouelhadj2009",
+    "status": "retrieved",
+    "DOI": "10.1007/s10951-008-0090-8",
+    "metadata": {
+      "title": [
+        "A survey of dynamic scheduling in manufacturing systems"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "Djamila",
+          "family": "Ouelhadj",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Sanja",
+          "family": "Petrovic",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Journal of Scheduling"
+      ],
+      "volume": "12",
+      "issue": "4",
+      "page": "417-431",
+      "published": {
+        "date-parts": [
+          [
+            2008,
+            10,
+            28
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Springer Science and Business Media LLC",
+      "URL": "https://doi.org/10.1007/s10951-008-0090-8"
+    }
+  },
+  {
+    "key": "Park2021",
+    "status": "retrieved",
+    "DOI": "10.1080/00207543.2020.1870013",
+    "metadata": {
+      "title": [
+        "Learning to schedule job-shop problems: representation and policy learning using graph neural network and reinforcement learning"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0000-0002-6778-7632",
+          "authenticated-orcid": false,
+          "given": "Junyoung",
+          "family": "Park",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "Industrial and Systems Engineering, Korea Advanced Institute of Science and Technology",
+              "place": [
+                "Daejeon, Korea"
+              ]
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Jaehyeong",
+          "family": "Chun",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Industrial and Systems Engineering, Korea Advanced Institute of Science and Technology",
+              "place": [
+                "Daejeon, Korea"
+              ]
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0009-0000-4903-8745",
+          "authenticated-orcid": false,
+          "given": "Sang Hun",
+          "family": "Kim",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Samsung Electronics",
+              "place": [
+                "Suwon, Korea"
+              ]
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Youngkook",
+          "family": "Kim",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Samsung Electronics",
+              "place": [
+                "Suwon, Korea"
+              ]
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0003-2620-1479",
+          "authenticated-orcid": false,
+          "given": "Jinkyoo",
+          "family": "Park",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Industrial and Systems Engineering, Korea Advanced Institute of Science and Technology",
+              "place": [
+                "Daejeon, Korea"
+              ]
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "International Journal of Production Research"
+      ],
+      "volume": "59",
+      "issue": "11",
+      "page": "3360-3377",
+      "published": {
+        "date-parts": [
+          [
+            2021,
+            1,
+            28
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Informa UK Limited",
+      "URL": "https://doi.org/10.1080/00207543.2020.1870013"
+    }
+  },
+  {
+    "key": "Pujawan2004",
+    "status": "retrieved",
+    "DOI": "10.1080/09537280410001726320",
+    "metadata": {
+      "title": [
+        "Schedule nervousness in a manufacturing system: a case study"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "I Nyoman",
+          "family": "Pujawan",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "a   Manchester Business School , University of Manchester , Booth Street West, Manchester, M15 6PB,  UK  E-mail:"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Production Planning &amp; Control"
+      ],
+      "volume": "15",
+      "issue": "5",
+      "page": "515-524",
+      "published": {
+        "date-parts": [
+          [
+            2004,
+            7
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Informa UK Limited",
+      "URL": "https://doi.org/10.1080/09537280410001726320"
+    }
+  },
+  {
+    "key": "Ren2024",
+    "status": "retrieved",
+    "DOI": "10.1038/s41598-024-79593-8",
+    "metadata": {
+      "title": [
+        "Dynamic scheduling for flexible job shop based on MachineRank algorithm and reinforcement learning"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "Fujie",
+          "family": "Ren",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Haibin",
+          "family": "Liu",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Scientific Reports"
+      ],
+      "volume": "14",
+      "issue": "1",
+      "page": null,
+      "published": {
+        "date-parts": [
+          [
+            2024,
+            11,
+            29
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Springer Science and Business Media LLC",
+      "URL": "https://doi.org/10.1038/s41598-024-79593-8"
+    }
+  },
+  {
+    "key": "Schulman2017",
+    "status": "no DOI; original publisher/arXiv metadata must be checked",
+    "reference": "Schulman, John, Wolski, Filip, Dhariwal, Prafulla, Radford, Alec, and Klimov, Oleg (2017). “Proximal Policy Optimization Algorithms.” arXiv:1707.06347v2. https://arxiv.org/abs/1707.06347."
+  },
+  {
+    "key": "ShenYao2015",
+    "status": "retrieved",
+    "DOI": "10.1016/j.ins.2014.11.036",
+    "metadata": {
+      "title": [
+        "Mathematical modeling and multi-objective evolutionary algorithms applied to dynamic flexible job shop scheduling problems"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "Xiao-Ning",
+          "family": "Shen",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Xin",
+          "family": "Yao",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Information Sciences"
+      ],
+      "volume": "298",
+      "issue": null,
+      "page": "198-224",
+      "published": {
+        "date-parts": [
+          [
+            2015,
+            3
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Elsevier BV",
+      "URL": "https://doi.org/10.1016/j.ins.2014.11.036"
+    }
+  },
+  {
+    "key": "Smit2025",
+    "status": "retrieved",
+    "DOI": "10.1016/j.cor.2024.106914",
+    "metadata": {
+      "title": [
+        "Graph neural networks for job shop scheduling problems: A survey"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "Igor G.",
+          "family": "Smit",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Jianan",
+          "family": "Zhou",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0002-1629-6040",
+          "authenticated-orcid": false,
+          "given": "Robbert",
+          "family": "Reijnen",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0002-3625-6599",
+          "authenticated-orcid": false,
+          "given": "Yaoxin",
+          "family": "Wu",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Jian",
+          "family": "Chen",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Cong",
+          "family": "Zhang",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Zaharah",
+          "family": "Bukhsh",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Yingqian",
+          "family": "Zhang",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Wim",
+          "family": "Nuijten",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Computers &amp; Operations Research"
+      ],
+      "volume": "176",
+      "issue": null,
+      "page": "106914",
+      "published": {
+        "date-parts": [
+          [
+            2025,
+            4
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Elsevier BV",
+      "URL": "https://doi.org/10.1016/j.cor.2024.106914"
+    }
+  },
+  {
+    "key": "Song2022",
+    "status": "retrieved",
+    "DOI": "10.1109/tii.2022.3189725",
+    "metadata": {
+      "title": [
+        "Flexible Job-Shop Scheduling via Graph Neural Network and Deep Reinforcement Learning"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0000-0001-7624-1861",
+          "authenticated-orcid": false,
+          "given": "Wen",
+          "family": "Song",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "Institute of Marine Science and Technology, Shandong University, Qingdao, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Xinyang",
+          "family": "Chen",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "School of Control Science and Engineering, Shandong University, Jinan, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0001-9686-9592",
+          "authenticated-orcid": false,
+          "given": "Qiqiang",
+          "family": "Li",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "School of Control Science and Engineering, Shandong University, Jinan, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0002-4499-759X",
+          "authenticated-orcid": false,
+          "given": "Zhiguang",
+          "family": "Cao",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Singapore Institute of Manufacturing Technology, Singapore"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "IEEE Transactions on Industrial Informatics"
+      ],
+      "volume": "19",
+      "issue": "2",
+      "page": "1600-1610",
+      "published": {
+        "date-parts": [
+          [
+            2023,
+            2
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+      "URL": "https://doi.org/10.1109/tii.2022.3189725"
+    }
+  },
+  {
+    "key": "Sutton1999",
+    "status": "retrieved",
+    "DOI": "10.1016/s0004-3702(99)00052-1",
+    "metadata": {
+      "title": [
+        "Between MDPs and semi-MDPs: A framework for temporal abstraction in reinforcement learning"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "Richard S.",
+          "family": "Sutton",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Doina",
+          "family": "Precup",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Satinder",
+          "family": "Singh",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Artificial Intelligence"
+      ],
+      "volume": "112",
+      "issue": "1-2",
+      "page": "181-211",
+      "published": {
+        "date-parts": [
+          [
+            1999,
+            8
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Elsevier BV",
+      "URL": "https://doi.org/10.1016/s0004-3702(99)00052-1"
+    }
+  },
+  {
+    "key": "Tassel2021",
+    "status": "retrieved",
+    "DOI": "10.48550/arXiv.2104.03760",
+    "metadata": {
+      "title": null,
+      "titles": [
+        {
+          "title": "A Reinforcement Learning Environment For Job-Shop Scheduling"
+        }
+      ],
+      "author": null,
+      "creators": [
+        {
+          "name": "Tassel, Pierre",
+          "nameType": "Personal",
+          "givenName": "Pierre",
+          "familyName": "Tassel",
+          "affiliation": [],
+          "nameIdentifiers": []
+        },
+        {
+          "name": "Gebser, Martin",
+          "nameType": "Personal",
+          "givenName": "Martin",
+          "familyName": "Gebser",
+          "affiliation": [],
+          "nameIdentifiers": []
+        },
+        {
+          "name": "Schekotihin, Konstantin",
+          "nameType": "Personal",
+          "givenName": "Konstantin",
+          "familyName": "Schekotihin",
+          "affiliation": [],
+          "nameIdentifiers": []
+        }
+      ],
+      "container-title": null,
+      "volume": null,
+      "issue": null,
+      "page": null,
+      "published": "2021",
+      "publicationYear": 2021,
+      "publisher": "arXiv",
+      "URL": null
+    }
+  },
+  {
+    "key": "Tiacci2024",
+    "status": "retrieved",
+    "DOI": "10.1016/j.simpat.2024.102948",
+    "metadata": {
+      "title": [
+        "A discrete event simulator to implement deep reinforcement learning for the dynamic flexible job shop scheduling problem"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0000-0002-5698-2125",
+          "authenticated-orcid": false,
+          "given": "Lorenzo",
+          "family": "Tiacci",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0003-3822-8169",
+          "authenticated-orcid": false,
+          "given": "Andrea",
+          "family": "Rossi",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Simulation Modelling Practice and Theory"
+      ],
+      "volume": "134",
+      "issue": null,
+      "page": "102948",
+      "published": {
+        "date-parts": [
+          [
+            2024,
+            7
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Elsevier BV",
+      "URL": "https://doi.org/10.1016/j.simpat.2024.102948"
+    }
+  },
+  {
+    "key": "Vieira2003",
+    "status": "retrieved",
+    "DOI": "10.1023/a:1022235519958",
+    "metadata": {
+      "title": [
+        "Rescheduling Manufacturing Systems: A Framework of Strategies, Policies, and Methods"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "given": "Guilherme E.",
+          "family": "Vieira",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Jeffrey W.",
+          "family": "Herrmann",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Edward",
+          "family": "Lin",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Journal of Scheduling"
+      ],
+      "volume": "6",
+      "issue": "1",
+      "page": "39-62",
+      "published": {
+        "date-parts": [
+          [
+            2003,
+            1
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Springer Science and Business Media LLC",
+      "URL": "https://doi.org/10.1023/a:1022235519958"
+    }
+  },
+  {
+    "key": "Wang2024",
+    "status": "retrieved",
+    "DOI": "10.1109/TNNLS.2023.3306421",
+    "metadata": {
+      "title": [
+        "Flexible Job Shop Scheduling via Dual Attention Network-Based Reinforcement Learning"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0009-0004-6997-8602",
+          "authenticated-orcid": false,
+          "given": "Runqing",
+          "family": "Wang",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "National Key Laboratory of Autonomous Intelligent Unmanned Systems, School of Automation, Beijing Institute of Technology, Beijing, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0002-7266-2412",
+          "authenticated-orcid": false,
+          "given": "Gang",
+          "family": "Wang",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "National Key Laboratory of Autonomous Intelligent Unmanned Systems, School of Automation, Beijing Institute of Technology, Beijing, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0001-9898-3129",
+          "authenticated-orcid": false,
+          "given": "Jian",
+          "family": "Sun",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "National Key Laboratory of Autonomous Intelligent Unmanned Systems, School of Automation, Beijing Institute of Technology, Beijing, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0002-1111-7285",
+          "authenticated-orcid": false,
+          "given": "Fang",
+          "family": "Deng",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "National Key Laboratory of Autonomous Intelligent Unmanned Systems, School of Automation, Beijing Institute of Technology, Beijing, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0003-2449-9793",
+          "authenticated-orcid": false,
+          "given": "Jie",
+          "family": "Chen",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Department of Control Science and Engineering, Tongji University, Shanghai, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "IEEE Transactions on Neural Networks and Learning Systems"
+      ],
+      "volume": "35",
+      "issue": "3",
+      "page": "3091-3102",
+      "published": {
+        "date-parts": [
+          [
+            2024,
+            3
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+      "URL": "https://doi.org/10.1109/tnnls.2023.3306421"
+    }
+  },
+  {
+    "key": "Wu2023",
+    "status": "retrieved",
+    "DOI": "10.3390/pr11072018",
+    "metadata": {
+      "title": [
+        "Efficient Multi-Objective Optimization on Dynamic Flexible Job Shop Scheduling Using Deep Reinforcement Learning Approach"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0009-0008-8532-2346",
+          "authenticated-orcid": false,
+          "given": "Zufa",
+          "family": "Wu",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "Faculty of Information Engineering and Automation, Kunming University of Science and Technology, Kunming 650504, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Hongbo",
+          "family": "Fan",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Faculty of Information Engineering and Automation, Kunming University of Science and Technology, Kunming 650504, China"
+            },
+            {
+              "name": "Faculty of Modern Agricultural Engineering, Kunming University of Science and Technology, Kunming 650500, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Yimeng",
+          "family": "Sun",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Faculty of Information Engineering and Automation, Kunming University of Science and Technology, Kunming 650504, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Manyu",
+          "family": "Peng",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Faculty of Information Engineering and Automation, Kunming University of Science and Technology, Kunming 650504, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Processes"
+      ],
+      "volume": "11",
+      "issue": "7",
+      "page": "2018",
+      "published": {
+        "date-parts": [
+          [
+            2023,
+            7,
+            6
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "MDPI AG",
+      "URL": "https://doi.org/10.3390/pr11072018"
+    }
+  },
+  {
+    "key": "Wu2025",
+    "status": "retrieved",
+    "DOI": "10.3390/pr13041246",
+    "metadata": {
+      "title": [
+        "Dynamic Scheduling for Multi-Objective Flexible Job Shops with Machine Breakdown by Deep Reinforcement Learning"
+      ],
+      "titles": null,
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0000-0001-7133-185X",
+          "authenticated-orcid": false,
+          "given": "Rui",
+          "family": "Wu",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "Hubei Key Laboratory of Modern Manufacturing and Quality Engineering, Hubei University of Technology, Wuhan 430068, China"
+            },
+            {
+              "name": "School of Mechanical Engineering, Hubei University of Technology, Wuhan 430068, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Jianxin",
+          "family": "Zheng",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Hubei Key Laboratory of Modern Manufacturing and Quality Engineering, Hubei University of Technology, Wuhan 430068, China"
+            },
+            {
+              "name": "School of Mechanical Engineering, Hubei University of Technology, Wuhan 430068, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0002-8098-3857",
+          "authenticated-orcid": false,
+          "given": "Xiyan",
+          "family": "Yin",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "Hubei Key Laboratory of Modern Manufacturing and Quality Engineering, Hubei University of Technology, Wuhan 430068, China"
+            },
+            {
+              "name": "School of Mechanical Engineering, Hubei University of Technology, Wuhan 430068, China"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "creators": null,
+      "container-title": [
+        "Processes"
+      ],
+      "volume": "13",
+      "issue": "4",
+      "page": "1246",
+      "published": {
+        "date-parts": [
+          [
+            2025,
+            4,
+            20
+          ]
+        ]
+      },
+      "publicationYear": null,
+      "publisher": "MDPI AG",
+      "URL": "https://doi.org/10.3390/pr13041246"
+    }
+  },
+  {
+    "key": "Zhang2020",
+    "status": "no DOI; original publisher/arXiv metadata must be checked",
+    "reference": "Zhang, Cong, Song, Wen, Cao, Zhiguang, Zhang, Jie, Tan, Puay Siew, and Xu, Chi (2020). “Learning to Dispatch for Job Shop Scheduling via Deep Reinforcement Learning.” Advances in Neural Information Processing Systems, 33, 1621–1632. https://proceedings.neurips.cc/paper/2020/hash/11958dfee29b6709f48a9ba0387a2431-Abstract.html."
+  }
+]

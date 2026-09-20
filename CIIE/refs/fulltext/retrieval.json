@@ -1,0 +1,49 @@
+[
+  {
+    "id": "Schulman2017",
+    "url": "https://arxiv.org/pdf/1707.06347",
+    "status": "downloaded",
+    "bytes": 2923532
+  },
+  {
+    "id": "Vieira2003",
+    "url": "https://isr.umd.edu/Labs/CIM/projects/jos-rescheduling.pdf",
+    "status": "downloaded",
+    "bytes": 362490
+  },
+  {
+    "id": "Ouelhadj2009",
+    "url": "https://researchportal.port.ac.uk/files/96149/JOS.pdf",
+    "status": "HTTP Error 403: Forbidden"
+  },
+  {
+    "id": "Sutton1999",
+    "url": "https://people.eecs.berkeley.edu/~russell/classes/cs294/f05/papers/sutton%2Bal-1999.pdf",
+    "status": "downloaded",
+    "bytes": 756327
+  },
+  {
+    "id": "Burke2013",
+    "url": "https://people.cs.nott.ac.uk/pszrq/files/HHSurveyJORS2013.pdf",
+    "status": "downloaded",
+    "bytes": 496301
+  },
+  {
+    "id": "Gao2006",
+    "url": "https://www.cs.york.ac.uk/rts/docs/GECCO_2006/docs/p1157.pdf",
+    "status": "downloaded",
+    "bytes": 489391
+  },
+  {
+    "id": "Song2022",
+    "url": "https://datadriving.github.io/pdf/2022-TII-songwen.pdf",
+    "status": "downloaded",
+    "bytes": 3528319
+  },
+  {
+    "id": "Dietterich2000",
+    "url": "https://aima.eecs.berkeley.edu/~russell/classes/cs294/f05/papers/dietterich-2000.pdf",
+    "status": "downloaded",
+    "bytes": 967747
+  }
+]

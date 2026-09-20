@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "pages": 7,
+  "english_abstract_words": 187,
+  "references_in_body_and_bibliography": 25,
+  "unique_papers": 25,
+  "tables": 2,
+  "numbered_equations": 7,
+  "bytes": 38399,
+  "source_groups": {
+    "base": 10,
+    "classical": 5,
+    "learning": 5,
+    "dynamic": 5
+  }
+}
