@@ -70,13 +70,13 @@ def scenario_config(config, scenario: str):
         setattr(cfg, "interarrival_uniform_high", 45.0)
         setattr(cfg, "hl_bottleneck_order_prob", 0.0)
         setattr(cfg, "hl_bottleneck_order_machine_count", 1)
-        setattr(cfg, "hl_due_date_urgent_prob", 0.3)
+        setattr(cfg, "hl_due_date_urgent_prob", 0.1)
         setattr(cfg, "hl_due_date_k_urgent_low", 1.5)
         setattr(cfg, "hl_due_date_k_urgent_high", 3.0)
-        setattr(cfg, "hl_due_date_k_normal_low", 7.0)
-        setattr(cfg, "hl_due_date_k_normal_high", 10.0)
+        setattr(cfg, "hl_due_date_k_normal_low", 8.0)
+        setattr(cfg, "hl_due_date_k_normal_high", 12.0)
     elif scenario == "urgent":
-        # Baseline environment with a tighter urgent due-date range and a looser normal range.
+        # Same due-date distribution as baseline; only the scenario label is retained.
         setattr(cfg, "init_jobs", 50)
         setattr(cfg, "burst_size", 1)
         setattr(cfg, "hl_burst_size_mode", "fixed")
@@ -88,8 +88,8 @@ def scenario_config(config, scenario: str):
         setattr(cfg, "hl_bottleneck_order_prob", 0.0)
         setattr(cfg, "hl_bottleneck_order_machine_count", 1)
         setattr(cfg, "hl_due_date_urgent_prob", 0.3)
-        setattr(cfg, "hl_due_date_k_urgent_low", 1.2)
-        setattr(cfg, "hl_due_date_k_urgent_high", 2.0)
+        setattr(cfg, "hl_due_date_k_urgent_low", 1.5)
+        setattr(cfg, "hl_due_date_k_urgent_high", 3.0)
         setattr(cfg, "hl_due_date_k_normal_low", 8.0)
         setattr(cfg, "hl_due_date_k_normal_high", 12.0)
     elif scenario == "custom":
@@ -110,11 +110,11 @@ def scenario_config(config, scenario: str):
         setattr(cfg, "hl_bottleneck_order_machine_count", 1)
         setattr(cfg, "hl_bottleneck_exclude_urgent", True)
         setattr(cfg, "hl_bottleneck_group_sampling", "rolling_freq")
-        setattr(cfg, "hl_due_date_urgent_prob", 0.3)
+        setattr(cfg, "hl_due_date_urgent_prob", 0.1)
         setattr(cfg, "hl_due_date_k_urgent_low", 1.5)
         setattr(cfg, "hl_due_date_k_urgent_high", 3.0)
-        setattr(cfg, "hl_due_date_k_normal_low", 7.0)
-        setattr(cfg, "hl_due_date_k_normal_high", 10.0)
+        setattr(cfg, "hl_due_date_k_normal_low", 8.0)
+        setattr(cfg, "hl_due_date_k_normal_high", 12.0)
     elif scenario == "bottleneck_order":
         setattr(cfg, "init_jobs", 30)
         setattr(cfg, "burst_size", 1)

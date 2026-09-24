@@ -1,13 +1,13 @@
-# Smoke test: one fixed problem per scenario for all 100 training updates.
-# Vector slots 0/1/2 resolve to baseline/urgent/burst_cluster.
-# Lower-level scheduler: referencePPO.
-# High-level actions: HOLD plus three lower scheduling methods.
+# Smoke test: one fixed burst-cluster problem for all 200 training updates.
+# One vector environment is used; the same event instance is reused for 200 episodes.
+# Lower-level schedulers: referencePPO, current Greedy + Swap, and PPO Append.
+# High-level actions: HOLD, PPO reschedule, Greedy insertion, and PPO append.
 
 hl_gate_policy: ppo
 hl_action_mode: lower_methods
 scheduler_type: PPO
 ll_ppo_model_path: trained_weights\lower_level\referencePPO.pth
-hl_ppo_model_path: trained_weights\high_level\HLPPO005.pth
+hl_ppo_model_path: trained_weights\high_level\HLPPO_smoke_burst_cluster_fixed200.pth
 
 # Lower-level model shape/state contract. These values must match referencePPO.pth.
 fea_j_input_dim: 20
@@ -35,8 +35,8 @@ burst_size: 1
 event_seed: 1
 fast_mode: true
 
-# Three vector slots resolve deterministically to baseline, urgent, burst_cluster.
-hl_env_scenario: mixed_base_urgent_burst
+# Fixed scenario for this smoke test.
+hl_env_scenario: burst_cluster
 hl_bottleneck_order_prob: 0.0
 hl_bottleneck_order_machine_count: 1
 
@@ -44,8 +44,8 @@ hl_bottleneck_order_machine_count: 1
 hl_due_date_urgent_prob: 0.3
 hl_due_date_k_urgent_low: 1.5
 hl_due_date_k_urgent_high: 3.0
-hl_due_date_k_normal_low: 7.0
-hl_due_date_k_normal_high: 10.0
+hl_due_date_k_normal_low: 8.0
+hl_due_date_k_normal_high: 12.0
 
 # Intermediate arrival events auto-HOLD between high-level decisions.
 hl_gate_decision_interval: 2
@@ -56,23 +56,24 @@ baseline_cadence: 1
 ll_eval_action_selection: greedy
 ll_rollout_k: 1
 
-# Match the current fixed Greedy implementation used in the rule baseline.
-greedy_variant: repair
-greedy_repair_passes: 2
-greedy_repair_max_candidates: 3
-greedy_repair_time_budget_sec: null
-hl_initial_release_prob: 0.75
+# Use the current Greedy + Swap implementation for the Greedy lower method.
+greedy_variant: greedy_swap
+greedy_swap_candidates: 50
+greedy_swap_passes: 50
+greedy_swap_seed: 0
+greedy_swap_continue_on_stagnation: true
+hl_initial_release_prob: 0.5
 
 hl_td_credit_mode: step_only
 hl_td_signal_source: agent_only
 hl_td_reward_coef: 0.1
-hl_mk_reward_coef: 0.0
+hl_mk_reward_coef: 0.1
 hl_buffer_penalty_coef: 0.01
 
 hl_stability_reward_coef: 0.01
 
-# Smoke-test output name; do not overwrite the regular HLPPO checkpoint.
-hl_ppo_name: HLPPO_smoke_3scenarios_fixed100
+# One environment and one fixed instance for the full 200 updates.
+hl_ppo_name: HLPPO_smoke_burst_cluster_fixed200
 hl_ppo_updates: 200
 hl_ppo_num_envs: 1
 hl_ppo_use_async_envs: true
@@ -91,7 +92,6 @@ hl_ppo_update_epochs: 2
 hl_ppo_minibatch_size: 160
 hl_ppo_max_grad_norm: 1.0
 hl_ppo_validate_every: 10
-# One episode is collected per env per update; 100 keeps the same problem for all updates.
 hl_ppo_instance_episodes: 200
 hl_ppo_same_problem_eval_every: 0
 

@@ -12,8 +12,10 @@ class FlushOrchestrator:
         self.buffer = [SimpleNamespace(meta={}, operations=[])]
         self._last_full_rows = []
         self.flushed = False
+        self.calls = []
 
     def event_release_and_reschedule(self, t, event_id=None, **kwargs):
+        self.calls.append(kwargs)
         if kwargs.get("select_buffer") is False:
             self.buffer.clear()
             self.flushed = True
@@ -30,9 +32,10 @@ class TerminalFlushTests(unittest.TestCase):
     def test_flush_is_included_in_td_and_stability_once(self):
         env = object.__new__(gate.HLGateEnv)
         for key, value in dict(
-            hl_action_mode="lower_methods", t_now=10.0, t_next=11.0,
+            hl_action_mode="ppo_anchor_methods", t_now=10.0, t_next=11.0,
             events_done=0, event_horizon=1, _prev_arrival_time=0.0,
             _last_release_event_idx=0, _last_release_td=10.0,
+            _last_release_mk=0.0,
             baseline_event_td=[20.0], baseline_final_td=30.0,
             baseline_final_mk=0.0, baseline_release_count=0,
             baseline_cadence=1, baseline_event_cadence=1,
@@ -51,6 +54,8 @@ class TerminalFlushTests(unittest.TestCase):
             _, info, done = env._single_arrival_step(2)
         self.assertTrue(done)
         self.assertTrue(env.orch.flushed)
+        self.assertEqual(env.orch.calls[-1]["lower_method"], "ppo_append")
+        self.assertFalse(env.orch.calls[-1]["select_buffer"])
         self.assertEqual(info["reward_td_penalty"], -90.0)
         self.assertEqual(info["actual_td"], 100.0)
         self.assertEqual(env._last_release_td, 100.0)

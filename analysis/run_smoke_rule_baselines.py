@@ -5,12 +5,13 @@ The runner reuses the same dynamic world and lower-level dispatch used by
 baseline slot of the smoke configuration:
 
 * raw Buffer slack < 0 -> PPO_RESCHEDULE, otherwise HOLD;
-* ordinary Buffer slack < 0 -> GREEDY_INSERTION, otherwise HOLD;
-* Buffer slack against 75% of the current makespan < 0 -> GREEDY_INSERTION,
-  otherwise Buffer jobs > 5 -> PPO_APPEND, otherwise HOLD.
-  PPO_APPEND fixes the plan prefix before 75% of current makespan, then
-  jointly re-schedules the old suffix and selected buffer work with PPO from
-  that anchor.
+* Configured tail-reference slack < 0 -> GREEDY_INSERTION, otherwise HOLD;
+* Configured tail-reference slack < 0 -> GREEDY_INSERTION, otherwise when
+  Buffer jobs > 5 -> PPO_APPEND, otherwise HOLD.
+  PPO_APPEND fixes the plan prefix at its configured anchor over the
+  reschedulable segment, then jointly re-schedules the old suffix and
+  positive-slack buffer work with PPO. Each Greedy call selects at most five
+  negative-slack jobs.
 
 Each run enables the extended ``*_ppo_release_log.csv`` format, which writes
 one row per arrival event plus INIT and END rows.
@@ -29,7 +30,6 @@ DEFAULT_CONFIG = PROJECT_ROOT / "yaml_config" / "HLPPO_smoke_3scenarios_fixed100
 DEFAULT_OUTPUT_ROOT = PROJECT_ROOT / "analysis_results" / "hl_smoke_rules"
 SUPPORTED_STRATEGIES = (
     "slack0_ppo_reschedule",
-    "slack_greedy_buffer5_append_hold",
     "slack_greedy_only",
     "tail_slack_greedy_buffer5_append_hold",
 )
@@ -44,6 +44,12 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--scenario",
+        choices=("baseline", "urgent", "burst_cluster"),
+        default="baseline",
+        help="Concrete high-level environment scenario to evaluate.",
+    )
     parser.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUT_ROOT)
     parser.add_argument(
         "--append-anchor-ratio",
@@ -82,21 +88,27 @@ def configure_strategy(
     configs,
     strategy: str,
     seed: int,
+    scenario: str,
     output_dir: Path,
     append_anchor_ratio: float | None = None,
     tail_slack_ratio: float | None = None,
 ) -> None:
-    # The smoke training env uses vector slot 0, which resolves to baseline.
-    configs.hl_env_scenario = "baseline"
-    configs.hl_env_scenario_resolved = "baseline"
+    configs.hl_env_scenario = scenario
+    configs.hl_env_scenario_resolved = scenario
     configs.event_seed = int(seed)
+    # Rule-based evaluation always makes a decision on every arrival.
+    configs.hl_gate_decision_interval = 1
     configs.hl_action_mode = "lower_methods"
     configs.scheduler_type = "PPO"
     configs.ll_eval_action_selection = "greedy"
-    configs.greedy_variant = "repair"
-    configs.greedy_repair_passes = 2
-    configs.greedy_repair_max_candidates = 3
-    configs.greedy_repair_time_budget_sec = None
+    if strategy == "tail_slack_greedy_buffer5_append_hold":
+        # Use the current production Greedy + Swap settings from the YAML.
+        configs.greedy_variant = "greedy_swap"
+    else:
+        configs.greedy_variant = "repair"
+        configs.greedy_repair_passes = 2
+        configs.greedy_repair_max_candidates = 3
+        configs.greedy_repair_time_budget_sec = None
     # Keep the full event snapshots so every release also gets a global Gantt chart.
     configs.fast_mode = False
     configs.disable_main_baseline = True
@@ -106,7 +118,6 @@ def configure_strategy(
     # name remains in the containing directory and summary CSV.
     output_slug = {
         "slack0_ppo_reschedule": "slack0_ppo",
-        "slack_greedy_buffer5_append_hold": "slack_gapp",
         "slack_greedy_only": "slack_greedy",
         "tail_slack_greedy_buffer5_append_hold": "tail_gapp",
     }[strategy]
@@ -127,9 +138,6 @@ def configure_strategy(
     if strategy == "slack0_ppo_reschedule":
         configs.hl_gate_policy = "slack_threshold"
         configs.hl_buffer_slack_release_threshold = 0.0
-    elif strategy == "slack_greedy_buffer5_append_hold":
-        configs.hl_gate_policy = "slack_greedy_buffer_append"
-        configs.hl_slack_greedy_buffer_append_threshold = 5.0
     elif strategy == "slack_greedy_only":
         configs.hl_gate_policy = "slack_greedy_only"
     elif strategy == "tail_slack_greedy_buffer5_append_hold":
@@ -144,6 +152,7 @@ def run_strategy(
     configs,
     strategy: str,
     seed: int,
+    scenario: str,
     output_root: Path,
     append_anchor_ratio: float | None = None,
     tail_slack_ratio: float | None = None,
@@ -154,6 +163,7 @@ def run_strategy(
         configs,
         strategy,
         seed,
+        scenario,
         output_dir,
         append_anchor_ratio,
         tail_slack_ratio,
@@ -171,7 +181,7 @@ def run_strategy(
     row = {
         "strategy": strategy,
         "seed": int(seed),
-        "scenario": "baseline",
+        "scenario": scenario,
         "makespan": float(final_mk),
         "total_tardiness": float(stats["total_tardiness"]),
         "obj": float(stats["objective"]),
@@ -222,7 +232,7 @@ def main() -> None:
     rows = []
     print(f"[OUTPUT] {output_root}", flush=True)
     print(f"[CONFIG] {config_path}", flush=True)
-    print(f"[ENV] scenario=baseline seed={int(args.seed)}", flush=True)
+    print(f"[ENV] scenario={args.scenario} seed={int(args.seed)}", flush=True)
 
     for strategy in args.strategies:
         print(f"[RUN] {strategy}", flush=True)
@@ -231,6 +241,7 @@ def main() -> None:
             configs,
             strategy,
             int(args.seed),
+            args.scenario,
             output_root,
             args.append_anchor_ratio,
             args.tail_slack_ratio,

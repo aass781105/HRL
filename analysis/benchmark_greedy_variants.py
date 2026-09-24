@@ -68,8 +68,6 @@ def configure_variant(
     configs.greedy_variant = variant
     configs.greedy_repair_passes = int(repair_passes)
     configs.greedy_repair_max_candidates = repair_max_candidates
-    # Keep the gate and the release selector on the same ordinary-slack scope.
-    configs.greedy_selection_reference = "ordinary"
     configs.fast_mode = True
     configs.disable_main_baseline = True
     configs.hl_release_log_all_steps = True

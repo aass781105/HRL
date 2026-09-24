@@ -1,12 +1,12 @@
 # High-level PPO gate training on baseline + urgent + burst_cluster.
 # Lower-level scheduler: referencePPO.
-# High-level actions: HOLD plus three lower scheduling methods.
+# High-level actions: HOLD plus four PPO anchor methods.
 
 hl_gate_policy: ppo
-hl_action_mode: lower_methods
+hl_action_mode: ppo_anchor_methods
 scheduler_type: PPO
 ll_ppo_model_path: trained_weights\lower_level\referencePPO.pth
-hl_ppo_model_path: trained_weights\high_level\HLPPO01.pth
+hl_ppo_model_path: trained_weights\high_level\HLPPO_anchor5_copy.pth
 
 # Lower-level model shape/state contract. These values must match referencePPO.pth.
 fea_j_input_dim: 20
@@ -62,7 +62,7 @@ hl_buffer_penalty_coef: 0.0
 
 hl_stability_reward_coef: 0.1
 
-hl_ppo_name: HLPPO01
+hl_ppo_name: HLPPO_anchor5_copy
 hl_ppo_updates: 100
 hl_ppo_num_envs: 16
 hl_ppo_use_async_envs: true

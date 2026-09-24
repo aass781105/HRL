@@ -34,8 +34,13 @@ def row(jid, op, machine, start, end):
 
 class DynamicLowerMethodsTests(unittest.TestCase):
     def setUp(self):
-        self.config_patch = patch.multiple(h.configs, scheduler_type="SPT", ll_rollout_k=1,
-                                          enable_gap_insertion=True, ll_eval_action_selection="greedy")
+        self.config_patch = patch.multiple(
+            h.configs,
+            scheduler_type="SPT",
+            ll_rollout_k=1,
+            enable_gap_insertion=True,
+            ll_eval_action_selection="greedy",
+        )
         self.config_patch.start()
         self.addCleanup(self.config_patch.stop)
         self.orch = h.GlobalTimelineOrchestrator(2, None)
@@ -60,6 +65,25 @@ class DynamicLowerMethodsTests(unittest.TestCase):
         self.assertEqual(result["lower_method"], "ppo_reschedule")
         self.assertEqual(len(rows), 4)
 
+    def test_ppo_reschedule_preserves_prefix_after_makespan_anchor(self):
+        before = copy.deepcopy(self.orch._last_full_rows)
+        result = self.orch.event_release_and_reschedule(
+            5,
+            lower_method="ppo_reschedule",
+            ppo_anchor_ratio=0.60,
+            select_buffer=False,
+        )
+
+        anchor = self.orch.last_batch_manifest["ppo_reschedule_floor_abs"]
+        self.assertAlmostEqual(anchor, 15.0)
+        rows_by_key = {(r["job"], r["op"]): r for r in self.orch._last_full_rows}
+        for old_row in before:
+            if old_row["start"] < anchor:
+                self.assertEqual(rows_by_key[(old_row["job"], old_row["op"])], old_row)
+        self.assertEqual(result["lower_method"], "ppo_reschedule")
+        self.assertTrue(self.orch.last_batch_manifest["ppo_partial_reschedule"])
+        self.assertEqual(self.orch.last_batch_manifest["ppo_fixed_prefix_row_count"], 1)
+
     def test_legacy_release_keeps_legacy_result_shape(self):
         self.orch.method = "SPT"
         self.orch._ppo = None
@@ -75,13 +99,13 @@ class DynamicLowerMethodsTests(unittest.TestCase):
             5, lower_method="ppo_append", select_buffer=False)
         rows_by_key = {(r["job"], r["op"]): r for r in self.orch._last_full_rows}
         self.assertEqual(rows_by_key[(17, 0)], before[0])
-        self.assertEqual(rows_by_key[(17, 1)]["start"], 18.75)
-        self.assertEqual(rows_by_key[(17, 1)]["end"], 23.75)
-        self.assertEqual(rows_by_key[(91, 0)]["start"], 23.75)
-        self.assertEqual(rows_by_key[(91, 1)]["start"], 26.75)
+        self.assertEqual(rows_by_key[(17, 1)]["start"], 20.0)
+        self.assertEqual(rows_by_key[(17, 1)]["end"], 25.0)
+        self.assertEqual(rows_by_key[(91, 0)]["start"], 25.0)
+        self.assertEqual(rows_by_key[(91, 1)]["start"], 28.0)
         self.assertEqual(self.orch.last_batch_manifest["n_jobs"], 2)
         self.assertEqual(self.orch.last_batch_manifest["machine_free_time_abs"], [10.0, 5.0])
-        self.assertEqual(self.orch.last_batch_manifest["append_floor_abs"], 18.75)
+        self.assertEqual(self.orch.last_batch_manifest["append_floor_abs"], 20.0)
         self.assertTrue(self.orch.last_batch_manifest["append_partial_reschedule"])
         self.assertEqual(self.orch.last_batch_manifest["append_rescheduled_old_job_ids"], [17])
 
@@ -103,11 +127,11 @@ class DynamicLowerMethodsTests(unittest.TestCase):
         self.assertEqual(len(new_rows), 1)
         old_rows = [r for r in self.orch._last_full_rows if r["job"] == 17]
         self.assertEqual(old_rows[0], before[0])
-        self.assertEqual(old_rows[1]["start"], 30.0)
-        self.assertEqual(old_rows[1]["end"], 35.0)
-        self.assertEqual(new_rows[0]["start"], 35.0)
-        self.assertEqual(new_rows[0]["end"], 39.0)
-        self.assertEqual(self.orch.last_batch_manifest["append_floor_abs"], 30.0)
+        self.assertEqual(old_rows[1]["start"], 31.25)
+        self.assertEqual(old_rows[1]["end"], 36.25)
+        self.assertEqual(new_rows[0]["start"], 36.25)
+        self.assertEqual(new_rows[0]["end"], 40.25)
+        self.assertEqual(self.orch.last_batch_manifest["append_floor_abs"], 31.25)
         self.assertTrue(self.orch.last_batch_manifest["append_anchor_reschedule"])
         self.assertTrue(self.orch.last_batch_manifest["append_partial_reschedule"])
 

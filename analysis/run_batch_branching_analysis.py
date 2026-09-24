@@ -147,6 +147,7 @@ def main():
             burst_K=configs.burst_size,
             event_horizon=event_horizon,
             init_jobs=int(getattr(configs, "init_jobs", 0)),
+            decision_interval_override=1,
         )
         
         for switch_event in switch_events:

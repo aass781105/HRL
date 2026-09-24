@@ -134,8 +134,23 @@ def shortlist(state, key, current, limit):
     return sorted(selected)
 
 
-def search(initial, width=1, limit=0, lookahead=False, job_order=None, incremental=False):
-    beams = [(initial, fast_evaluate(initial))]
+def search(
+    initial,
+    width=1,
+    limit=0,
+    lookahead=False,
+    job_order=None,
+    incremental=False,
+    mk_weight=0.5,
+    td_weight=0.5,
+):
+    """Construct an insertion schedule with configurable MK/TD weights.
+
+    Existing callers retain the historical 0.5/0.5 objective.  The optional
+    weights let the benchmark model the current TD-focused repair without
+    changing the default greedy and beam variants.
+    """
+    beams = [(initial, fast_evaluate(initial, mw=mk_weight, tw=td_weight))]
     order = job_order or sorted(initial.new_job_ids, key=lambda j: b._job_priority(initial, j))
     for jid in order:
         for key in initial.job_sequences[jid]:
@@ -153,14 +168,14 @@ def search(initial, width=1, limit=0, lookahead=False, job_order=None, increment
                     child = insertion_clone(state)
                     child.insert_new_op(key, m, pos)
                     if not incremental:
-                        result = fast_evaluate(child)
+                        result = fast_evaluate(child, mw=mk_weight, tw=td_weight)
                     if result.feasible:
                         expanded.append((child, result))
                 if not expanded and limit:
                     for m, pos in b._candidate_positions(state, key, 0):
                         child = state.clone()
                         child.insert_new_op(key, m, pos)
-                        result = fast_evaluate(child)
+                        result = fast_evaluate(child, mw=mk_weight, tw=td_weight)
                         if result.feasible:
                             expanded.append((child, result))
             expanded.sort(key=lambda item: score(*item, lookahead))

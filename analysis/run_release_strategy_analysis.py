@@ -488,6 +488,7 @@ def setup_analysis_env(scenario: str, seed: int) -> Tuple[HLGateEnv, List[object
         burst_K=int(configs.burst_size),
         event_horizon=int(configs.event_horizon),
         init_jobs=int(getattr(configs, "init_jobs", 0)),
+        decision_interval_override=1,
     )
     env.gen = generator
     env.orch = orch

@@ -10,6 +10,7 @@ def main():
         burst_K=configs.burst_size,
         event_horizon=int(configs.event_horizon),
         init_jobs=int(getattr(configs, "init_jobs", 0)),
+        decision_interval_override=1,
     )
     seed = int(getattr(configs, "event_seed", 1))
 

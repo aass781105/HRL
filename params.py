@@ -178,15 +178,18 @@ parser.add_argument('--enable_gap_insertion', type=str2bool, default=False, help
 
 
 parser.add_argument('--hl_gate_policy', type=str, default='ppo',
-                    choices=['ppo', 'always_ppo', 'cadence', 'slack_threshold', 'random'],
-                    help='High-level gate policy: ppo=actor-critic, always_ppo=use lower PPO at every arrival, cadence=fixed event release cadence, slack_threshold=release when buffer min slack is below threshold, random=random probability release')
-parser.add_argument('--hl_action_mode', type=str, default='lower_methods', choices=['lower_methods'],
-                    help='Unified four-action high-level policy: HOLD, PPO reschedule, greedy insertion, or PPO append.')
+                    choices=['ppo', 'always_ppo', 'slack_threshold',
+                             'slack_greedy_buffer_append', 'slack_greedy_only',
+                             'tail_slack_buffer_append'],
+                    help='High-level PPO or deterministic evaluation gate policy.')
+parser.add_argument('--hl_action_mode', type=str, default='ppo_anchor_methods',
+                    choices=['lower_methods', 'ppo_anchor_methods'],
+                    help='Upper action space: HOLD plus PPO/Greedy/App, or HOLD plus PPO anchor ratios 0/30/60/90.')
 parser.add_argument('--hl_gate_cadence', type=int, default=5, help='當 gate_policy=cadence 時，每隔幾個到達事件釋放一次緩衝區')
 parser.add_argument('--hl_gate_decision_interval', type=int, default=1, help='高階 Agent 的決策步長/間隔 (Arrive 事件數)')
 parser.add_argument('--hl_buffer_slack_release_threshold', type=float, default=0.0, help='When gate_policy=slack_threshold, release if current buffer min slack is below this threshold')
 parser.add_argument('--hl_tail_slack_makespan_ratio', type=float, default=0.75,
-                    help='Tail-slack reference and PPO-APP start floor as a fraction of the current makespan.')
+                    help='Tail-slack reference and PPO-APP start floor as a fraction of the reschedulable segment after now.')
 parser.add_argument('--hl_append_anchor_makespan_ratio', type=float, default=None,
                     help='Optional APP-only anchor ratio; when unset, reuse hl_tail_slack_makespan_ratio.')
 parser.add_argument('--hl_eval_action_selection', type=str, default='sample',
@@ -197,8 +200,8 @@ parser.add_argument('--ll_eval_action_selection', type=str, default='sample',
                     help='Action selection mode for low-level scheduler during evaluation: sample or greedy')
 parser.add_argument('--ll_rollout_k', type=int, default=10,
                     help='Number of parallel candidate schedules generated for the low-level subproblem (when > 1, forces sampling mode).')
-parser.add_argument('--hl_ppo_model_path', type=str, default=r"trained_weights\high_level\hl_lower_methods_4action.pth", help='Four-action high-level PPO checkpoint path (.pth).')
-parser.add_argument('--hl_ppo_name', type=str, default='hl_lower_methods_4action', help='Four-action high-level PPO checkpoint name (without .pth).')
+parser.add_argument('--hl_ppo_model_path', type=str, default=r"trained_weights\high_level\hl_ppo_anchor5.pth", help='High-level PPO checkpoint path (.pth); its output dimension must match hl_action_mode.')
+parser.add_argument('--hl_ppo_name', type=str, default='hl_ppo_anchor5', help='High-level PPO checkpoint name (without .pth).')
 
 
 # ============================
@@ -266,7 +269,7 @@ parser.add_argument('--hl_td_signal_source', type=str, default='baseline_gap_fin
 parser.add_argument('--hl_td_credit_mode', type=str, default='terminal_only', choices=['', 'step_only', 'terminal_only'], help='High-level TD credit assignment mode.')
 parser.add_argument('--hl_stability_reward_coef', type=float, default=0.01, help='Weight for the raw release-level stability cost.')
 parser.add_argument('--hl_td_reward_coef', type=float, default=0.1, help='Coefficient for the TD reward term')
-parser.add_argument('--hl_mk_reward_coef', type=float, default=0.0, help='Weight for final MK reward term at simulation end')
+parser.add_argument('--hl_mk_reward_coef', type=float, default=0.0, help='Coefficient for release-interval MK delta reward')
 
 
 # ============================

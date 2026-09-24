@@ -12,8 +12,12 @@ with patch.object(sys, "argv", [sys.argv[0]]):
         HOLD_ACTION,
         HLGateEnv,
         LOWER_METHODS,
+        PPO_ANCHOR_RATIOS,
         get_hl_action_dim,
+        get_hl_action_mask,
+        get_hl_action_names,
         lower_method_for_action,
+        mask_hl_action_logits,
     )
     from model.hl_ppo_gate_model import HLPPOGateNet
     from hrl_main import compute_composite_objective, compute_dynamic_stability_counts
@@ -24,6 +28,7 @@ with patch.object(sys, "argv", [sys.argv[0]]):
         is_release_action,
         merge_episode_batch,
         update_ppo,
+        vector_action_masks_from_info,
     )
 
 
@@ -33,9 +38,18 @@ class RecordingOrchestrator:
         self.ticks = []
         self.buffer = []
         self.total_td = 0.0
+        self.machine_free_time = np.array([0.0], dtype=float)
 
-    def event_release_and_reschedule(self, t_e, event_id=None, *, lower_method=None):
-        self.calls.append((float(t_e), event_id, lower_method))
+    def event_release_and_reschedule(
+        self,
+        t_e,
+        event_id=None,
+        *,
+        lower_method=None,
+        ppo_anchor_ratio=None,
+        select_buffer=True,
+    ):
+        self.calls.append((float(t_e), event_id, lower_method, ppo_anchor_ratio))
         return {"event": "batch_finalized"}
 
     def get_total_tardiness_estimate(self, _due_dates):
@@ -69,13 +83,13 @@ class OneStepVectorEnv:
                 np.zeros(n, dtype=bool), infos)
 
 
-class FourActionUpperTests(unittest.TestCase):
+class FiveActionUpperTests(unittest.TestCase):
     def setUp(self):
         self.old = {
             name: getattr(configs, name, None)
             for name in ("hl_action_mode", "hl_gate_decision_interval", "scheduler_type", "ll_eval_action_selection")
         }
-        configs.hl_action_mode = "lower_methods"
+        configs.hl_action_mode = "ppo_anchor_methods"
         configs.hl_gate_decision_interval = 1
         configs.scheduler_type = "PPO"
 
@@ -85,12 +99,151 @@ class FourActionUpperTests(unittest.TestCase):
 
     def test_action_mapping_rejects_negative_and_non_integer(self):
         self.assertEqual(
-            [lower_method_for_action(i) for i in range(4)],
+            [lower_method_for_action(i) for i in range(5)],
             [None, *LOWER_METHODS],
         )
-        for invalid in (-1, 4, 1.0, True):
+        for invalid in (-1, 5, 1.0, True):
             with self.assertRaises(ValueError):
                 lower_method_for_action(invalid)
+
+    def test_legacy_and_anchor_modes_share_one_switch(self):
+        configs.hl_action_mode = "lower_methods"
+        self.assertEqual(get_hl_action_dim(configs), 4)
+        self.assertEqual(
+            get_hl_action_names(configs),
+            ("HOLD", "PPO", "Greedy", "App"),
+        )
+        self.assertEqual(
+            [lower_method_for_action(i, configs) for i in range(4)],
+            [None, "ppo_reschedule", "greedy_insertion", "ppo_append"],
+        )
+
+        configs.hl_action_mode = "ppo_anchor_methods"
+        self.assertEqual(get_hl_action_dim(configs), 5)
+        self.assertEqual(
+            get_hl_action_names(configs),
+            ("HOLD", "PPO_00", "PPO_30", "PPO_60", "PPO_90"),
+        )
+
+    def test_lower_method_mask_tracks_greedy_and_append_candidates(self):
+        class FakeOrchestrator:
+            def __init__(self, slacks, greedy_candidates):
+                self.buffer = [type("Job", (), {"slack": slack})() for slack in slacks]
+                self.greedy_candidates = greedy_candidates
+
+            def greedy_buffer_candidates(self, _t_now):
+                return self.greedy_candidates
+
+            def append_anchor_reference_time(self, _t_now):
+                return 100.0
+
+        configs.hl_action_mode = "lower_methods"
+        with patch(
+            "hl_gate_env.compute_buffer_slack_stats",
+            side_effect=lambda jobs, **_kwargs: {"avg_slack": jobs[0].slack},
+        ):
+            no_candidates = get_hl_action_mask(
+                FakeOrchestrator([0.0], []), 10.0, configs
+            )
+            negative_only = get_hl_action_mask(
+                FakeOrchestrator([-1.0], [object()]), 10.0, configs
+            )
+            positive_only = get_hl_action_mask(
+                FakeOrchestrator([1.0], []), 10.0, configs
+            )
+            mixed = get_hl_action_mask(
+                FakeOrchestrator([-1.0, 1.0], [object()]), 10.0, configs
+            )
+
+        self.assertEqual(no_candidates.tolist(), [True, True, False, False])
+        self.assertEqual(negative_only.tolist(), [True, True, True, False])
+        self.assertEqual(positive_only.tolist(), [True, True, False, True])
+        self.assertEqual(mixed.tolist(), [True, True, True, True])
+
+        configs.hl_action_mode = "ppo_anchor_methods"
+        anchor_mask = get_hl_action_mask(FakeOrchestrator([], []), 10.0, configs)
+        self.assertEqual(anchor_mask.tolist(), [True] * 5)
+
+    def test_masked_logits_remove_invalid_actions_from_distribution(self):
+        logits = torch.tensor([[1.0, 2.0, 3.0, 4.0]])
+        masked_logits = mask_hl_action_logits(
+            logits, np.asarray([True, False, True, False])
+        )
+        probabilities = torch.softmax(masked_logits, dim=-1)
+        self.assertEqual(float(probabilities[0, 1]), 0.0)
+        self.assertEqual(float(probabilities[0, 3]), 0.0)
+        self.assertAlmostEqual(float(probabilities.sum()), 1.0, places=6)
+        with self.assertRaisesRegex(ValueError, "at least one"):
+            mask_hl_action_logits(logits, np.zeros(4, dtype=np.bool_))
+
+    def test_vector_infos_preserve_partial_action_masks(self):
+        masks = vector_action_masks_from_info(
+            {
+                "action_mask": np.asarray(
+                    [[True, False, True, False], [False, False, False, False]]
+                ),
+                "_action_mask": np.asarray([True, False]),
+            },
+            num_envs=2,
+            n_actions=4,
+        )
+        np.testing.assert_array_equal(
+            masks,
+            [[True, False, True, False], [True, True, True, True]],
+        )
+
+    def test_ppo_update_reuses_rollout_action_mask(self):
+        model = HLPPOGateNet(obs_dim=8, n_actions=5, hidden=16, num_layers=1)
+        optimizer = torch.optim.Adam(model.parameters(), lr=1e-4)
+        observation = torch.zeros((1, 8), dtype=torch.float32)
+        action = torch.tensor([2], dtype=torch.int64)
+        action_mask = np.asarray([[True, False, True, False, False]])
+        with torch.no_grad():
+            logits, _ = model(observation)
+            old_logp = torch.distributions.Categorical(
+                logits=mask_hl_action_logits(logits, action_mask)
+            ).log_prob(action).item()
+        batch = {
+            "states": observation.numpy(),
+            "actions": action.numpy(),
+            "action_masks": action_mask,
+            "logps": np.asarray([old_logp], dtype=np.float32),
+            "values": np.zeros(1, dtype=np.float32),
+            "rewards": np.zeros(1, dtype=np.float32),
+            "dones": np.ones(1, dtype=np.float32),
+        }
+        result = update_ppo(
+            model,
+            optimizer,
+            torch.device("cpu"),
+            batch,
+            np.ones(1, dtype=np.float32),
+            np.zeros(1, dtype=np.float32),
+            clip_ratio=0.2,
+            value_coef=0.5,
+            entropy_coef=0.0,
+            update_epochs=1,
+            minibatch_size=1,
+            max_grad_norm=1.0,
+        )
+        self.assertTrue(np.isfinite(result["loss"]))
+
+        batch["actions"] = np.asarray([1], dtype=np.int64)
+        with self.assertRaisesRegex(ValueError, "excluded by its stored mask"):
+            update_ppo(
+                model,
+                optimizer,
+                torch.device("cpu"),
+                batch,
+                np.ones(1, dtype=np.float32),
+                np.zeros(1, dtype=np.float32),
+                clip_ratio=0.2,
+                value_coef=0.5,
+                entropy_coef=0.0,
+                update_epochs=1,
+                minibatch_size=1,
+                max_grad_norm=1.0,
+            )
 
     def test_composite_objective_uses_raw_cumulative_metrics(self):
         objective = compute_composite_objective(
@@ -104,18 +257,20 @@ class FourActionUpperTests(unittest.TestCase):
 
     def test_terminal_single_arrival_preserves_each_selected_method(self):
         cases = (
-            (HOLD_ACTION, "ppo_reschedule", 1, True),
-            (1, "ppo_reschedule", 1, False),
-            (2, "greedy_insertion", 2, False),
-            (3, "ppo_append", 3, False),
+            (HOLD_ACTION, "PPO_00", 1, True, PPO_ANCHOR_RATIOS[0]),
+            (1, "PPO_00", 1, False, PPO_ANCHOR_RATIOS[0]),
+            (2, "PPO_30", 2, False, PPO_ANCHOR_RATIOS[1]),
+            (3, "PPO_60", 3, False, PPO_ANCHOR_RATIOS[2]),
+            (4, "PPO_90", 4, False, PPO_ANCHOR_RATIOS[3]),
         )
-        for action, method, executed_action, forced in cases:
+        for action, method, executed_action, forced, anchor_ratio in cases:
             env = object.__new__(HLGateEnv)
-            env.hl_action_mode = "lower_methods"
+            env.hl_action_mode = "ppo_anchor_methods"
             env.t_now, env.t_next = 12.5, 13.5
             env.events_done, env.event_horizon = 0, 1
             env._prev_arrival_time = 0.0
             env._last_release_event_idx, env._last_release_td = 0, 0.0
+            env._last_release_mk = 0.0
             env.baseline_event_td = []
             env.baseline_final_td, env.baseline_final_mk = 0.0, 0.0
             env.baseline_release_count = 0
@@ -131,15 +286,19 @@ class FourActionUpperTests(unittest.TestCase):
             self.assertEqual(info["lower_method"], method)
             self.assertEqual(info["executed_action"], executed_action)
             self.assertEqual(info["forced_last_release"], forced)
-            self.assertEqual(env.orch.calls, [(12.5, None, method)])
+            self.assertEqual(
+                env.orch.calls,
+                [(12.5, None, "ppo_reschedule", anchor_ratio)],
+            )
 
     def test_nonterminal_hold_does_not_release(self):
         env = object.__new__(HLGateEnv)
-        env.hl_action_mode = "lower_methods"
+        env.hl_action_mode = "ppo_anchor_methods"
         env.t_now, env.t_next = 12.5, 13.5
         env.events_done, env.event_horizon = 0, 2
         env._prev_arrival_time = 0.0
         env._last_release_event_idx, env._last_release_td = 0, 0.0
+        env._last_release_mk = 0.0
         env.baseline_event_td = [0.0, 0.0]
         env.baseline_final_td, env.baseline_final_mk = 0.0, 0.0
         env.baseline_release_count = 0
@@ -162,11 +321,12 @@ class FourActionUpperTests(unittest.TestCase):
 
     def test_step_td_uses_total_td_at_release_checkpoints(self):
         env = object.__new__(HLGateEnv)
-        env.hl_action_mode = "lower_methods"
+        env.hl_action_mode = "ppo_anchor_methods"
         env.t_now, env.t_next = 12.5, 13.5
         env.events_done, env.event_horizon = 0, 3
         env._prev_arrival_time = 0.0
         env._last_release_event_idx, env._last_release_td = 0, 100.0
+        env._last_release_mk = 100.0
         env.baseline_event_td = []
         env.baseline_final_td, env.baseline_final_mk = 0.0, 0.0
         env.baseline_release_count = 0
@@ -210,6 +370,57 @@ class FourActionUpperTests(unittest.TestCase):
         self.assertAlmostEqual(info["agent_td_delta"], -30.0)
         self.assertAlmostEqual(env._last_release_td, 50.0)
 
+    def test_step_mk_uses_total_mk_at_release_checkpoints(self):
+        env = object.__new__(HLGateEnv)
+        env.hl_action_mode = "ppo_anchor_methods"
+        env.t_now, env.t_next = 12.5, 13.5
+        env.events_done, env.event_horizon = 0, 3
+        env._prev_arrival_time = 0.0
+        env._last_release_event_idx, env._last_release_td = 0, 0.0
+        env._last_release_mk = 100.0
+        env.baseline_event_td = []
+        env.baseline_final_td, env.baseline_final_mk = 0.0, 0.0
+        env.baseline_release_count = 0
+        env.baseline_cadence, env.baseline_event_cadence = 1, 1
+        env.all_job_due_dates = {}
+        env.time_scale = 1.0
+        env.orch = RecordingOrchestrator()
+        env.orch.machine_free_time = np.array([80.0], dtype=float)
+        env.release_count, env.agent_release_count = 0, 0
+        env.steps_since_last_release = 0
+        env.episode_tardiness = 0.0
+
+        reward_config = {
+            "hl_td_signal_source": "agent_only",
+            "hl_td_credit_mode": "step_only",
+            "hl_td_reward_coef": 0.0,
+            "hl_stability_reward_coef": 0.0,
+            "hl_buffer_penalty_coef": 0.0,
+            "hl_mk_reward_coef": 1.0,
+        }
+        with patch.multiple(configs, **reward_config), patch.object(
+            env, "_advance_to_next_arrival"
+        ):
+            reward, info, done = env._single_arrival_step(1)
+
+        self.assertFalse(done)
+        self.assertAlmostEqual(reward, 20.0)
+        self.assertAlmostEqual(info["agent_last_release_mk"], 100.0)
+        self.assertAlmostEqual(info["agent_mk_delta"], -20.0)
+        self.assertAlmostEqual(env._last_release_mk, 80.0)
+
+        env.orch.machine_free_time = np.array([50.0], dtype=float)
+        with patch.multiple(configs, **reward_config), patch.object(
+            env, "_advance_to_next_arrival"
+        ):
+            reward, info, done = env._single_arrival_step(2)
+
+        self.assertFalse(done)
+        self.assertAlmostEqual(reward, 30.0)
+        self.assertAlmostEqual(info["agent_last_release_mk"], 80.0)
+        self.assertAlmostEqual(info["agent_mk_delta"], -30.0)
+        self.assertAlmostEqual(env._last_release_mk, 50.0)
+
     def test_start_time_deviation_uses_common_old_operations_only(self):
         before = [
             {"job": 0, "op": 0, "machine": 0, "start": 2.0, "end": 3.0},
@@ -234,34 +445,42 @@ class FourActionUpperTests(unittest.TestCase):
         self.assertAlmostEqual(compute_release_stability_cost(metrics), 1.1035)
 
     def test_dimensions_and_vector_collection_mask(self):
-        self.assertEqual(get_hl_action_dim(configs), 4)
-        model = HLPPOGateNet(obs_dim=8, n_actions=4)
-        self.assertEqual(model.policy_head.out_features, 4)
+        self.assertEqual(get_hl_action_dim(configs), 5)
+        model = HLPPOGateNet(obs_dim=8, n_actions=5)
+        self.assertEqual(model.policy_head.out_features, 5)
         np.testing.assert_array_equal(
-            is_release_action(np.array([0, 1, 2, 3])),
-            np.array([False, True, True, True]),
+            is_release_action(np.array([0, 1, 2, 3, 4])),
+            np.array([False, True, True, True, True]),
         )
         episode = collect_episode_batch_vectorized(
-            OneStepVectorEnv(), np.zeros((1, 8), dtype=np.float32), model, torch.device("cpu")
+            OneStepVectorEnv(),
+            np.zeros((1, 8), dtype=np.float32),
+            model,
+            torch.device("cpu"),
+            action_masks=np.asarray([[True, False, True, False, False]]),
         )[0]
         self.assertEqual(len(episode["actions"]), 1)
         self.assertEqual(episode["episode_rel"], 1)
+        self.assertIn(int(episode["actions"][0]), (0, 2))
+        np.testing.assert_array_equal(
+            episode["action_masks"], [[True, False, True, False, False]]
+        )
 
     def test_initial_release_prior_is_split_across_lower_methods(self):
         model = HLPPOGateNet(
             obs_dim=8,
-            n_actions=4,
+            n_actions=5,
             hidden=16,
             num_layers=1,
             initial_release_prob=0.25,
         )
         logits, _ = model(torch.zeros((1, 8), dtype=torch.float32))
         probs = torch.softmax(logits, dim=1).detach().numpy()[0]
-        np.testing.assert_allclose(probs, [0.75, 1.0 / 12.0, 1.0 / 12.0, 1.0 / 12.0], atol=1e-6)
+        np.testing.assert_allclose(probs, [0.75, 0.25 / 4.0, 0.25 / 4.0, 0.25 / 4.0, 0.25 / 4.0], atol=1e-6)
 
     def test_real_env_step_and_one_optimizer_update(self):
         values = {
-            "hl_action_mode": "lower_methods",
+            "hl_action_mode": "ppo_anchor_methods",
             "hl_gate_decision_interval": 1,
             "scheduler_type": "PPO",
             "ll_ppo_model_path": "trained_weights\\lower_level\\referencePPO.pth",
@@ -275,12 +494,12 @@ class FourActionUpperTests(unittest.TestCase):
         with patch.multiple(configs, **values):
             model = None
             optimizer = None
-            expected_methods = ("ppo_reschedule", *LOWER_METHODS)
+            expected_methods = ("PPO_00", *LOWER_METHODS)
             for action_value, expected_method in enumerate(expected_methods):
                 env = HLGateEnv(n_machines=5, event_horizon=1, init_jobs=0, burst_K=1)
                 try:
                     obs, _ = env.reset(seed=17 + action_value)
-                    self.assertEqual(env.action_space.n, 4)
+                    self.assertEqual(env.action_space.n, 5)
                     if model is None:
                         model = HLPPOGateNet(obs_dim=len(obs), n_actions=env.action_space.n, hidden=16, num_layers=1)
                         optimizer = torch.optim.Adam(model.parameters(), lr=1e-4)
@@ -323,7 +542,7 @@ class FourActionUpperTests(unittest.TestCase):
                 finally:
                     env.close()
 
-    def test_lower_mode_validation(self):
+    def test_anchor_mode_validation(self):
         configs.scheduler_type = "SPT"
         with self.assertRaisesRegex(ValueError, "scheduler_type=PPO"):
             HLGateEnv(5)

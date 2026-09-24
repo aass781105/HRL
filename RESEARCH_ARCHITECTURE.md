@@ -186,7 +186,28 @@ machine queue 順序；`PPO_APPEND` 和 `GREEDY_INSERTION` 則限制對舊排程
 
 ### 4.3 急單插入：`greedy_insertion`
 
-`greedy_insertion` 是急單情境的受限插入方法。它固定舊工單的 machine assignment 與每台 machine queue 中的相對順序，只為新工單尋找合法的 machine 與 queue position。
+`greedy_insertion` 是受限插入方法。它固定舊工單的 machine assignment 與每台 machine queue 中的相對順序，只為選入的新工單尋找合法的 machine 與 queue position。
+
+每次 Greedy 決策先用目前排程的可重排區段計算 tail reference：
+
+```text
+tail_reference = now + hl_tail_slack_makespan_ratio
+                * max(0, current_plan_makespan - now)
+tail_slack(job) = due_date(job) - tail_reference - remaining_work(job)
+```
+
+對 buffer 工單，`remaining_work` 使用正值的 `meta.total_proc_time`；未提供時，
+退回加總各 operation 的平均加工時間。tail reference 的比例由
+`hl_tail_slack_makespan_ratio` 設定，預設為 `0.75`，作用於現在時間之後的可重排區段。
+
+只允許 `tail_slack < 0` 的 buffer 工單進入 Greedy；依 slack 由小到大選取，
+每次最多插入 5 筆完整工單。slack 等於 0 或大於 0 的工單留在 buffer，等待後續
+決策。此限制由共用 orchestrator 強制，訓練、驗證與動態測試一致，且不能透過
+`select_buffer=False` 關閉。episode 結束時剩餘工單由獨立的 safe APP flush 收尾，
+不算 Greedy release。
+
+注意：此處選工單使用的 anchor-based tail slack，與 `Buffer_WIP_Tail_*` state
+features 的平均機台尾端參考值不同，不可混用。
 
 例如既有 machine queue 為：
 

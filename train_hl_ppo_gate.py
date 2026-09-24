@@ -15,7 +15,14 @@ from torch.nn.utils import clip_grad_norm_
 from torch.optim import Adam
 from tqdm import tqdm
 
-from hl_gate_env import HOLD_ACTION, HLGateEnv, LOWER_METHODS, get_hl_action_dim
+from hl_gate_env import (
+    HOLD_ACTION,
+    HLGateEnv,
+    get_hl_action_names,
+    get_hl_action_dim,
+    get_hl_lower_methods,
+    mask_hl_action_logits,
+)
 from model.hl_gate_state import (
     HL_GATE_STATE_DIM,
     HL_IS_LAST_STEP_INDEX,
@@ -50,8 +57,15 @@ OBJECTIVE_WEIGHT_LABELS = tuple(
     f"{float(weight):g}*{name}"
     for weight, name in zip(OBJECTIVE_WEIGHTS, OBJECTIVE_COMPONENT_NAMES)
 )
-ACTION_NAMES = ("HOLD", "PPO", "Greedy", "App")
-ACTION_COLORS = ("tab:gray", "tab:blue", "tab:orange", "tab:green")
+ACTION_COLORS = ("tab:gray", "tab:blue", "tab:orange", "tab:green", "tab:red")
+
+
+def configured_lower_methods():
+    return tuple(get_hl_lower_methods(configs))
+
+
+def configured_action_names():
+    return tuple(get_hl_action_names(configs))
 
 
 def stability_reward_components(stability_metrics: np.ndarray) -> np.ndarray:
@@ -105,7 +119,8 @@ def save_action_count_plot(
     action_counts: np.ndarray,
 ) -> None:
     fig, ax = plt.subplots(figsize=(11, 6))
-    for action_idx, action_name in enumerate(ACTION_NAMES):
+    action_names = configured_action_names()
+    for action_idx, action_name in enumerate(action_names):
         ax.plot(
             x,
             action_counts[:, action_idx],
@@ -118,7 +133,7 @@ def save_action_count_plot(
     ax.set_ylabel("Action Count (Mean over Envs)")
     ax.set_ylim(bottom=0.0)
     ax.grid(True, alpha=0.2)
-    ax.legend(ncol=4)
+    ax.legend(ncol=min(len(action_names), 5))
     fig.tight_layout()
     fig.savefig(os.path.join(plot_dir, f"actions_{name}.png"), dpi=150)
     plt.close(fig)
@@ -130,6 +145,7 @@ def save_reward_components_plot(
     x: np.ndarray,
     total_reward: np.ndarray,
     td_reward: np.ndarray,
+    mk_reward: np.ndarray,
     buffer_reward: np.ndarray,
     stability_rewards: np.ndarray,
 ) -> None:
@@ -137,6 +153,7 @@ def save_reward_components_plot(
     reward_series = (
         ("R", total_reward, "tab:red"),
         ("R_TD", td_reward, "tab:blue"),
+        ("R_MK", mk_reward, "tab:green"),
         ("R_buf", buffer_reward, "tab:orange"),
     )
     for label, values, color in reward_series:
@@ -221,7 +238,11 @@ def save_objective_breakdown_plot(
     plt.close(fig)
 
 
-def build_env(scenario_slot: int = 0, scenario_override: str = None) -> HLGateEnv:
+def build_env(
+    scenario_slot: int = 0,
+    scenario_override: str = None,
+    decision_interval_override: int = None,
+) -> HLGateEnv:
     return HLGateEnv(
         n_machines=configs.n_m,
         heuristic=configs.scheduler_type,
@@ -231,18 +252,13 @@ def build_env(scenario_slot: int = 0, scenario_override: str = None) -> HLGateEn
         init_jobs=int(getattr(configs, "init_jobs", 0)),
         scenario_slot=int(scenario_slot),
         scenario_override=scenario_override,
+        decision_interval_override=decision_interval_override,
     )
-
-
-def lower_methods_mode() -> bool:
-    return str(getattr(configs, "hl_action_mode", "lower_methods")).strip().lower() == "lower_methods"
 
 
 def is_release_action(action: np.ndarray) -> np.ndarray:
     actions = np.asarray(action, dtype=np.int64)
-    if lower_methods_mode():
-        return actions != HOLD_ACTION
-    return actions == 1
+    return actions != HOLD_ACTION
 
 
 def is_last_step_from_obs(obs):
@@ -309,9 +325,13 @@ def collect_episode(
     model: HLPPOGateNet,
     device: torch.device,
 ) -> Dict[str, np.ndarray]:
-    obs, _ = env.reset()
+    obs, reset_info = env.reset()
+    action_mask = np.asarray(
+        reset_info.get("action_mask", np.ones(get_hl_action_dim(configs), dtype=np.bool_)),
+        dtype=np.bool_,
+    )
     done = False
-    states, actions, logps, values, rewards, dones = [], [], [], [], [], []
+    states, actions, action_masks, logps, values, rewards, dones = [], [], [], [], [], [], []
     event_ids, actual_tds, baseline_step_tds = [], [], []
     step_td_rewards = []
     ep_buf = 0.0
@@ -321,29 +341,28 @@ def collect_episode(
     ep_stability_metrics = np.zeros(len(STABILITY_METRIC_NAMES), dtype=np.float32)
     non_hold_max_prob_sum = 0.0
     non_hold_max_prob_count = 0
-    lower_method_counts = np.zeros(len(LOWER_METHODS), dtype=np.int64)
+    lower_methods = configured_lower_methods()
+    lower_method_counts = np.zeros(len(lower_methods), dtype=np.int64)
     info = {}
     while not done:
         s_t = torch.as_tensor(obs, dtype=torch.float32, device=device).unsqueeze(0)
         with torch.no_grad():
             logits, value = model(s_t)
-            dist = Categorical(logits=logits)
+            masked_logits = mask_hl_action_logits(logits, action_mask)
+            dist = Categorical(logits=masked_logits)
             action = dist.sample()
-            if lower_methods_mode():
-                forced_last_release = (
-                    bool(is_last_step_from_obs(obs))
-                    and int(action.item()) == HOLD_ACTION
-                )
-            else:
-                forced_last_release = bool(is_last_step_from_obs(obs))
+            forced_last_release = (
+                bool(is_last_step_from_obs(obs))
+                and int(action.item()) == HOLD_ACTION
+            )
             if forced_last_release:
                 action = torch.ones_like(action, dtype=torch.int64)
             logp = dist.log_prob(action)
         act = int(action.item())
-        if 1 <= act <= len(LOWER_METHODS):
+        if 1 <= act <= len(lower_methods):
             lower_method_counts[act - 1] += 1
         if is_release_action(act) and not forced_last_release:
-            probs = torch.softmax(logits, dim=1)
+            probs = torch.softmax(masked_logits, dim=1)
             non_hold_probs = probs[0, 1:]
             if non_hold_probs.numel() > 0:
                 non_hold_max_prob_sum += float(torch.max(non_hold_probs).item())
@@ -353,6 +372,7 @@ def collect_episode(
 
         states.append(np.asarray(obs, dtype=np.float32))
         actions.append(act)
+        action_masks.append(action_mask.copy())
         logps.append(float(logp.item()))
         values.append(float(value.item()))
         rewards.append(float(reward))
@@ -375,12 +395,14 @@ def collect_episode(
         )
         ep_flush += float(info.get("reward_mk_penalty", 0.0))
         obs = next_obs
+        action_mask = np.asarray(info.get("action_mask", action_mask), dtype=np.bool_)
     rewards_arr = np.asarray(rewards, dtype=np.float32)
     actions_arr = np.asarray(actions, dtype=np.int64)
 
     return {
         "states": np.asarray(states, dtype=np.float32),
         "actions": np.asarray(actions, dtype=np.int64),
+        "action_masks": np.asarray(action_masks, dtype=np.bool_),
         "logps": np.asarray(logps, dtype=np.float32),
         "values": np.asarray(values, dtype=np.float32),
         "rewards": rewards_arr,
@@ -420,16 +442,40 @@ def get_info_value(infos: Dict[str, np.ndarray], key: str, idx: int, default=0.0
         return default
 
 
+def vector_action_masks_from_info(
+    infos: Dict[str, np.ndarray], num_envs: int, n_actions: int
+) -> np.ndarray:
+    masks = np.ones((num_envs, n_actions), dtype=np.bool_)
+    if "action_mask" not in infos:
+        return masks
+    values = np.asarray(infos["action_mask"], dtype=np.bool_)
+    present = np.asarray(infos.get("_action_mask", np.ones(num_envs)), dtype=np.bool_)
+    for idx in range(num_envs):
+        if idx < len(present) and present[idx] and idx < len(values):
+            value = np.asarray(values[idx], dtype=np.bool_).reshape(-1)
+            if value.size != n_actions:
+                raise ValueError(
+                    f"Environment {idx} returned {value.size} action masks; "
+                    f"expected {n_actions}"
+                )
+            if not np.any(value):
+                raise ValueError(f"Environment {idx} returned an empty action mask")
+            masks[idx] = value
+    return masks
+
+
 def collect_episode_batch_vectorized(
     envs: gym.vector.VectorEnv,
     states: np.ndarray,
     model: HLPPOGateNet,
     device: torch.device,
+    action_masks: np.ndarray = None,
 ) -> List[Dict[str, np.ndarray]]:
     num_envs = int(states.shape[0])
     completed = np.zeros(num_envs, dtype=np.bool_)
     ep_states = [[] for _ in range(num_envs)]
     ep_actions = [[] for _ in range(num_envs)]
+    ep_action_masks = [[] for _ in range(num_envs)]
     ep_logps = [[] for _ in range(num_envs)]
     ep_values = [[] for _ in range(num_envs)]
     ep_rewards = [[] for _ in range(num_envs)]
@@ -450,9 +496,21 @@ def collect_episode_batch_vectorized(
     episode_mk = np.zeros(num_envs, dtype=np.float32)
     episode_td = np.zeros(num_envs, dtype=np.float32)
     episode_rel = np.zeros(num_envs, dtype=np.int64)
-    ep_lower_method_counts = np.zeros((num_envs, len(LOWER_METHODS)), dtype=np.int64)
+    lower_methods = configured_lower_methods()
+    ep_lower_method_counts = np.zeros((num_envs, len(lower_methods)), dtype=np.int64)
 
     curr_states = np.asarray(states, dtype=np.float32).copy()
+    expected_mask_shape = (num_envs, get_hl_action_dim(configs))
+    curr_action_masks = (
+        np.ones(expected_mask_shape, dtype=np.bool_)
+        if action_masks is None
+        else np.asarray(action_masks, dtype=np.bool_).copy()
+    )
+    if curr_action_masks.shape != expected_mask_shape:
+        raise ValueError(
+            f"Expected action masks with shape {expected_mask_shape}, "
+            f"got {curr_action_masks.shape}"
+        )
 
     while not np.all(completed):
         active_mask = ~completed
@@ -465,21 +523,20 @@ def collect_episode_batch_vectorized(
         active_idx = np.flatnonzero(active_mask)
         if active_idx.size > 0:
             obs_active = torch.as_tensor(curr_states[active_idx], dtype=torch.float32, device=device)
+            action_mask_active = torch.as_tensor(
+                curr_action_masks[active_idx], dtype=torch.bool, device=device
+            )
             with torch.no_grad():
                 logits, value = model(obs_active)
-                dist = Categorical(logits=logits)
+                masked_logits = mask_hl_action_logits(logits, action_mask_active)
+                dist = Categorical(logits=masked_logits)
                 action = dist.sample()
-                if lower_methods_mode():
-                    last_mask = (
-                        is_last_step_from_obs(obs_active)
-                    ) & (action == HOLD_ACTION)
-                else:
-                    last_mask = is_last_step_from_obs(obs_active)
+                last_mask = is_last_step_from_obs(obs_active) & (action == HOLD_ACTION)
                 if torch.any(last_mask):
                     action = action.clone()
                     action[last_mask] = 1
                 logp = dist.log_prob(action)
-                probs = torch.softmax(logits, dim=1)
+                probs = torch.softmax(masked_logits, dim=1)
             actions[active_idx] = action.cpu().numpy()
             logps[active_idx] = logp.cpu().numpy()
             values[active_idx] = value.cpu().numpy()
@@ -488,13 +545,19 @@ def collect_episode_batch_vectorized(
                 non_hold_max_probs[active_idx] = torch.max(non_hold_probs, dim=1).values.cpu().numpy()
             forced_last_mask[active_idx] = last_mask.cpu().numpy()
 
+        used_action_masks = curr_action_masks.copy()
         next_states, rewards, terminated, truncated, infos = envs.step(actions)
         done_mask = np.logical_or(terminated, truncated)
+        next_action_masks = vector_action_masks_from_info(
+            infos, num_envs, get_hl_action_dim(configs)
+        )
+        curr_action_masks[active_idx] = next_action_masks[active_idx]
 
         for idx in active_idx:
             done = bool(done_mask[idx])
             ep_states[idx].append(np.asarray(curr_states[idx], dtype=np.float32).copy())
             ep_actions[idx].append(int(actions[idx]))
+            ep_action_masks[idx].append(used_action_masks[idx].copy())
             ep_logps[idx].append(float(logps[idx]))
             ep_values[idx].append(float(values[idx]))
             ep_rewards[idx].append(float(rewards[idx]))
@@ -504,7 +567,7 @@ def collect_episode_batch_vectorized(
             ep_baseline_step_tds[idx].append(float(get_info_value(infos, "baseline_event_td", idx, 0.0)))
             ep_td_rewards[idx].append(float(get_info_value(infos, "reward_td_penalty", idx, 0.0)))
             action_idx = int(actions[idx]) - 1
-            if 0 <= action_idx < len(LOWER_METHODS):
+            if 0 <= action_idx < len(lower_methods):
                 ep_lower_method_counts[idx, action_idx] += 1
             if bool(is_release_action(actions[idx])) and not bool(forced_last_mask[idx]):
                 ep_non_hold_max_prob_sum[idx] += float(non_hold_max_probs[idx])
@@ -540,13 +603,17 @@ def collect_episode_batch_vectorized(
 
         curr_states = np.asarray(next_states, dtype=np.float32).copy()
         if np.any(done_mask) and not np.all(completed):
-            curr_states, _ = envs.reset(
+            curr_states, reset_infos = envs.reset(
                 options={
                     "reset_mask": done_mask.astype(np.bool_),
                     "count_episode": False,
                 }
             )
             curr_states = np.asarray(curr_states, dtype=np.float32).copy()
+            reset_action_masks = vector_action_masks_from_info(
+                reset_infos, num_envs, get_hl_action_dim(configs)
+            )
+            curr_action_masks[done_mask] = reset_action_masks[done_mask]
 
     episodes: List[Dict[str, np.ndarray]] = []
     for idx in range(num_envs):
@@ -555,6 +622,7 @@ def collect_episode_batch_vectorized(
         episodes.append({
             "states": np.asarray(ep_states[idx], dtype=np.float32),
             "actions": np.asarray(ep_actions[idx], dtype=np.int64),
+            "action_masks": np.asarray(ep_action_masks[idx], dtype=np.bool_),
             "logps": np.asarray(ep_logps[idx], dtype=np.float32),
             "values": np.asarray(ep_values[idx], dtype=np.float32),
             "rewards": rewards_arr,
@@ -588,6 +656,19 @@ def merge_episode_batch(
     batch = {
         "states": np.concatenate([ep["states"] for ep in episodes], axis=0),
         "actions": np.concatenate([ep["actions"] for ep in episodes], axis=0),
+        "action_masks": np.concatenate([
+            np.asarray(
+                ep.get(
+                    "action_masks",
+                    np.ones(
+                        (len(ep["actions"]), len(configured_action_names())),
+                        dtype=np.bool_,
+                    ),
+                ),
+                dtype=np.bool_,
+            )
+            for ep in episodes
+        ], axis=0),
         "logps": np.concatenate([ep["logps"] for ep in episodes], axis=0),
         "values": np.concatenate([ep["values"] for ep in episodes], axis=0),
         "rewards": np.concatenate([ep["rewards"] for ep in episodes], axis=0),
@@ -609,7 +690,7 @@ def merge_episode_batch(
     lower_method_counts = np.asarray(
         [
             np.asarray(
-                ep.get("lower_method_counts", np.zeros(len(LOWER_METHODS), dtype=np.float32)),
+                    ep.get("lower_method_counts", np.zeros(len(configured_lower_methods()), dtype=np.float32)),
                 dtype=np.float32,
             )
             for ep in episodes
@@ -695,6 +776,24 @@ def update_ppo(
 ) -> Dict[str, float]:
     obs_t = torch.as_tensor(batch["states"], dtype=torch.float32, device=device)
     act_t = torch.as_tensor(batch["actions"], dtype=torch.int64, device=device)
+    action_mask_t = torch.as_tensor(
+        batch.get(
+            "action_masks",
+            np.ones(
+                (len(batch["actions"]), get_hl_action_dim(configs)), dtype=np.bool_
+            ),
+        ),
+        dtype=torch.bool,
+        device=device,
+    )
+    expected_mask_shape = (obs_t.shape[0], get_hl_action_dim(configs))
+    if tuple(action_mask_t.shape) != expected_mask_shape:
+        raise ValueError(
+            f"Expected PPO action masks with shape {expected_mask_shape}, "
+            f"got {tuple(action_mask_t.shape)}"
+        )
+    if not bool(action_mask_t.gather(1, act_t.unsqueeze(1)).all().item()):
+        raise ValueError("Rollout contains an action excluded by its stored mask")
     old_logp_t = torch.as_tensor(batch["logps"], dtype=torch.float32, device=device)
     raw_adv_t = torch.as_tensor(advantages, dtype=torch.float32, device=device)
     ret_t = torch.as_tensor(returns, dtype=torch.float32, device=device)
@@ -716,7 +815,8 @@ def update_ppo(
         for start in range(0, n, int(minibatch_size)):
             idx = perm[start:start + int(minibatch_size)]
             logits, value_pred = model(obs_t[idx])
-            dist = Categorical(logits=logits)
+            masked_logits = mask_hl_action_logits(logits, action_mask_t[idx])
+            dist = Categorical(logits=masked_logits)
             new_logp = dist.log_prob(act_t[idx])
             entropy = dist.entropy().mean()
 
@@ -758,17 +858,21 @@ def update_ppo(
 
 
 def eval_same_problem_greedy(model: HLPPOGateNet, device: torch.device, eval_seed: int) -> Tuple[float, float, int]:
-    env = build_env()
-    obs, _ = env.reset(seed=int(eval_seed))
+    env = build_env(decision_interval_override=1)
+    obs, info = env.reset(seed=int(eval_seed))
+    action_mask = np.asarray(
+        info.get("action_mask", np.ones(get_hl_action_dim(configs))), dtype=np.bool_
+    )
     done = False
-    info = {}
     while not done:
         with torch.no_grad():
             logits, _ = model(torch.as_tensor(obs, dtype=torch.float32, device=device).unsqueeze(0))
-            act = int(torch.argmax(logits, dim=1).item())
+            masked_logits = mask_hl_action_logits(logits, action_mask)
+            act = int(torch.argmax(masked_logits, dim=1).item())
         if bool(is_last_step_from_obs(obs)):
             act = 1
         obs, _, terminated, truncated, info = env.step(act)
+        action_mask = np.asarray(info.get("action_mask", action_mask), dtype=np.bool_)
         done = bool(terminated or truncated)
     kpi = env.orch.get_final_kpi_stats(env.all_job_due_dates)
     return float(kpi["makespan"]), float(kpi["tardiness"]), int(info.get("release_count", 0))
@@ -780,17 +884,24 @@ def _validate_one_greedy(
     seed: int,
     scenario_override: str = None,
 ) -> Tuple[float, float, int]:
-    env = build_env(scenario_override=scenario_override)
-    obs, _ = env.reset(seed=int(seed))
+    env = build_env(
+        scenario_override=scenario_override,
+        decision_interval_override=1,
+    )
+    obs, info = env.reset(seed=int(seed))
+    action_mask = np.asarray(
+        info.get("action_mask", np.ones(get_hl_action_dim(configs))), dtype=np.bool_
+    )
     done = False
-    info = {}
     while not done:
         with torch.no_grad():
             logits, _ = model(torch.as_tensor(obs, dtype=torch.float32, device=device).unsqueeze(0))
-            act = int(torch.argmax(logits, dim=1).item())
+            masked_logits = mask_hl_action_logits(logits, action_mask)
+            act = int(torch.argmax(masked_logits, dim=1).item())
         if bool(is_last_step_from_obs(obs)):
             act = 1
         obs, _, terminated, truncated, info = env.step(act)
+        action_mask = np.asarray(info.get("action_mask", action_mask), dtype=np.bool_)
         done = bool(terminated or truncated)
     kpi = env.orch.get_final_kpi_stats(env.all_job_due_dates)
     return float(kpi["makespan"]), float(kpi["tardiness"]), int(info.get("release_count", 0))
@@ -821,6 +932,8 @@ def train_hl_ppo_gate():
         torch.cuda.manual_seed_all(seed)
 
     device = torch.device(getattr(configs, "device", "cpu"))
+    action_names = configured_action_names()
+    lower_methods = configured_lower_methods()
     model = HLPPOGateNet(
         obs_dim=get_hl_gate_state_dim(configs),
         n_actions=get_hl_action_dim(configs),
@@ -877,7 +990,7 @@ def train_hl_ppo_gate():
             print(f"[INIT] AsyncVectorEnv created in {time.perf_counter() - t_env_create:.3f}s")
             print("[INIT] resetting envs; this may compute cadence baselines...")
             t_env_reset = time.perf_counter()
-            states, _ = envs.reset(seed=seeds)
+            states, reset_infos = envs.reset(seed=seeds)
             print(f"[INIT] env reset done in {time.perf_counter() - t_env_reset:.3f}s")
         except Exception:
             try:
@@ -890,7 +1003,7 @@ def train_hl_ppo_gate():
             print(f"[INIT] SyncVectorEnv created in {time.perf_counter() - t_env_create:.3f}s")
             print("[INIT] resetting envs; this may compute cadence baselines...")
             t_env_reset = time.perf_counter()
-            states, _ = envs.reset(seed=seeds)
+            states, reset_infos = envs.reset(seed=seeds)
             print(f"[INIT] env reset done in {time.perf_counter() - t_env_reset:.3f}s")
             use_async_envs = False
     else:
@@ -900,9 +1013,12 @@ def train_hl_ppo_gate():
         print(f"[INIT] SyncVectorEnv created in {time.perf_counter() - t_env_create:.3f}s")
         print("[INIT] resetting envs; this may compute cadence baselines...")
         t_env_reset = time.perf_counter()
-        states, _ = envs.reset(seed=seeds)
+        states, reset_infos = envs.reset(seed=seeds)
         print(f"[INIT] env reset done in {time.perf_counter() - t_env_reset:.3f}s")
     states = np.asarray(states, dtype=np.float32)
+    action_masks = vector_action_masks_from_info(
+        reset_infos, num_envs, get_hl_action_dim(configs)
+    )
 
     name = str(getattr(configs, "hl_ppo_name", "hl_ppo_latest"))
     log_dir = high_level_log_dir()
@@ -915,8 +1031,8 @@ def train_hl_ppo_gate():
     history_return_std, history_value_std = [], []
     history_lr, history_non_hold_max_prob = [], []
     history_mk, history_td = [], []
-    history_action_counts = [[] for _ in ACTION_NAMES]
-    history_lower_method_counts = [[] for _ in LOWER_METHODS]
+    history_action_counts = [[] for _ in action_names]
+    history_lower_method_counts = [[] for _ in lower_methods]
     history_buf, history_td_reward, history_flush = [], [], []
     history_stability_metrics = [[] for _ in STABILITY_METRIC_NAMES]
     history_stability_rewards = [[] for _ in STABILITY_METRIC_NAMES]
@@ -936,12 +1052,17 @@ def train_hl_ppo_gate():
             group["lr"] = lr_now
 
         t_collect = time.perf_counter()
-        episodes = collect_episode_batch_vectorized(envs, states, model, device)
+        episodes = collect_episode_batch_vectorized(
+            envs, states, model, device, action_masks
+        )
         collect_s = time.perf_counter() - t_collect
 
         t_reset = time.perf_counter()
-        states, _ = envs.reset()
+        states, reset_infos = envs.reset()
         states = np.asarray(states, dtype=np.float32)
+        action_masks = vector_action_masks_from_info(
+            reset_infos, num_envs, get_hl_action_dim(configs)
+        )
         reset_s = time.perf_counter() - t_reset
 
         t_merge = time.perf_counter()
@@ -987,11 +1108,11 @@ def train_hl_ppo_gate():
         history_non_hold_max_prob.append(float(ep["non_hold_max_prob"]))
         history_mk.append(float(ep["episode_mk"]))
         history_td.append(float(ep["episode_td"]))
-        for action_idx in range(len(ACTION_NAMES)):
+        for action_idx in range(len(action_names)):
             history_action_counts[action_idx].append(
                 float(ep["action_counts"][action_idx])
             )
-        for method_idx in range(len(LOWER_METHODS)):
+        for method_idx in range(len(lower_methods)):
             history_lower_method_counts[method_idx].append(
                 float(ep["lower_method_counts"][method_idx])
             )
@@ -1057,9 +1178,10 @@ def train_hl_ppo_gate():
             f"MK={history_mk[-1]:7.1f}",
             f"TD={history_td[-1]:8.1f}",
 
-            f"PPO={history_lower_method_counts[0][-1]:4.0f}",
-            f"G={history_lower_method_counts[1][-1]:4.0f}",
-            f"App={history_lower_method_counts[2][-1]:4.0f}",
+            *[
+                f"{method}={history_lower_method_counts[idx][-1]:4.0f}"
+                for idx, method in enumerate(action_names[1:])
+            ],
             f"R_buf={history_buf[-1]:7.2f}",
             f"RTD={history_td_reward[-1]:7.2f}",
             "RStab[A/F/M]="
@@ -1108,7 +1230,7 @@ def train_hl_ppo_gate():
             "LR", "NonHold_Max_Prob",
             "Val_Makespan", "Val_Tardiness", "Val_Release_Count",
             "Makespan", "Tardiness",
-            "Hold_Count", "PPO_Count", "G_Count", "App_Count",
+            *[f"{name}_Count" for name in action_names],
             "R_buf", "TD_Reward",
             "Abs_Start_Time_Deviation", "Pair_Flip_Count", "Machine_Change_Count",
             "RStab_ASD", "RStab_Flip", "RStab_MCh", "OBJ",
@@ -1126,10 +1248,7 @@ def train_hl_ppo_gate():
                 history_lr[i], history_non_hold_max_prob[i],
                 history_val_mk[i], history_val_td[i], history_val_rel[i],
                 history_mk[i], history_td[i],
-                history_action_counts[0][i],
-                history_action_counts[1][i],
-                history_action_counts[2][i],
-                history_action_counts[3][i],
+                *[history_action_counts[j][i] for j in range(len(action_names))],
                 history_buf[i], history_td_reward[i],
                 history_stability_metrics[0][i],
                 history_stability_metrics[1][i],
@@ -1182,6 +1301,7 @@ def train_hl_ppo_gate():
         x,
         np.asarray(history_ret, dtype=np.float32),
         np.asarray(history_td_reward, dtype=np.float32),
+        np.asarray(history_flush, dtype=np.float32),
         np.asarray(history_buf, dtype=np.float32),
         stability_reward_array,
     )

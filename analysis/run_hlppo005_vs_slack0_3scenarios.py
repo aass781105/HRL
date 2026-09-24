@@ -1,4 +1,4 @@
-"""Compare HLPPO005 with the slack<0 PPO-reschedule rule.
+"""Compare a trained HLPPO gate with the slack<0 PPO-reschedule rule.
 
 The default experiment evaluates both high-level policies on baseline, urgent,
 and burst_cluster with seeds 1, 2, and 3.  Each run uses the three lower-level
@@ -60,9 +60,16 @@ DETAIL_FIELDS = ("Scenario", "Method", "Seed", *KPI_FIELDS, "Action_Total", "Out
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--high-level-weight", type=Path, default=HIGH_LEVEL_WEIGHT)
     parser.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUT_ROOT)
     parser.add_argument("--scenarios", nargs="+", choices=SCENARIOS, default=list(SCENARIOS))
     parser.add_argument("--seeds", nargs="+", type=int, default=list(DEFAULT_SEEDS))
+    parser.add_argument(
+        "--methods",
+        nargs="+",
+        choices=tuple(key for key, _ in METHODS),
+        default=[key for key, _ in METHODS],
+    )
     parser.add_argument("--device", default="", help="Optional device override, e.g. cpu or cuda")
     parser.add_argument(
         "--resume",
@@ -86,7 +93,15 @@ def import_project_modules(config_path: Path, device: str):
     return hrl_main, configs
 
 
-def configure_run(configs: Any, *, scenario: str, method_key: str, seed: int, output_root: Path) -> Path:
+def configure_run(
+    configs: Any,
+    *,
+    scenario: str,
+    method_key: str,
+    seed: int,
+    output_root: Path,
+    high_level_weight: Path,
+) -> Path:
     run_root = output_root / "runs" / scenario / method_key
     run_root.mkdir(parents=True, exist_ok=True)
 
@@ -96,8 +111,9 @@ def configure_run(configs: Any, *, scenario: str, method_key: str, seed: int, ou
     configs.eval_seed = int(seed)
     configs.hl_action_mode = "lower_methods"
     configs.scheduler_type = "PPO"
-    configs.hl_ppo_model_path = str(HIGH_LEVEL_WEIGHT)
-    configs.hl_ppo_name = "HLPPO005"
+    configs.hl_ppo_model_path = str(high_level_weight)
+    # Keep the nested Windows release-log paths below the legacy MAX_PATH limit.
+    configs.hl_ppo_name = "eval"
     configs.hl_eval_action_selection = "greedy"
     configs.ll_eval_action_selection = "greedy"
     configs.ll_rollout_k = 1
@@ -152,6 +168,7 @@ def run_one(
     method_label: str,
     seed: int,
     output_root: Path,
+    high_level_weight: Path,
 ) -> dict[str, Any]:
     run_root = configure_run(
         configs,
@@ -159,6 +176,7 @@ def run_one(
         method_key=method_key,
         seed=seed,
         output_root=output_root,
+        high_level_weight=high_level_weight,
     )
     final_mk, stats = hrl_main.run_event_driven_until_nevents(
         max_events=int(float(configs.event_horizon)),
@@ -240,10 +258,10 @@ def scenario_table_rows(
     *,
     scenario: str,
     seeds: tuple[int, ...],
+    methods: tuple[tuple[str, str], ...] = METHODS,
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    labels = {key: label for key, label in METHODS}
-    for method_key, method_label in METHODS:
+    for method_key, method_label in methods:
         seed_rows = [
             detail[(scenario, method_label, seed)]
             for seed in seeds
@@ -305,23 +323,26 @@ def write_scenario_table(
 def main() -> None:
     args = parse_args()
     config_path = args.config.resolve()
+    high_level_weight = args.high_level_weight.resolve()
     output_root = args.output_root.resolve()
     scenarios = tuple(args.scenarios)
     seeds = tuple(int(seed) for seed in args.seeds)
+    requested_methods = set(args.methods)
+    methods = tuple((key, label) for key, label in METHODS if key in requested_methods)
     if not config_path.is_file():
         raise FileNotFoundError(config_path)
-    if not HIGH_LEVEL_WEIGHT.is_file():
-        raise FileNotFoundError(HIGH_LEVEL_WEIGHT)
+    if not high_level_weight.is_file():
+        raise FileNotFoundError(high_level_weight)
 
     output_root.mkdir(parents=True, exist_ok=True)
     detail_path = output_root / "all_seed_results.csv"
     detail = load_detail_csv(detail_path) if args.resume else {}
     hrl_main, configs = import_project_modules(config_path, args.device)
 
-    total = len(scenarios) * len(METHODS) * len(seeds)
+    total = len(scenarios) * len(methods) * len(seeds)
     completed = 0
     for scenario in scenarios:
-        for method_key, method_label in METHODS:
+        for method_key, method_label in methods:
             for seed in seeds:
                 completed += 1
                 key = (scenario, method_label, seed)
@@ -337,6 +358,7 @@ def main() -> None:
                     method_label=method_label,
                     seed=seed,
                     output_root=output_root,
+                    high_level_weight=high_level_weight,
                 )
                 detail[key] = row
                 write_detail_csv(detail_path, detail.values())
@@ -349,7 +371,9 @@ def main() -> None:
 
     table_paths = []
     for scenario in scenarios:
-        table_rows = scenario_table_rows(detail, scenario=scenario, seeds=seeds)
+        table_rows = scenario_table_rows(
+            detail, scenario=scenario, seeds=seeds, methods=methods
+        )
         table_paths.append(write_scenario_table(output_root, scenario=scenario, table_rows=table_rows, seeds=seeds))
 
     print(f"[DETAIL] {detail_path}")

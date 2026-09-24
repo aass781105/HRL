@@ -30,52 +30,149 @@ _LL_ENCODER_MODEL = None
 _LL_ENCODER_LOAD_FAILED = False
 
 HOLD_ACTION = 0
-LOWER_METHODS = ("ppo_reschedule", "greedy_insertion", "ppo_append")
-HL_ACTION_DIM = 1 + len(LOWER_METHODS)
+LEGACY_LOWER_METHODS = ("ppo_reschedule", "greedy_insertion", "ppo_append")
+PPO_ANCHOR_METHODS = ("PPO_00", "PPO_30", "PPO_60", "PPO_90")
+PPO_ANCHOR_RATIOS = (0.00, 0.30, 0.60, 0.90)
+ACTION_MODE_LOWER_METHODS = "lower_methods"
+ACTION_MODE_PPO_ANCHOR_METHODS = "ppo_anchor_methods"
+SUPPORTED_HL_ACTION_MODES = (
+    ACTION_MODE_LOWER_METHODS,
+    ACTION_MODE_PPO_ANCHOR_METHODS,
+)
+
+# Keep the anchor names as the module-level default for older imports. Runtime
+# callers should use get_hl_lower_methods() because the YAML selects the mode.
+LOWER_METHODS = PPO_ANCHOR_METHODS
+DEFAULT_LOWER_METHODS = PPO_ANCHOR_METHODS
+HL_ACTION_DIM = 1 + len(DEFAULT_LOWER_METHODS)
 
 
 def resolve_hl_action_mode(config=configs) -> str:
-    mode = str(getattr(config, "hl_action_mode", "lower_methods")).strip().lower()
-    if mode != "lower_methods":
+    mode = str(getattr(config, "hl_action_mode", "ppo_anchor_methods")).strip().lower()
+    if mode not in SUPPORTED_HL_ACTION_MODES:
         raise ValueError(
-            "Only hl_action_mode=lower_methods is supported; it provides HOLD "
-            "plus the three lower scheduling methods."
+            "hl_action_mode must be one of lower_methods or ppo_anchor_methods"
         )
     interval = int(getattr(config, "hl_gate_decision_interval", 1))
     if interval < 1:
         raise ValueError("hl_gate_decision_interval must be a positive integer")
     scheduler = str(getattr(config, "scheduler_type", "PPO")).strip().upper()
     if scheduler != "PPO":
-        raise ValueError("hl_action_mode=lower_methods requires scheduler_type=PPO")
+        raise ValueError(f"hl_action_mode={mode} requires scheduler_type=PPO")
     return mode
 
 
-def lower_method_for_action(action: int) -> Optional[str]:
+def get_hl_lower_methods(config=configs):
+    mode = resolve_hl_action_mode(config)
+    if mode == ACTION_MODE_LOWER_METHODS:
+        return LEGACY_LOWER_METHODS
+    return PPO_ANCHOR_METHODS
+
+
+def get_hl_action_names(config=configs):
+    mode = resolve_hl_action_mode(config)
+    if mode == ACTION_MODE_LOWER_METHODS:
+        return ("HOLD", "PPO", "Greedy", "App")
+    return ("HOLD", *PPO_ANCHOR_METHODS)
+
+
+def get_hl_action_mask(orch, t_now: float, config=configs) -> np.ndarray:
+    """Return actions that have an eligible lower-level job at this state."""
+    names = get_hl_action_names(config)
+    mask = np.ones(len(names), dtype=np.bool_)
+    if resolve_hl_action_mode(config) != ACTION_MODE_LOWER_METHODS:
+        return mask
+
+    mask[names.index("Greedy")] = bool(orch.greedy_buffer_candidates(t_now))
+    append_reference = orch.append_anchor_reference_time(t_now)
+    mask[names.index("App")] = any(
+        compute_buffer_slack_stats(
+            [job], reference_time=append_reference
+        )["avg_slack"] > 0.0
+        for job in orch.buffer
+    )
+    return mask
+
+
+def mask_hl_action_logits(logits: torch.Tensor, action_mask) -> torch.Tensor:
+    """Apply an availability mask before constructing a categorical policy."""
+    mask = torch.as_tensor(action_mask, dtype=torch.bool, device=logits.device)
+    if mask.shape[-1] != logits.shape[-1]:
+        raise ValueError(
+            f"Action mask size {mask.shape[-1]} does not match logits size "
+            f"{logits.shape[-1]}"
+        )
+    while mask.ndim < logits.ndim:
+        mask = mask.unsqueeze(0)
+    mask = torch.broadcast_to(mask, logits.shape)
+    if torch.any(~mask.any(dim=-1)):
+        raise ValueError("Each state must have at least one available high-level action")
+    return logits.masked_fill(~mask, torch.finfo(logits.dtype).min)
+
+
+def lower_method_for_action(action: int, config=configs) -> Optional[str]:
+    methods = get_hl_lower_methods(config)
     if isinstance(action, (bool, np.bool_)) or not isinstance(action, (int, np.integer)):
-        raise ValueError(f"high-level action must be one of 0, 1, 2, 3; got {action!r}")
-    if int(action) < HOLD_ACTION or int(action) >= HL_ACTION_DIM:
-        raise ValueError(f"high-level action must be one of 0, 1, 2, 3; got {action!r}")
+        raise ValueError(f"high-level action must be an integer in [0, {len(methods)}]; got {action!r}")
+    if int(action) < HOLD_ACTION or int(action) >= 1 + len(methods):
+        raise ValueError(f"high-level action must be in [0, {len(methods)}]; got {action!r}")
     if int(action) == HOLD_ACTION:
         return None
-    return LOWER_METHODS[int(action) - 1]
+    return methods[int(action) - 1]
+
+
+def ppo_anchor_ratio_for_method(lower_method: str) -> float:
+    try:
+        return float(PPO_ANCHOR_RATIOS[PPO_ANCHOR_METHODS.index(lower_method)])
+    except ValueError as exc:
+        raise ValueError(f"Unknown PPO anchor method {lower_method!r}") from exc
 
 
 def get_hl_action_dim(config=configs) -> int:
-    resolve_hl_action_mode(config)
-    return HL_ACTION_DIM
+    return 1 + len(get_hl_lower_methods(config))
 
 
 def release_with_lower_method(orch, t_event: float, event_id=None, lower_method: str = None,
                               *, select_buffer: bool = True):
-    """Dispatch a release without changing the protected legacy orchestrator."""
+    """Dispatch the lower scheduler selected by the configured action mode."""
     if lower_method is None:
         return orch.event_release_and_reschedule(t_event, event_id=event_id)
-    if lower_method not in LOWER_METHODS:
+    configured_methods = get_hl_lower_methods(configs)
+    if lower_method not in configured_methods:
         raise ValueError(f"Unknown lower method {lower_method!r}")
-    if not select_buffer:
-        return orch.event_release_and_reschedule(
-            t_event, event_id=event_id, lower_method=lower_method, select_buffer=False)
-    return orch.event_release_and_reschedule(t_event, event_id=event_id, lower_method=lower_method)
+    if lower_method in LEGACY_LOWER_METHODS:
+        result = orch.event_release_and_reschedule(
+            t_event,
+            event_id=event_id,
+            lower_method=lower_method,
+            select_buffer=select_buffer,
+        )
+    else:
+        result = orch.event_release_and_reschedule(
+            t_event,
+            event_id=event_id,
+            lower_method="ppo_reschedule",
+            ppo_anchor_ratio=ppo_anchor_ratio_for_method(lower_method),
+            select_buffer=select_buffer,
+        )
+    result["lower_method"] = lower_method
+    if lower_method in PPO_ANCHOR_METHODS:
+        result["ppo_anchor_ratio"] = ppo_anchor_ratio_for_method(lower_method)
+    return result
+
+
+def terminal_safe_append_flush(orch, t_event: float, event_id=None):
+    """Finish residual terminal buffer work without bypassing Greedy limits.
+
+    Terminal cleanup is an APP operation, not a Greedy release. It places all
+    remaining work so terminal KPIs include every job.
+    """
+    return orch.event_release_and_reschedule(
+        t_event,
+        event_id=event_id,
+        lower_method="ppo_append",
+        select_buffer=False,
+    )
 
 
 def _zero_ll_buffer_embedding(config=configs) -> np.ndarray:
@@ -325,7 +422,8 @@ class HLGateEnv(gym.Env):
                  init_jobs: int = 0,
                  obs_buffer_cap: Optional[int] = None,
                  scenario_slot: Optional[int] = None,
-                 scenario_override: Optional[str] = None):
+                 scenario_override: Optional[str] = None,
+                 decision_interval_override: Optional[int] = None):
         super().__init__()
         self.M = int(n_machines)
         self.interarrival_mean = float(interarrival_mean)
@@ -336,6 +434,12 @@ class HLGateEnv(gym.Env):
         self.scenario_override = (
             str(scenario_override).strip().lower() if scenario_override is not None else None
         )
+        if decision_interval_override is None:
+            self.decision_interval_override = None
+        else:
+            self.decision_interval_override = int(decision_interval_override)
+            if self.decision_interval_override < 1:
+                raise ValueError("decision_interval_override must be a positive integer")
         self.resolved_hl_env_scenario = ""
         self.mean_pt = (float(configs.low) + float(configs.high)) / 2.0
         self.time_scale = self.mean_pt
@@ -362,6 +466,7 @@ class HLGateEnv(gym.Env):
         self.baseline_event_cadence = self._effective_baseline_event_cadence(self.baseline_cadence)
         self._last_release_event_idx = 0
         self._last_release_td = 0.0
+        self._last_release_mk = 0.0
         self._prev_arrival_time = 0.0
         self.instance_seed = 0
         self.steps_since_last_release = 0
@@ -385,6 +490,9 @@ class HLGateEnv(gym.Env):
         ).strip().lower()
         return source or "baseline_gap_final"
 
+    def get_action_mask(self) -> np.ndarray:
+        return get_hl_action_mask(self.orch, float(self.t_now))
+
     @staticmethod
     def _resolve_td_credit_mode() -> str:
         mode = str(
@@ -404,15 +512,26 @@ class HLGateEnv(gym.Env):
         tail = np.log1p((abs_value - threshold) / tail_scale)
         return float(np.sign(raw_value) * (threshold + tail))
 
+    def _decision_interval(self) -> int:
+        """Return the interval for this environment instance.
+
+        Training environments use the configurable YAML interval. Evaluation
+        environments can override it to one decision on every arrival without
+        mutating the process-wide training configuration.
+        """
+        decision_interval_override = getattr(self, "decision_interval_override", None)
+        if decision_interval_override is not None:
+            return int(decision_interval_override)
+        return max(1, int(getattr(configs, "hl_gate_decision_interval", 1)))
+
     def _is_decision_event(self, event_idx: int) -> bool:
-        K = max(1, int(getattr(configs, "hl_gate_decision_interval", 1)))
+        K = self._decision_interval()
         horizon = int(getattr(self, "event_horizon", getattr(configs, "event_horizon", 1)))
         event_idx = int(event_idx)
         return bool(event_idx >= horizon or event_idx % K == 0)
 
-    @staticmethod
-    def _effective_baseline_event_cadence(decision_cadence: int) -> int:
-        decision_interval = max(1, int(getattr(configs, "hl_gate_decision_interval", 1)))
+    def _effective_baseline_event_cadence(self, decision_cadence: int) -> int:
+        decision_interval = self._decision_interval()
         return max(1, int(decision_cadence)) * decision_interval
 
     def _advance_sim_to_next_arrival(self, gen, orch, all_job_due_dates, t_next: float):
@@ -570,7 +689,7 @@ class HLGateEnv(gym.Env):
         )
         inter_arrival_scaled = float((t_now - self._prev_arrival_time) / self.time_scale) if self.time_scale > 0 else 0.0
         is_last_step = bool((self.events_done + 1) >= self.event_horizon)
-        decision_interval = max(1, int(getattr(configs, "hl_gate_decision_interval", 1)))
+        decision_interval = self._decision_interval()
         decision_steps_elapsed = max(0, int(self.events_done) // decision_interval)
         obs = calculate_hl_gate_state(
             len(self.orch.buffer),
@@ -595,6 +714,23 @@ class HLGateEnv(gym.Env):
         if self.use_ll_buffer_embedding:
             obs = np.concatenate((obs, self._compute_ll_buffer_embedding()), axis=0).astype(np.float32)
         return obs
+
+    def _current_plan_makespan(self, t_now: Optional[float] = None) -> float:
+        """Return the current absolute plan makespan at a release checkpoint."""
+        reference_now = self.t_now if t_now is None else float(t_now)
+        machine_free_time = getattr(self.orch, "machine_free_time", None)
+        if machine_free_time is not None:
+            values = np.asarray(machine_free_time, dtype=float).reshape(-1)
+            finite = values[np.isfinite(values)]
+            if finite.size:
+                return max(reference_now, float(np.max(finite)))
+        try:
+            return max(
+                reference_now,
+                float(self.orch.get_final_kpi_stats(self.all_job_due_dates)["makespan"]),
+            )
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return reference_now
 
     def _get_ll_encoder_model(self):
         if self._ll_encoder_model is not None:
@@ -722,6 +858,7 @@ class HLGateEnv(gym.Env):
         initial_td = self.orch.get_total_tardiness_estimate(self.all_job_due_dates)
         self._last_release_event_idx = 0
         self._last_release_td = float(initial_td)
+        self._last_release_mk = self._current_plan_makespan(self.t_now)
         self._prev_arrival_time = 0.0
         self.steps_since_last_release = 0
 
@@ -734,10 +871,11 @@ class HLGateEnv(gym.Env):
             "t_now": self.t_now,
             "instance_seed": instance_seed,
             "hl_scenario": self.resolved_hl_env_scenario,
+            "action_mask": self.get_action_mask(),
         }
 
     def step(self, action: int):
-        K = int(getattr(configs, "hl_gate_decision_interval", 1))
+        K = self._decision_interval()
 
         while not self._is_decision_event(self.events_done + 1):
             _, _, done = self._single_arrival_step(0)
@@ -746,6 +884,7 @@ class HLGateEnv(gym.Env):
                     "event_id": self.events_done,
                     "executed_action": 0,
                     "auto_hold_to_decision": True,
+                    "action_mask": self.get_action_mask(),
                 }
         
         # 1. Execute the decision step
@@ -785,6 +924,7 @@ class HLGateEnv(gym.Env):
                     if k in info_auto:
                         accumulated_info[k] = info_auto[k]
                         
+        accumulated_info["action_mask"] = self.get_action_mask()
         return self._observe(), accumulated_reward, done, False, accumulated_info
 
     def _single_arrival_step(self, action: int):
@@ -792,23 +932,19 @@ class HLGateEnv(gym.Env):
         t_next = float(self.t_next)
         current_event_idx = int(self.events_done + 1)
         inter_arrival = float(t_event - self._prev_arrival_time)
-        lower_mode = self.hl_action_mode == "lower_methods"
         executed_action = int(action)
-        if lower_mode:
-            if executed_action < HOLD_ACTION or executed_action >= HL_ACTION_DIM:
-                raise ValueError(f"high-level action must be one of 0, 1, 2, 3; got {action!r}")
-            forced_last_release = bool(
-                current_event_idx >= self.event_horizon and executed_action == HOLD_ACTION
+        action_dim = get_hl_action_dim(configs)
+        if executed_action < HOLD_ACTION or executed_action >= action_dim:
+            raise ValueError(
+                f"high-level action must be in [0, {action_dim - 1}]; got {action!r}"
             )
-            if forced_last_release:
-                executed_action = HOLD_ACTION + 1
-            release = executed_action != HOLD_ACTION
-            lower_method = lower_method_for_action(executed_action)
-        else:
-            forced_last_release = bool(current_event_idx >= self.event_horizon)
-            executed_action = 1 if forced_last_release else executed_action
-            release = executed_action == 1
-            lower_method = None
+        forced_last_release = bool(
+            current_event_idx >= self.event_horizon and executed_action == HOLD_ACTION
+        )
+        if forced_last_release:
+            executed_action = HOLD_ACTION + 1
+        release = executed_action != HOLD_ACTION
+        lower_method = lower_method_for_action(executed_action)
         td_signal_source = self._resolve_td_signal_source()
         td_credit_mode = self._resolve_td_credit_mode()
         td_coef = self._resolve_td_coef()
@@ -861,6 +997,7 @@ class HLGateEnv(gym.Env):
             self.orch.tick_without_release(t_event)
             self.steps_since_last_release += 1
         actual_td_now = float(self.orch.get_total_tardiness_estimate(self.all_job_due_dates))
+        actual_mk_now = self._current_plan_makespan(t_event)
 
         # Buffer and release-level schedule stability rewards.
         scale = self.time_scale
@@ -896,13 +1033,15 @@ class HLGateEnv(gym.Env):
         baseline_step_td = float(self.baseline_event_td[current_event_idx - 1]) if current_event_idx - 1 < len(self.baseline_event_td) else 0.0
         prev_release_event_idx = int(self._last_release_event_idx)
         prev_agent_release_td = float(self._last_release_td)
+        prev_agent_release_mk = float(self._last_release_mk)
         prev_baseline_td = float(self.baseline_event_td[prev_release_event_idx - 1]) if prev_release_event_idx > 0 and (prev_release_event_idx - 1) < len(self.baseline_event_td) else 0.0
         agent_td_delta = 0.0
+        agent_mk_delta = 0.0
         baseline_td_delta = 0.0
         if done:
             while len(self.orch.buffer) > 0:
                 before_flush = [dict(row) for row in self.orch._last_full_rows]
-                release_with_lower_method(self.orch, t_next, lower_method=lower_method, select_buffer=False)
+                terminal_safe_append_flush(self.orch, t_next)
                 self.release_count += 1
                 flush_metrics = compute_dynamic_stability_counts(
                     before_flush, self.orch._last_full_rows, t_next)
@@ -922,6 +1061,7 @@ class HLGateEnv(gym.Env):
             actual_td_now = float(self.episode_tardiness)
             baseline_step_td = float(self.baseline_final_td)
             ep_mk = final["makespan"]
+            actual_mk_now = float(ep_mk)
             terminal_scale = max(scale, 1e-8)
             td_gap = float(self.episode_tardiness - self.baseline_final_td)
             if td_credit_mode == "terminal_only" and abs(td_coef) > 1e-12:
@@ -930,10 +1070,13 @@ class HLGateEnv(gym.Env):
                 elif td_signal_source == "agent_only":
                     r_td = float((-(self.episode_tardiness) / terminal_scale) * td_coef)
             
-            mk_norm = max(scale * float(self.event_horizon), scale)
-            mk_ratio = (ep_mk / mk_norm)
-            r_mk_raw = -(((mk_ratio + 1.0) ** 2) - 1.0) * float(getattr(configs, "hl_mk_reward_coef", 0.0))
-            r_mk = float(r_mk_raw)
+            if td_credit_mode != "step_only":
+                mk_norm = max(scale * float(self.event_horizon), scale)
+                mk_ratio = (ep_mk / mk_norm)
+                r_mk_raw = -(((mk_ratio + 1.0) ** 2) - 1.0) * float(
+                    getattr(configs, "hl_mk_reward_coef", 0.0)
+                )
+                r_mk = float(r_mk_raw)
         else:
             self._advance_to_next_arrival()
         self._prev_arrival_time = t_event
@@ -965,6 +1108,13 @@ class HLGateEnv(gym.Env):
                     f" base_delta={baseline_td_delta:.2f}"
                     f" r_td={r_td:.4f}"
                 )
+
+        if (release or done) and td_credit_mode == "step_only":
+            mk_coef = float(getattr(configs, "hl_mk_reward_coef", 0.0))
+            if abs(mk_coef) > 1e-12:
+                agent_mk_delta = float(actual_mk_now - self._last_release_mk)
+                r_mk = float((-(agent_mk_delta) / scale) * mk_coef)
+                self._last_release_mk = float(actual_mk_now)
         reward = r_stab + r_buf + r_td + r_mk
 
         info = {
@@ -1006,6 +1156,9 @@ class HLGateEnv(gym.Env):
             "agent_prev_release_event_id": int(prev_release_event_idx),
             "agent_last_release_td": float(prev_agent_release_td),
             "agent_td_delta": float(agent_td_delta),
+            "agent_last_release_mk": float(prev_agent_release_mk),
+            "agent_mk_delta": float(agent_mk_delta),
+            "current_mk": float(actual_mk_now),
             "agent_final_td": float(self.episode_tardiness if done else 0.0),
             "baseline_prev_release_event_id": int(prev_release_event_idx),
             "baseline_last_release_td": float(prev_baseline_td),

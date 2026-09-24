@@ -24,7 +24,17 @@ from model.hl_gate_state import (
     get_hl_gate_state_dim,
 )
 from model.hl_ppo_gate_model import HLPPOGateNet
-from hl_gate_env import HOLD_ACTION, compute_hl_ll_buffer_embedding, get_hl_action_dim, lower_method_for_action, release_with_lower_method, resolve_hl_action_mode
+from hl_gate_env import (
+    HOLD_ACTION,
+    compute_hl_ll_buffer_embedding,
+    get_hl_action_dim,
+    get_hl_action_mask,
+    lower_method_for_action,
+    mask_hl_action_logits,
+    release_with_lower_method,
+    resolve_hl_action_mode,
+    terminal_safe_append_flush,
+)
 from dynamic_job_stream import create_dynamic_world, register_initial_jobs, sample_initial_jobs
 from stability_metrics import (
     ABS_START_TIME_DEVIATION_WEIGHT,
@@ -41,6 +51,14 @@ OBJ_TARDINESS_WEIGHT = 0.5
 OBJ_ABS_START_DEVIATION_WEIGHT = ABS_START_TIME_DEVIATION_WEIGHT
 OBJ_PAIR_FLIP_WEIGHT = PAIR_FLIP_WEIGHT
 OBJ_MACHINE_CHANGE_WEIGHT = MACHINE_CHANGE_WEIGHT
+# Standalone evaluation always makes one high-level decision per arrival. The
+# configurable interval remains reserved for PPO training environments.
+EVAL_DECISION_INTERVAL = 1
+
+def should_release_slack_threshold(buffer_count, min_slack, threshold, now, scheduled_end):
+    """Release waiting jobs when urgent or all scheduled processing has finished."""
+    return buffer_count > 0 and (min_slack < threshold or scheduled_end <= now)
+
 
 def _mean_std(values: List[float]):
     arr = np.asarray(values, dtype=float)
@@ -103,23 +121,20 @@ def run_event_driven_until_nevents(
         torch.cuda.manual_seed_all(sample_seed)
     
     action_mode = resolve_hl_action_mode(configs)
-    gate_policy = str(getattr(configs, "hl_gate_policy", "ppo")).lower()
-    if action_mode == "lower_methods" and gate_policy not in (
+    gate_policy = str(getattr(configs, "hl_gate_policy", "ppo")).strip().lower()
+    supported_gate_policies = {
         "ppo",
         "always_ppo",
-        "random",
         "slack_threshold",
-        "tail_slack_buffer10",
-        "tail_slack_buffer_append",
         "slack_greedy_buffer_append",
         "slack_greedy_only",
-    ):
+        "tail_slack_buffer_append",
+    }
+    if gate_policy not in supported_gate_policies:
         raise ValueError(
-            "hl_action_mode=lower_methods supports hl_gate_policy=ppo, always_ppo, random, "
-            "slack_threshold, tail_slack_buffer10, tail_slack_buffer_append, "
-            "slack_greedy_buffer_append, or slack_greedy_only"
+            f"Unknown hl_gate_policy={gate_policy!r}; "
+            f"expected one of {sorted(supported_gate_policies)}"
         )
-    is_ppo = (gate_policy == "ppo")
 
     all_job_due_dates: Dict[int, float] = {}
     all_job_arrive_times: Dict[int, float] = {}
@@ -252,55 +267,19 @@ def run_event_driven_until_nevents(
             hl_ppo_model.eval()
             print(f"[PPO-GATE] Loaded weights: {hl_path}")
         except Exception as exc:
-            if action_mode == "lower_methods":
-                raise RuntimeError(
-                    "Could not load the lower_methods high-level checkpoint. "
-                    "Existing non-four-action checkpoints are incompatible; retrain the four-action model."
-                ) from exc
-            print(f"[WARN] Fallback."); gate_policy = "cadence"; is_ppo = False
+            raise RuntimeError(
+                f"Could not load the high-level checkpoint for "
+                f"hl_action_mode={action_mode} (action_dim={action_space_n}). "
+                "Use a checkpoint trained with the same hl_action_mode."
+            ) from exc
 
-    if gate_policy == "ppo":
-        suffix = f"PPO_{getattr(configs, 'hl_ppo_name', 'default')}"
-    elif gate_policy == "always_ppo":
-        suffix = "AlwaysPPO"
-    elif gate_policy == "slack_threshold":
-        thr = float(getattr(configs, "hl_buffer_slack_release_threshold", 0.0))
-        suffix = f"SlackThr_{thr:g}"
-    elif gate_policy == "random":
-        prob = float(getattr(configs, "hl_random_release_prob", 0.087))
-        suffix = f"Random_{prob:g}"
-    elif gate_policy in ("tail_slack_buffer10", "tail_slack_buffer_append"):
-        suffix = "TailSlackGreedyAppend"
-    elif gate_policy == "slack_greedy_buffer_append":
-        suffix = "SlackGreedyAppend"
-    elif gate_policy == "slack_greedy_only":
-        suffix = "SlackGreedyOnly"
-    else:
-        suffix = f"Cadence_{getattr(configs, 'hl_gate_cadence', 1)}"
+    suffix = f"PPO_{getattr(configs, 'hl_ppo_name', 'anchor5')}"
     base_plot_dir = plot_global_dir or "plots/global"
     timestamp = time.strftime("%Y%m%d_%H%M%S")
-    if gate_policy == "ppo":
-        safe_name = str(getattr(configs, "hl_ppo_name", "") or "").strip()
-        if not safe_name:
-            model_path = str(getattr(configs, "hl_ppo_model_path", "") or "")
-            if model_path:
-                safe_name = os.path.splitext(os.path.basename(model_path))[0]
-            else:
-                safe_name = "ppo"
-    elif gate_policy == "always_ppo":
-        safe_name = "always_ppo"
-    elif gate_policy == "slack_threshold":
-        safe_name = f"slk{float(getattr(configs, 'hl_buffer_slack_release_threshold', 0.0)):g}"
-    elif gate_policy == "random":
-        safe_name = f"rnd{float(getattr(configs, 'hl_random_release_prob', 0.087)):g}"
-    elif gate_policy in ("tail_slack_buffer10", "tail_slack_buffer_append"):
-        safe_name = "tail_slack_buffer_append"
-    elif gate_policy == "slack_greedy_buffer_append":
-        safe_name = "slack_greedy_buffer_append"
-    elif gate_policy == "slack_greedy_only":
-        safe_name = "slack_greedy_only"
-    else:
-        safe_name = f"cad{int(getattr(configs, 'hl_gate_cadence', 1))}"
+    safe_name = str(getattr(configs, "hl_ppo_name", "") or "").strip()
+    if not safe_name:
+        model_path = str(getattr(configs, "hl_ppo_model_path", "") or "")
+        safe_name = os.path.splitext(os.path.basename(model_path))[0] if model_path else "ppo_anchor5"
     override_name = str(getattr(configs, "plot_run_name", "")).strip()
     if override_name:
         safe_name = override_name
@@ -782,6 +761,7 @@ def run_event_driven_until_nevents(
     # Use the initial global TD as the first release checkpoint. Subsequent
     # release rewards compare against the preceding release checkpoint.
     last_release_td = float(orch.get_total_tardiness_estimate(all_job_due_dates))
+    last_release_mk = float(orch.current_plan_makespan(0.0))
 
     stats = {"arrive": 0}
     t_now, t_prev = 0.0, 0.0
@@ -800,7 +780,7 @@ def run_event_driven_until_nevents(
             orch.buffer.extend(new_jobs)
         stats["arrive"] += 1
         is_last_step = bool(stats["arrive"] >= int(max_events))
-        K = max(1, int(getattr(configs, "hl_gate_decision_interval", 1)))
+        K = EVAL_DECISION_INTERVAL
         
         raw_s = get_raw_state_info(orch, t_now)
         b_extra = get_buffer_extra_state_stats(orch, t_now)
@@ -861,87 +841,65 @@ def run_event_driven_until_nevents(
         is_decision_step = (stats["arrive"] % K == 0)
         
         lower_method = None
-        if action_mode == "lower_methods":
-            if not is_decision_step and not is_last_step:
-                act = HOLD_ACTION
-            elif gate_policy == "always_ppo":
-                act = 1
-            elif gate_policy == "slack_threshold":
-                min_slack = float(raw_s[8])
-                act = 1 if min_slack < float(getattr(configs, "hl_buffer_slack_release_threshold", 0.0)) else 0
-            elif gate_policy in ("tail_slack_buffer10", "tail_slack_buffer_append"):
-                buffer_job_count = int(raw_s[0])
-                tail_min_slack = float(raw_s[21])
-                append_threshold = float(
-                    getattr(configs, "hl_tail_slack_buffer_append_threshold", 10.0)
+        if not is_decision_step and not is_last_step:
+            act = HOLD_ACTION
+        elif gate_policy == "always_ppo":
+            act = HOLD_ACTION + 1
+        elif gate_policy == "slack_threshold":
+            slack_threshold = float(
+                getattr(configs, "hl_buffer_slack_release_threshold", 0.0)
+            )
+            act = (
+                HOLD_ACTION + 1
+                if should_release_slack_threshold(
+                    len(orch.buffer), float(raw_s[8]), slack_threshold,
+                    float(t_now), compute_global_kpis()["makespan"],
                 )
-                if buffer_job_count > 0 and tail_min_slack < 0.0:
-                    act = 2  # GREEDY_INSERTION for urgent tail-adjusted slack.
-                elif buffer_job_count > append_threshold:
-                    act = 3  # PPO_APPEND for a crowded Buffer.
-                else:
-                    act = HOLD_ACTION
-            elif gate_policy == "slack_greedy_buffer_append":
-                buffer_job_count = int(raw_s[0])
-                min_slack = float(raw_s[8])
-                append_threshold = float(
-                    getattr(configs, "hl_slack_greedy_buffer_append_threshold", 5.0)
-                )
-                if buffer_job_count > 0 and min_slack < 0.0:
-                    act = 2  # GREEDY_INSERTION for negative ordinary Buffer slack.
-                elif buffer_job_count > append_threshold:
-                    act = 3  # PPO_APPEND for a crowded Buffer.
-                else:
-                    act = HOLD_ACTION
-            elif gate_policy == "slack_greedy_only":
-                min_slack = float(raw_s[8])
-                act = 2 if min_slack < 0.0 else HOLD_ACTION
-            elif is_ppo:
-                with torch.no_grad():
-                    logits, _ = hl_ppo_model(torch.from_numpy(obs).float().unsqueeze(0).to(gate_device))
-                    if str(getattr(configs, "hl_eval_action_selection", "sample")).lower() == "sample":
-                        act = int(torch.distributions.Categorical(logits=logits).sample().item())
-                    else:
-                        act = int(torch.argmax(logits, dim=1).item())
+                else HOLD_ACTION
+            )
+        elif gate_policy in {
+            "slack_greedy_buffer_append",
+            "slack_greedy_only",
+            "tail_slack_buffer_append",
+        }:
+            # Use the exact same anchor-based selector as Greedy dispatch.
+            # This prevents the rule gate and the lower scheduler from using
+            # different meanings of "tail slack".
+            has_greedy_candidates = bool(orch.greedy_buffer_candidates(t_now))
+            if has_greedy_candidates:
+                # lower_methods: HOLD=0, PPO=1, Greedy=2, App=3.
+                act = HOLD_ACTION + 2
+            elif (
+                gate_policy == "slack_greedy_buffer_append"
+                and len(orch.buffer)
+                > int(getattr(configs, "hl_slack_greedy_buffer_append_threshold", 5))
+            ) or (
+                gate_policy == "tail_slack_buffer_append"
+                and len(orch.buffer)
+                > int(getattr(configs, "hl_tail_slack_buffer_append_threshold", 5))
+            ):
+                act = HOLD_ACTION + 3
             else:
-                act = int(np.random.randint(action_space_n))
-            requested_act = int(act)
-            if is_last_step and act == 0:
-                # Keep the greedy-only rule free of PPO even for terminal cleanup.
-                act = 2 if gate_policy == "slack_greedy_only" else 1
-            lower_method = lower_method_for_action(act)
-        elif is_last_step:
-            act = 1
-            requested_act = int(act)
-            lower_method = None
-        elif not is_decision_step:
-            act = 0
-            requested_act = int(act)
-        elif is_ppo:
+                act = HOLD_ACTION
+        else:
             with torch.no_grad():
                 logits, _ = hl_ppo_model(torch.from_numpy(obs).float().unsqueeze(0).to(gate_device))
+                action_mask = get_hl_action_mask(orch, t_now)
+                masked_logits = mask_hl_action_logits(logits, action_mask)
                 if str(getattr(configs, "hl_eval_action_selection", "greedy")).lower() == "sample":
-                    dist = torch.distributions.Categorical(logits=logits)
-                    act = int(dist.sample().item())
+                    act = int(torch.distributions.Categorical(logits=masked_logits).sample().item())
                 else:
-                    act = int(torch.argmax(logits, dim=1).item())
-            requested_act = int(act)
-        elif gate_policy == "slack_threshold":
-            min_slack = float(raw_s[8])
-            act = 1 if min_slack < float(getattr(configs, "hl_buffer_slack_release_threshold", 0.0)) else 0
-            requested_act = int(act)
-        elif gate_policy == "random":
-            prob = float(getattr(configs, "hl_random_release_prob", 0.087))
-            act = 1 if (np.random.rand() < prob) else 0
-            requested_act = int(act)
-        else:
-            decision_step_idx = stats["arrive"] // K
-            act = 1 if (decision_step_idx % configs.hl_gate_cadence == 0) else 0
-            requested_act = int(act)
+                    act = int(torch.argmax(masked_logits, dim=1).item())
+        requested_act = int(act)
+        if is_last_step and act == HOLD_ACTION:
+            # Terminal cleanup must use the least disruptive full PPO anchor.
+            act = HOLD_ACTION + 1
+        lower_method = lower_method_for_action(act)
 
         executed_act = int(act)
 
         actual_td_logged = 0.0
+        actual_mk_logged = 0.0
         release_stability_cost = 0.0
         stability_counts = {
             "abs_start_time_deviation": 0.0,
@@ -952,7 +910,7 @@ def run_event_driven_until_nevents(
         solve_time = 0.0
         td_before_action = float(orch.get_total_tardiness_estimate(all_job_due_dates))
         agent_td_delta = 0.0
-        is_release_action = (act != 0) if action_mode == "lower_methods" else (act == 1)
+        is_release_action = act != HOLD_ACTION
         if is_release_action:
             before_plan_rows = [dict(row) for row in orch._last_full_rows]
             buffer_job_ids_before = [int(job.job_id) for job in orch.buffer]
@@ -1013,6 +971,7 @@ def run_event_driven_until_nevents(
             collect_subproblem_stats(orch._committed_jobs, t_now) # [STATS: DYNAMIC SUBPROBLEM]
             actual_td_after = orch.get_total_tardiness_estimate(all_job_due_dates)
             actual_td_logged = float(actual_td_after)
+            actual_mk_logged = float(orch.current_plan_makespan(t_now))
             if not FAST_MODE:
                 save_details(orch, plot_seq+1, t_now)
                 plot_global_gantt(build_plot_rows(t_now), os.path.join(csv_dir, f"global_r{plot_seq:03d}_t{int(t_now):05d}.png"), t_now=t_now, title=f"Event #{stats['arrive']}")
@@ -1022,6 +981,7 @@ def run_event_driven_until_nevents(
             steps_since_last_release += 1
             actual_td_now = orch.get_total_tardiness_estimate(all_job_due_dates)
             actual_td_logged = float(actual_td_now)
+            actual_mk_logged = float(orch.current_plan_makespan(t_now))
 
         t_next_future = float(gen.sample_next_time(t_now))
         scale = reward_scale
@@ -1052,18 +1012,19 @@ def run_event_driven_until_nevents(
         baseline_step_td = float(baseline_event_td[stats["arrive"] - 1]) if stats["arrive"] - 1 < len(baseline_event_td) else 0.0
         prev_release_event_idx = int(last_release_event_idx)
         prev_agent_release_td = float(last_release_td)
+        prev_agent_release_mk = float(last_release_mk)
         prev_baseline_td = float(baseline_event_td[prev_release_event_idx - 1]) if prev_release_event_idx > 0 and (prev_release_event_idx - 1) < len(baseline_event_td) else 0.0
         baseline_td_delta_csv = ""
         agent_td_delta_csv = ""
+        agent_mk_delta = 0.0
 
         done = bool(stats["arrive"] >= int(max_events))
         if done:
             while len(orch.buffer) > 0:
                 before_flush = [dict(row) for row in orch._last_full_rows]
                 t_start = time.perf_counter()
-                flush_result = release_with_lower_method(
-                    orch, t_next_future, event_id=int(max_events) + 1, lower_method=lower_method,
-                    select_buffer=False
+                flush_result = terminal_safe_append_flush(
+                    orch, t_next_future, event_id=int(max_events) + 1
                 )
                 solve_time = time.perf_counter() - t_start
                 release_count += 1
@@ -1090,6 +1051,7 @@ def run_event_driven_until_nevents(
             baseline_step_td = float(baseline_final_td)
             r_stab = -float(getattr(configs, "hl_stability_reward_coef", 0.01)) * release_stability_cost
             final_mk_val = float(final_stats["makespan"])
+            actual_mk_logged = final_mk_val
             terminal_scale = max(scale, 1e-8)
             td_gap = float(total_td - baseline_final_td)
             if td_credit_mode == "terminal_only" and abs(td_coef) > 1e-12:
@@ -1098,10 +1060,11 @@ def run_event_driven_until_nevents(
                 elif td_signal_source == "agent_only":
                     r_td = float((-(total_td) / terminal_scale) * td_coef)
 
-            mk_norm = max(scale * float(max_events), scale)
-            mk_ratio = (final_mk_val / mk_norm)
-            r_mk_raw = -(((mk_ratio + 1.0) ** 2) - 1.0) * float(configs.hl_mk_reward_coef)
-            r_mk = float(r_mk_raw)
+            if td_credit_mode != "step_only":
+                mk_norm = max(scale * float(max_events), scale)
+                mk_ratio = (final_mk_val / mk_norm)
+                r_mk_raw = -(((mk_ratio + 1.0) ** 2) - 1.0) * float(configs.hl_mk_reward_coef)
+                r_mk = float(r_mk_raw)
             final_mk = f"{final_mk_val:.2f}"
             final_td = f"{total_td:.2f}"
             agent_final_td_csv = f"{total_td:.2f}"
@@ -1124,12 +1087,15 @@ def run_event_driven_until_nevents(
             last_release_event_idx = int(stats["arrive"])
             last_release_td = float(actual_td_logged)
 
+        if (is_release_action or done) and td_credit_mode == "step_only":
+            mk_coef = float(getattr(configs, "hl_mk_reward_coef", 0.0))
+            if abs(mk_coef) > 1e-12:
+                agent_mk_delta = float(actual_mk_logged - last_release_mk)
+                r_mk = float((-(agent_mk_delta) / scale) * mk_coef)
+                last_release_mk = float(actual_mk_logged)
+
         step_reward = r_stab + r_buf + r_td + r_mk
-        action_str = (
-            (lower_method if is_release_action else "HOLD")
-            if action_mode == "lower_methods"
-            else ("RELEASE" if act == 1 else "HOLD")
-        )
+        action_str = lower_method if is_release_action else "HOLD"
         if done:
             step_makespan = float(final_mk_val)
             step_tardiness = float(total_td)
