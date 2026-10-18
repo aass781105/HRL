@@ -279,29 +279,30 @@ class GlobalTimelineOrchestrator:
         return max(reference_now, current_makespan * ratio)
 
     def tail_slack_reference_time(self, t_now: Optional[float] = None) -> float:
-        """Return the configured anchor used for tail-slack selection and rules."""
-        ratio = float(getattr(configs, "hl_tail_slack_makespan_ratio", 0.75))
-        return self._makespan_reference_time(
-            t_now, ratio, reschedulable_segment=True
-        )
-
-    def append_anchor_reference_time(self, t_now: Optional[float] = None) -> float:
-        """Return the APP anchor over the reschedulable segment."""
-        ratio = getattr(configs, "hl_append_anchor_makespan_ratio", None)
-        if ratio is None:
-            ratio = getattr(configs, "hl_tail_slack_makespan_ratio", 0.75)
-        return self._makespan_reference_time(
-            t_now, float(ratio), reschedulable_segment=True
-        )
+        """Return the earliest machine-free time used for tail-slack estimates."""
+        reference_now = self.t if t_now is None else float(t_now)
+        machine_free = np.asarray(self.machine_free_time, dtype=float).reshape(-1)
+        finite = machine_free[np.isfinite(machine_free)]
+        if not finite.size:
+            return reference_now
+        return max(reference_now, float(np.min(finite)))
 
     def greedy_buffer_candidates(self, t_now: Optional[float] = None):
-        """Select up to five buffer jobs with strictly negative tail slack.
+        """Select up to five buffer jobs under the configured tail-slack rule.
 
         Slack is measured at ``tail_slack_reference_time`` and ties retain
-        buffer order. The most negative-slack jobs are selected first.
+        buffer order. By default only negative values qualify; min_tail_slack
+        admits the smallest values regardless of sign. The configured release
+        limit defaults to five and may be reduced to one.
         """
         from model.hl_gate_state import compute_buffer_slack_stats
 
+        selection = getattr(configs, "greedy_buffer_selection", "negative_tail_slack")
+        if selection not in {"negative_tail_slack", "min_tail_slack"}:
+            raise ValueError(f"Unknown greedy_buffer_selection: {selection}")
+        limit = getattr(configs, "greedy_max_orders_per_release", GREEDY_MAX_ORDERS_PER_RELEASE)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= GREEDY_MAX_ORDERS_PER_RELEASE:
+            raise ValueError("greedy_max_orders_per_release must be an integer from 1 to 5")
         reference = self.tail_slack_reference_time(t_now)
         ranked = [
             (
@@ -318,8 +319,8 @@ class GlobalTimelineOrchestrator:
         return [
             job
             for slack, job in ranked
-            if slack < GREEDY_TAIL_SLACK_THRESHOLD
-        ][:GREEDY_MAX_ORDERS_PER_RELEASE]
+            if selection == "min_tail_slack" or slack < GREEDY_TAIL_SLACK_THRESHOLD
+        ][:limit]
 
     def ppo_anchor_reference_time(
         self,
@@ -548,16 +549,15 @@ class GlobalTimelineOrchestrator:
 
         Explicit PPO modes require a loaded PPO scheduler. The legacy default
         continues to support the configured heuristic scheduler as well.
-        Greedy always selects at most five buffer orders with strictly negative
-        slack at the configured tail reference; ``select_buffer=False`` cannot
-        bypass this contract.
+        Greedy always selects at most five buffer orders under the configured
+        tail-slack selection rule; ``select_buffer=False`` cannot bypass it.
         """
         method = "legacy" if lower_method is None else lower_method
-        if method not in {"legacy", "ppo_reschedule", "greedy_insertion", "ppo_append"}:
+        if method not in {"legacy", "ppo_reschedule", "greedy_insertion"}:
             raise ValueError(f"Unknown lower scheduling method: {method}")
         if not np.isfinite(t_e) or float(t_e) < self.t:
             raise ValueError("Release time must be finite and cannot go backwards")
-        if method in {"ppo_reschedule", "ppo_append"} and (self.method != "PPO" or self._ppo is None):
+        if method == "ppo_reschedule" and (self.method != "PPO" or self._ppo is None):
             raise ValueError(f"{method} requires scheduler_type=PPO and a PPO policy")
         old_ids = {int(j.job_id) for j in self._last_jobs_snapshot}
         historical_ids = {int(r["job"]) for r in self._last_full_rows}
@@ -577,14 +577,6 @@ class GlobalTimelineOrchestrator:
             selected = list(self.buffer)
             if method == "greedy_insertion":
                 selected = self.greedy_buffer_candidates(t_e)
-            elif select_buffer and method == "ppo_append":
-                from model.hl_gate_state import compute_buffer_slack_stats
-                reference = self.append_anchor_reference_time(t_e)
-                ranked = [(compute_buffer_slack_stats([job], reference_time=reference)["avg_slack"], job)
-                          for job in selected]
-                ranked.sort(key=lambda item: item[0])
-                # APP only releases jobs with strictly positive slack at its anchor.
-                selected = [job for slack, job in ranked if slack > 0.0]
             selected_ids = {int(job.job_id) for job in selected}
             retained = [job for job in self.buffer if int(job.job_id) not in selected_ids]
             self.buffer = list(selected)
@@ -607,9 +599,7 @@ class GlobalTimelineOrchestrator:
             from lower_schedule_validation import validate_schedule
             fixed_before = None
             if self.last_batch_manifest is not None:
-                if method == "ppo_append":
-                    fixed_before = self.last_batch_manifest.get("append_floor_abs")
-                elif method == "ppo_reschedule":
+                if method == "ppo_reschedule":
                     anchor = self.ppo_anchor_reference_time(
                         t_e,
                         resolved_ppo_anchor_ratio,
@@ -721,7 +711,7 @@ class GlobalTimelineOrchestrator:
 
         The prefix of each job remains in the committed schedule. The suffix
         keeps global operation IDs through ``op_offset`` and receives a ready
-        time that accounts for both the fixed prefix and the APP anchor.
+        time that accounts for both the fixed prefix and the PPO anchor.
         """
         anchor = float(anchor)
         by_job = {}
@@ -772,12 +762,11 @@ class GlobalTimelineOrchestrator:
             ))
         return residual
 
-    def _solve_residual_jobs(self, jobs_new, event_id=None, *, append=False, fixed_rows=None):
+    def _solve_residual_jobs(self, jobs_new, event_id=None):
         """Shared PPO adapter: relative state due dates, absolute true times."""
         K = int(getattr(configs, "ll_rollout_k", 1))
         if K < 1:
             raise ValueError("ll_rollout_k must be positive")
-        fixed_rows = [] if fixed_rows is None else [dict(row) for row in fixed_rows]
         jl, pt = self._build_batch(jobs_new)
         jl_duplicated = jl * K
         pt_duplicated = pt * K
@@ -820,20 +809,7 @@ class GlobalTimelineOrchestrator:
             initial_true_candidate_free_time_list=initial_ready_abs,
             time_origin_list=[self.t] * K,
         )
-        if append:
-            # APP keeps the prefix before its anchor fixed and reschedules the
-            # residual old suffixes together with new jobs using PPO.
-            env.enable_gap_insertion = True
-            fixed_intervals_single = [[] for _ in range(self.M)]
-            for old_row in fixed_rows:
-                start = float(old_row["start"])
-                end = float(old_row["end"])
-                if end <= self.t:
-                    continue
-                fixed_intervals_single[int(old_row["machine"])].append((start, end))
-            fixed_intervals = [copy.deepcopy(fixed_intervals_single) for _ in range(K)]
-            env.set_fixed_machine_intervals(fixed_intervals, base_time=[self.t] * K)
-        elif bool(getattr(configs, "enable_gap_insertion", False)):
+        if bool(getattr(configs, "enable_gap_insertion", False)):
             fixed_intervals_single = [[] for _ in range(self.M)]
             for r in self._global_rows:
                 if float(r["start"]) < self.t < float(r["end"]):
@@ -865,14 +841,12 @@ class GlobalTimelineOrchestrator:
         old_jobs = list(self._last_jobs_snapshot)
         new_jobs = [JobSpec(j.job_id, j.operations, dict(j.meta)) for j in self.buffer]
         reschedule_floor = None
-        if method == "ppo_append":
-            reschedule_floor = self.append_anchor_reference_time(t_e)
-        elif method == "ppo_reschedule":
+        if method == "ppo_reschedule":
             reschedule_floor = self.ppo_anchor_reference_time(t_e, ppo_anchor_ratio)
-        fixed_prefix_rows = []
+        fixed_rows = []
         replan_jobs = list(new_jobs)
         if reschedule_floor is not None:
-            fixed_prefix_rows = [
+            fixed_rows = [
                 dict(row) for row in self._last_full_rows
                 if float(row["start"]) < reschedule_floor
             ]
@@ -889,29 +863,24 @@ class GlobalTimelineOrchestrator:
                 ready_at = max(ready_at, reschedule_floor)
             job.meta["ready_at"] = ready_at
         self.machine_free_time = np.full(self.M, self.t, dtype=float)
-        rows_for_machine_state = fixed_prefix_rows if reschedule_floor is not None else self._last_full_rows
+        rows_for_machine_state = (
+            fixed_rows
+            if reschedule_floor is not None
+            else self._last_full_rows
+        )
         for row in rows_for_machine_state:
             m = int(row["machine"])
             self.machine_free_time[m] = max(self.machine_free_time[m], float(row["end"]))
         if not new_jobs:
-            if method == "ppo_append":
-                self.machine_free_time = np.full(self.M, self.t, dtype=float)
-                for row in self._last_full_rows:
-                    machine = int(row["machine"])
-                    self.machine_free_time[machine] = max(
-                        self.machine_free_time[machine], float(row["end"])
-                    )
             self.last_batch_manifest = None
             self.last_batch_rows = []
             self._committed_jobs = []
             self._prune_finished_jobs()
             return {"event": "tick", "t": self.t}
-        if method in {"ppo_append", "ppo_reschedule"}:
+        if method == "ppo_reschedule":
             rows, env, best_k, K = self._solve_residual_jobs(
                 replan_jobs,
                 event_id,
-                append=method == "ppo_append",
-                fixed_rows=fixed_prefix_rows,
             )
             if self.last_batch_manifest is not None:
                 old_job_ids = {int(job.job_id) for job in old_jobs}
@@ -919,19 +888,12 @@ class GlobalTimelineOrchestrator:
                     int(job.job_id) for job in replan_jobs
                     if int(job.job_id) in old_job_ids
                 ]
-                if method == "ppo_append":
-                    self.last_batch_manifest["append_floor_abs"] = float(reschedule_floor)
-                    self.last_batch_manifest["append_anchor_reschedule"] = True
-                    self.last_batch_manifest["append_partial_reschedule"] = True
-                    self.last_batch_manifest["append_fixed_prefix_row_count"] = int(len(fixed_prefix_rows))
-                    self.last_batch_manifest["append_rescheduled_old_job_ids"] = rescheduled_old_job_ids
-                else:
-                    self.last_batch_manifest["ppo_reschedule_floor_abs"] = float(reschedule_floor)
-                    self.last_batch_manifest["ppo_partial_reschedule"] = True
-                    self.last_batch_manifest["ppo_fixed_prefix_row_count"] = int(len(fixed_prefix_rows))
-                    self.last_batch_manifest["ppo_rescheduled_old_job_ids"] = rescheduled_old_job_ids
+                self.last_batch_manifest["ppo_reschedule_floor_abs"] = float(reschedule_floor)
+                self.last_batch_manifest["ppo_partial_reschedule"] = True
+                self.last_batch_manifest["ppo_fixed_prefix_row_count"] = int(len(fixed_rows))
+                self.last_batch_manifest["ppo_rescheduled_old_job_ids"] = rescheduled_old_job_ids
             self._last_full_rows = sorted(
-                fixed_prefix_rows + rows,
+                fixed_rows + rows,
                 key=lambda r: (r["job"], r["op"]),
             )
             self.machine_free_time = env.true_mch_free_time[best_k].astype(float).copy()
@@ -964,7 +926,7 @@ class GlobalTimelineOrchestrator:
                 new_jobs,
                 self.t,
                 self.M,
-                variant=getattr(configs, "greedy_variant", "greedy_swap"),
+                variant=getattr(configs, "greedy_variant", "greedy_relocation"),
                 repair_time_budget_sec=getattr(
                     configs, "greedy_repair_time_budget_sec", None
                 ),
@@ -972,11 +934,15 @@ class GlobalTimelineOrchestrator:
                     configs, "greedy_repair_max_candidates", None
                 ),
                 repair_passes=getattr(configs, "greedy_repair_passes", 2),
-                swap_candidates=getattr(configs, "greedy_swap_candidates", 50),
-                swap_passes=getattr(configs, "greedy_swap_passes", 50),
-                swap_seed=getattr(configs, "greedy_swap_seed", 0),
-                swap_continue_on_stagnation=getattr(
-                    configs, "greedy_swap_continue_on_stagnation", True
+                relocation_candidates=getattr(configs, "greedy_relocation_candidates",
+                    getattr(configs, "greedy_swap_candidates", 50)),
+                relocation_passes=getattr(configs, "greedy_relocation_passes",
+                    getattr(configs, "greedy_swap_passes", 50)),
+                relocation_seed=getattr(configs, "greedy_relocation_seed",
+                    getattr(configs, "greedy_swap_seed", 0)),
+                relocation_continue_on_stagnation=getattr(
+                    configs, "greedy_relocation_continue_on_stagnation",
+                    getattr(configs, "greedy_swap_continue_on_stagnation", True)
                 ),
             )
             self._last_batch_timings = {"t_greedy": time.perf_counter() - started}

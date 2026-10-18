@@ -1,13 +1,12 @@
 """Compare a trained HLPPO gate with the slack<0 PPO-reschedule rule.
 
 The default experiment evaluates both high-level policies on baseline, urgent,
-and burst_cluster with seeds 1, 2, and 3.  Each run uses the three lower-level
+and burst_cluster with seeds 1, 2, and 3. Each run uses the three high-level
 actions exposed by ``hl_action_mode=lower_methods``:
 
 * HOLD
 * PPO reschedule
 * greedy insertion
-* PPO append
 
 The script writes per-run logs under ``analysis_results`` and creates one
 method-row table per scenario.  Each table keeps the three seed values plus
@@ -25,13 +24,13 @@ from typing import Any, Iterable
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CONFIG = PROJECT_ROOT / "yaml_config" / "HLPPO.yml"
+DEFAULT_CONFIG = PROJECT_ROOT / "yaml_config" / "HLPPO_mch2_u300_n15_g1_noapp.yml"
 DEFAULT_OUTPUT_ROOT = PROJECT_ROOT / "analysis_results" / "hlppo005_vs_slack0_3scenarios"
-HIGH_LEVEL_WEIGHT = PROJECT_ROOT / "trained_weights" / "high_level" / "HLPPO005.pth"
+HIGH_LEVEL_WEIGHT = PROJECT_ROOT / "trained_weights" / "high_level" / "HLPPO_mch2_u300_n15_g1_noapp.pth"
 
 SCENARIOS = ("baseline", "urgent", "burst_cluster")
 METHODS = (
-    ("hlppo_3methods", "HLPPO-3Methods"),
+    ("hlppo_3methods", "HLPPO-PPO-Greedy"),
     ("slack0_ppo", "Slack<0-PPO"),
 )
 DEFAULT_SEEDS = (1, 2, 3)
@@ -40,9 +39,8 @@ ACTION_LABELS = {
     0: "HOLD",
     1: "PPO",
     2: "Greedy",
-    3: "App",
 }
-ACTION_FIELDS = ("HOLD_Count", "PPO_Count", "Greedy_Count", "App_Count")
+ACTION_FIELDS = ("HOLD_Count", "PPO_Count", "Greedy_Count")
 KPI_FIELDS = (
     "Makespan",
     "Tardiness",
@@ -71,6 +69,13 @@ def parse_args() -> argparse.Namespace:
         default=[key for key, _ in METHODS],
     )
     parser.add_argument("--device", default="", help="Optional device override, e.g. cpu or cuda")
+    parser.add_argument("--greedy-swap-candidates", type=int, default=None)
+    parser.add_argument("--greedy-swap-passes", type=int, default=None)
+    parser.add_argument(
+        "--plot-reschedules",
+        action="store_true",
+        help="Force HRL per-release Gantt/details output (slower; default follows YAML fast_mode)",
+    )
     parser.add_argument(
         "--resume",
         action="store_true",
@@ -101,6 +106,9 @@ def configure_run(
     seed: int,
     output_root: Path,
     high_level_weight: Path,
+    greedy_swap_candidates: int | None = None,
+    greedy_swap_passes: int | None = None,
+    plot_reschedules: bool = False,
 ) -> Path:
     run_root = output_root / "runs" / scenario / method_key
     run_root.mkdir(parents=True, exist_ok=True)
@@ -117,7 +125,14 @@ def configure_run(
     configs.hl_eval_action_selection = "greedy"
     configs.ll_eval_action_selection = "greedy"
     configs.ll_rollout_k = 1
-    configs.fast_mode = True
+    # Match HRL_MAIN: honor the config's fast_mode unless full per-release plots
+    # are explicitly requested for this run.
+    if plot_reschedules:
+        configs.fast_mode = False
+    if greedy_swap_candidates is not None:
+        configs.greedy_swap_candidates = int(greedy_swap_candidates)
+    if greedy_swap_passes is not None:
+        configs.greedy_swap_passes = int(greedy_swap_passes)
     configs.disable_main_baseline = True
     configs.hl_release_log_all_steps = True
     configs.main_sample_runs = 1
@@ -169,6 +184,9 @@ def run_one(
     seed: int,
     output_root: Path,
     high_level_weight: Path,
+    greedy_swap_candidates: int | None = None,
+    greedy_swap_passes: int | None = None,
+    plot_reschedules: bool = False,
 ) -> dict[str, Any]:
     run_root = configure_run(
         configs,
@@ -177,6 +195,9 @@ def run_one(
         seed=seed,
         output_root=output_root,
         high_level_weight=high_level_weight,
+        greedy_swap_candidates=greedy_swap_candidates,
+        greedy_swap_passes=greedy_swap_passes,
+        plot_reschedules=plot_reschedules,
     )
     final_mk, stats = hrl_main.run_event_driven_until_nevents(
         max_events=int(float(configs.event_horizon)),
@@ -204,7 +225,6 @@ def run_one(
         "HOLD_Count": int(action_counts["HOLD"]),
         "PPO_Count": int(action_counts["PPO"]),
         "Greedy_Count": int(action_counts["Greedy"]),
-        "App_Count": int(action_counts["App"]),
         "Forced_Last_Release_Count": int(forced_count),
         "Action_Total": int(sum(action_counts.values())),
         "Output_Dir": str(output_dir),
@@ -338,6 +358,28 @@ def main() -> None:
     detail_path = output_root / "all_seed_results.csv"
     detail = load_detail_csv(detail_path) if args.resume else {}
     hrl_main, configs = import_project_modules(config_path, args.device)
+    effective_fast_mode = bool(getattr(configs, "fast_mode", True)) and not args.plot_reschedules
+    swap_candidates = (
+        args.greedy_swap_candidates
+        if args.greedy_swap_candidates is not None
+        else getattr(configs, "greedy_swap_candidates", 0)
+    )
+    swap_passes = (
+        args.greedy_swap_passes
+        if args.greedy_swap_passes is not None
+        else getattr(configs, "greedy_swap_passes", 0)
+    )
+    swap_source = (
+        "CLI override"
+        if args.greedy_swap_candidates is not None or args.greedy_swap_passes is not None
+        else "YAML"
+    )
+    print(
+        f"[MODE] HRL_MAIN event loop; fast_mode={effective_fast_mode}; "
+        f"per-release plots={'enabled' if not effective_fast_mode else 'disabled'}; "
+        f"greedy swap={swap_candidates}/{swap_passes} ({swap_source})",
+        flush=True,
+    )
 
     total = len(scenarios) * len(methods) * len(seeds)
     completed = 0
@@ -359,13 +401,16 @@ def main() -> None:
                     seed=seed,
                     output_root=output_root,
                     high_level_weight=high_level_weight,
+                    greedy_swap_candidates=args.greedy_swap_candidates,
+                    greedy_swap_passes=args.greedy_swap_passes,
+                    plot_reschedules=args.plot_reschedules,
                 )
                 detail[key] = row
                 write_detail_csv(detail_path, detail.values())
                 print(
                     f"[DONE] MK={row['Makespan']:.3f} TD={row['Tardiness']:.3f} "
                     f"OBJ={row['OBJ']:.3f} actions="
-                    f"{row['HOLD_Count']}/{row['PPO_Count']}/{row['Greedy_Count']}/{row['App_Count']}",
+                    f"{row['HOLD_Count']}/{row['PPO_Count']}/{row['Greedy_Count']}",
                     flush=True,
                 )
 

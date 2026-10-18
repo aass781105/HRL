@@ -54,7 +54,7 @@ class TerminalFlushTests(unittest.TestCase):
             _, info, done = env._single_arrival_step(2)
         self.assertTrue(done)
         self.assertTrue(env.orch.flushed)
-        self.assertEqual(env.orch.calls[-1]["lower_method"], "ppo_append")
+        self.assertEqual(env.orch.calls[-1]["lower_method"], "ppo_reschedule")
         self.assertFalse(env.orch.calls[-1]["select_buffer"])
         self.assertEqual(info["reward_td_penalty"], -90.0)
         self.assertEqual(info["actual_td"], 100.0)

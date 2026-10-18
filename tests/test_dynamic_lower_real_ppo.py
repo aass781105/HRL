@@ -13,7 +13,7 @@ from lower_schedule_validation import validate_schedule
 
 
 class RealPPOIntegrationTests(unittest.TestCase):
-    def test_three_methods_on_one_dynamic_stream(self):
+    def test_two_methods_on_one_dynamic_stream(self):
         checkpoint = Path(__file__).resolve().parents[1] / "trained_weights/lower_level/referencePPO.pth"
         if not checkpoint.exists():
             self.skipTest("referencePPO.pth is not installed")
@@ -38,19 +38,15 @@ class RealPPOIntegrationTests(unittest.TestCase):
             orch = h.GlobalTimelineOrchestrator(3, None)
             orch.buffer = [make_job(i * 7, 0) for i in range(5)]
             orch.event_release_and_reschedule(0, lower_method="ppo_reschedule")
-            for index, mode in enumerate(("greedy_insertion", "ppo_append", "ppo_reschedule",
-                                          "ppo_append", "greedy_insertion", "ppo_reschedule")):
+            for index, mode in enumerate(("greedy_insertion", "ppo_reschedule", "ppo_reschedule",
+                                          "ppo_reschedule", "greedy_insertion", "ppo_reschedule")):
                 event_time = 2.75 + 2.5 * index
                 before = copy.deepcopy(orch._last_full_rows)
                 orch.buffer = [make_job(100 + index, event_time)]
                 result = orch.event_release_and_reschedule(
                     event_time,
                     lower_method=mode,
-                    select_buffer=(mode != "ppo_append"),
                 )
-                fixed_before = None
-                if mode == "ppo_append" and orch.last_batch_manifest is not None:
-                    fixed_before = orch.last_batch_manifest.get("append_floor_abs")
                 validate_schedule(
                     orch._last_full_rows,
                     all_jobs,
@@ -58,7 +54,6 @@ class RealPPOIntegrationTests(unittest.TestCase):
                     before,
                     event_time,
                     mode,
-                    fixed_before=fixed_before,
                 )
                 self.assertEqual(len(orch._last_full_rows), 3 * len(all_jobs))
                 self.assertEqual(result["lower_method"], mode)

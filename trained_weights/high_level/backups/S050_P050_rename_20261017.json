@@ -1,0 +1,12 @@
+{
+  "date": "2026-10-17",
+  "reason": "User requested promoting the tuned min1 gamma1 minibatch200 checkpoint to the original model filename, backing up the previous model.",
+  "active_checkpoint": "trained_weights/high_level/HLPPO_baseline_S050_P050_bufP.pth",
+  "active_checkpoint_sha256": "9e3960096839ac97b2cb2292484aa4b04ac4c4f6a21b061d6073935b69cabd92",
+  "renamed_from": "trained_weights/high_level/HLPPO_baseline_S050_P050_bufP_min1_g1_mb200.pth",
+  "backup_checkpoint": "trained_weights/high_level/backups/HLPPO_baseline_S050_P050_bufP_before_min1_g1_mb200_20261017.pth",
+  "backup_checkpoint_sha256": "78f50c8b20055c834e7a64b57b72bb30c395b0ba05cbdd108ec98b0b95d1f9ec",
+  "training_log_name_preserved": "HLPPO_baseline_S050_P050_bufP_min1_g1_mb200",
+  "evaluated_results": "analysis_results/min1_g1_mb200_vs_previous_5s_20261017",
+  "historical_results_note": "Historical manifests and CSV paths are unchanged. Resolve the former tuned path to active_checkpoint, and the former original checkpoint path to backup_checkpoint when reproducing historical results; verify hashes."
+}

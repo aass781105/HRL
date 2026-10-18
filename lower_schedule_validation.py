@@ -54,14 +54,14 @@ def validate_schedule(rows, jobs, n_machines, before=(), t_now=0.0,
         elif fixed_before is not None:
             fixed = float(old["start"]) < float(fixed_before)
         else:
-            fixed = float(old["start"]) < t_now or method == "ppo_append"
+            fixed = float(old["start"]) < t_now
         if fixed:
             if any(abs(float(row[k]) - float(old[k])) > tolerance for k in ("machine", "start", "end")):
                 raise ValueError(f"Fixed operation changed: {key}")
         elif float(row["start"]) < t_now - tolerance:
             raise ValueError(f"New plan starts before release time: {key}")
         if old is not None and method == "greedy_insertion":
-            if int(row["machine"]) != int(old["machine"]) or float(row["start"]) < float(old["start"]) - tolerance:
+            if int(row["machine"]) != int(old["machine"]):
                 raise ValueError(f"Greedy changed the old backbone: {key}")
     if method == "greedy_insertion":
         for m in range(n_machines):

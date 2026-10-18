@@ -108,15 +108,17 @@ class FiveActionUpperTests(unittest.TestCase):
 
     def test_legacy_and_anchor_modes_share_one_switch(self):
         configs.hl_action_mode = "lower_methods"
-        self.assertEqual(get_hl_action_dim(configs), 4)
+        self.assertEqual(get_hl_action_dim(configs), 3)
         self.assertEqual(
             get_hl_action_names(configs),
-            ("HOLD", "PPO", "Greedy", "App"),
+            ("HOLD", "PPO", "Greedy"),
         )
         self.assertEqual(
-            [lower_method_for_action(i, configs) for i in range(4)],
-            [None, "ppo_reschedule", "greedy_insertion", "ppo_append"],
+            [lower_method_for_action(i, configs) for i in range(3)],
+            [None, "ppo_reschedule", "greedy_insertion"],
         )
+        with self.assertRaises(ValueError):
+            lower_method_for_action(3, configs)
 
         configs.hl_action_mode = "ppo_anchor_methods"
         self.assertEqual(get_hl_action_dim(configs), 5)
@@ -125,7 +127,7 @@ class FiveActionUpperTests(unittest.TestCase):
             ("HOLD", "PPO_00", "PPO_30", "PPO_60", "PPO_90"),
         )
 
-    def test_lower_method_mask_tracks_greedy_and_append_candidates(self):
+    def test_lower_method_mask_tracks_only_greedy_candidates(self):
         class FakeOrchestrator:
             def __init__(self, slacks, greedy_candidates):
                 self.buffer = [type("Job", (), {"slack": slack})() for slack in slacks]
@@ -133,9 +135,6 @@ class FiveActionUpperTests(unittest.TestCase):
 
             def greedy_buffer_candidates(self, _t_now):
                 return self.greedy_candidates
-
-            def append_anchor_reference_time(self, _t_now):
-                return 100.0
 
         configs.hl_action_mode = "lower_methods"
         with patch(
@@ -155,10 +154,10 @@ class FiveActionUpperTests(unittest.TestCase):
                 FakeOrchestrator([-1.0, 1.0], [object()]), 10.0, configs
             )
 
-        self.assertEqual(no_candidates.tolist(), [True, True, False, False])
-        self.assertEqual(negative_only.tolist(), [True, True, True, False])
-        self.assertEqual(positive_only.tolist(), [True, True, False, True])
-        self.assertEqual(mixed.tolist(), [True, True, True, True])
+        self.assertEqual(no_candidates.tolist(), [True, True, False])
+        self.assertEqual(negative_only.tolist(), [True, True, True])
+        self.assertEqual(positive_only.tolist(), [True, True, False])
+        self.assertEqual(mixed.tolist(), [True, True, True])
 
         configs.hl_action_mode = "ppo_anchor_methods"
         anchor_mask = get_hl_action_mask(FakeOrchestrator([], []), 10.0, configs)
@@ -253,7 +252,7 @@ class FiveActionUpperTests(unittest.TestCase):
             3138,
             454,
         )
-        self.assertAlmostEqual(objective, 10191.3584519, places=6)
+        self.assertAlmostEqual(objective, 10645.3584519, places=6)
 
     def test_terminal_single_arrival_preserves_each_selected_method(self):
         cases = (
@@ -442,7 +441,7 @@ class FiveActionUpperTests(unittest.TestCase):
         self.assertAlmostEqual(metrics["abs_start_time_deviation"], 3.5)
         self.assertAlmostEqual(metrics["abs_start_time_deviation_mean"], 3.5 / 3.0)
         self.assertEqual(metrics["machine_change_count"], 1)
-        self.assertAlmostEqual(compute_release_stability_cost(metrics), 1.1035)
+        self.assertAlmostEqual(compute_release_stability_cost(metrics), 2.1035)
 
     def test_dimensions_and_vector_collection_mask(self):
         self.assertEqual(get_hl_action_dim(configs), 5)
@@ -477,6 +476,53 @@ class FiveActionUpperTests(unittest.TestCase):
         logits, _ = model(torch.zeros((1, 8), dtype=torch.float32))
         probs = torch.softmax(logits, dim=1).detach().numpy()[0]
         np.testing.assert_allclose(probs, [0.75, 0.25 / 4.0, 0.25 / 4.0, 0.25 / 4.0, 0.25 / 4.0], atol=1e-6)
+
+    def test_three_action_prior_and_old_checkpoint_rejection(self):
+        configs.hl_action_mode = "lower_methods"
+        model = HLPPOGateNet(obs_dim=8, n_actions=get_hl_action_dim(configs),
+                             hidden=16, num_layers=1, initial_release_prob=0.5)
+        logits, _ = model(torch.zeros((1, 8), dtype=torch.float32))
+        np.testing.assert_allclose(torch.softmax(logits, dim=1).detach().numpy()[0],
+                                   [0.5, 0.25, 0.25], atol=1e-6)
+        old_model = HLPPOGateNet(obs_dim=8, n_actions=4, hidden=16, num_layers=1)
+        with self.assertRaisesRegex(RuntimeError, "size mismatch"):
+            model.load_state_dict(old_model.state_dict())
+
+    def test_three_action_real_collection_and_optimizer_update(self):
+        from train_hl_ppo_gate import collect_episode
+
+        settings = {
+            "hl_action_mode": "lower_methods",
+            "hl_env_scenario": "baseline",
+            "hl_gate_decision_interval": 1,
+            "scheduler_type": "PPO",
+            "ll_ppo_model_path": "trained_weights\\lower_level\\referencePPO.pth",
+            "ll_rollout_k": 1,
+            "ll_eval_action_selection": "greedy",
+            "event_horizon": 3,
+            "init_jobs": 0,
+            "burst_size": 1,
+        }
+        with patch.multiple(configs, **settings):
+            env = HLGateEnv(n_machines=5, event_horizon=3, init_jobs=0, burst_K=1)
+            try:
+                obs, _ = env.reset(seed=97, options={"needs_baseline": False})
+                self.assertEqual(env.action_space.n, 3)
+                model = HLPPOGateNet(obs_dim=len(obs), n_actions=3, hidden=16, num_layers=1)
+                episode = collect_episode(env, model, torch.device("cpu"))
+                self.assertEqual(episode["action_masks"].shape[1], 3)
+                self.assertTrue(set(episode["actions"]).issubset({0, 1, 2}))
+                self.assertEqual(env.orch.buffer, [])
+                batch, advantages, returns, _ = merge_episode_batch([episode], 0.995, 0.98)
+                update = update_ppo(
+                    model, torch.optim.Adam(model.parameters(), lr=1e-4),
+                    torch.device("cpu"), batch, advantages, returns,
+                    clip_ratio=0.2, value_coef=0.05, entropy_coef=0.001,
+                    update_epochs=1, minibatch_size=3, max_grad_norm=1.0,
+                )
+                self.assertTrue(np.isfinite(update["loss"]))
+            finally:
+                env.close()
 
     def test_real_env_step_and_one_optimizer_update(self):
         values = {

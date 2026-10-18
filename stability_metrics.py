@@ -1,12 +1,30 @@
 """Release-level schedule stability metrics shared by training and validation."""
 
 import itertools
+import math
 from typing import Dict, Iterable, List, Mapping, Union
 
 
 ABS_START_TIME_DEVIATION_WEIGHT = 0.001
 PAIR_FLIP_WEIGHT = 0.1
-MACHINE_CHANGE_WEIGHT = 1.0
+MACHINE_CHANGE_WEIGHT = 2.0
+
+
+def get_objective_component_weights(config):
+    """Return MK/TD/ASD/Flip/MCh weights without normalizing raw costs."""
+    stability = float(getattr(config, "hl_obj_stability_coef", 1.0))
+    performance = float(getattr(config, "hl_obj_performance_coef", 1.0))
+    if not all(math.isfinite(value) and value >= 0.0 for value in (stability, performance)):
+        raise ValueError("Objective coefficients must be finite and nonnegative")
+    if stability + performance <= 0.0:
+        raise ValueError("At least one objective coefficient must be positive")
+    return (
+        0.5 * performance,
+        0.5 * performance,
+        ABS_START_TIME_DEVIATION_WEIGHT * stability,
+        PAIR_FLIP_WEIGHT * stability,
+        MACHINE_CHANGE_WEIGHT * stability,
+    )
 
 
 def _stability_op_key(row: Mapping[str, object]):

@@ -14,6 +14,8 @@ from typing import Any
 
 
 EPS = 1e-9
+# MK+TD is twice the previous score; preserve its improvement threshold.
+OBJECTIVE_EPS = 2 * EPS
 
 
 @dataclass
@@ -157,8 +159,6 @@ def _evaluate(ops: dict[tuple[int, int], _Op], jobs: dict[int, list[tuple[int, i
             finish = op.original_end
         else:
             lower = max([t_now, op.arrival] + [end[p] for p in incoming])
-            if op.old:
-                lower = max(lower, op.original_start)
             begin = lower
             finish = begin + duration
         start[key], end[key], machine[key] = begin, finish, op.machine
@@ -187,7 +187,7 @@ def _evaluate(ops: dict[tuple[int, int], _Op], jobs: dict[int, list[tuple[int, i
     td = old_td + new_td
     return {"start": start, "end": end, "machine": machine,
             "completion": completion, "mk": mk, "td": td,
-            "objective": 0.5 * mk + 0.5 * td}, ""
+            "objective": mk + td}, ""
 
 
 def _score(evaluation: dict[str, Any], ops: dict[tuple[int, int], _Op],
@@ -238,10 +238,8 @@ def _score(evaluation: dict[str, Any], ops: dict[tuple[int, int], _Op],
             if jid in evaluation["completion"] else 0.0
         )
         projected_tardiness = max(0.0, projected_completion - due)
-        if score_mode in {"td", "lookahead"}:
-            value += projected_tardiness - current_tardiness
-        else:
-            value += 0.5 * (projected_tardiness - current_tardiness)
+        projected_delta = projected_tardiness - current_tardiness
+        value += (2.0 if score_mode == "lookahead" else 1.0) * projected_delta
     return value, evaluation["mk"], evaluation["td"]
 
 
@@ -260,9 +258,9 @@ def _prepare_incremental_evaluator(
 ):
     """Prepare exact delay propagation for all slots of one new operation.
 
-    Insertion can only delay the existing backbone under the current greedy
-    constraints.  Therefore each candidate only propagates delays from its
-    machine successor instead of rebuilding and sorting the whole DAG.
+    The baseline is already left-compacted by _evaluate(). Adding a new OP
+    only adds precedence constraints, so a candidate can only delay this
+    baseline, even when old future OPs may advance relative to the input plan.
     """
     active_nodes = set(active)
     successors: dict[tuple[int, int], set[tuple[int, int]]] = {
@@ -403,13 +401,47 @@ def _prepare_incremental_evaluator(
             "completion": completion,
             "mk": mk,
             "td": td,
-            "objective": 0.5 * mk + 0.5 * td,
+            "objective": mk + td,
         }, ""
 
     return evaluate
 
 
-def _greedy_swap_search(
+def _relocation_moves(ops, queues, active, locked, job_prev, job_next,
+                      eligible_by_key, limit, rng):
+    """Sample distinct non-noop moves of unlocked new operations."""
+    if limit <= 0:
+        return []
+    moves = []
+    for key in sorted(active):
+        op = ops.get(key)
+        if op is None or op.old or key in locked or op.machine is None:
+            continue
+        source_machine = int(op.machine)
+        if key not in queues[source_machine]:
+            continue
+        source_position = queues[source_machine].index(key)
+        base_queues = [list(queue) for queue in queues]
+        base_queues[source_machine].pop(source_position)
+        previous, following = job_prev.get(key), job_next.get(key)
+        for machine in eligible_by_key.get(key, ()):
+            machine = int(machine)
+            sequence = base_queues[machine]
+            lower = 0
+            while lower < len(sequence) and sequence[lower] in locked:
+                lower += 1
+            if previous in sequence:
+                lower = max(lower, sequence.index(previous) + 1)
+            upper = sequence.index(following) if following in sequence else len(sequence)
+            for position in range(lower, upper + 1):
+                if machine == source_machine and position == source_position:
+                    continue
+                moves.append((key, machine, position))
+    rng.shuffle(moves)
+    return moves[:min(limit, len(moves))]
+
+
+def _greedy_relocation_search(
     ops: dict[tuple[int, int], _Op],
     jobs: dict[int, list[tuple[int, int]]],
     queues: list[list[tuple[int, int]]],
@@ -428,115 +460,41 @@ def _greedy_swap_search(
     seed: int,
     continue_on_stagnation: bool,
 ) -> tuple[dict[tuple[int, int], _Op], list[list[tuple[int, int]]], dict[str, Any]]:
-    """Apply the current best-of-K same-machine swap search.
+    """Best-of-K OP relocation, accepting only strict MK/TD improvements.
 
-    A shortfall below the requested candidate count is filled with random
-    relocations of active, unlocked new operations. Every candidate is still
-    checked by the exact schedule evaluator and accepted only when the
-    0.5*MK + 0.5*TD objective improves.
+    Only unlocked new operations move; old assignments and relative order
+    remain fixed. Cross-machine moves require eligibility. The exact DAG
+    evaluator rejects cycles and any delay to a locked operation.
     """
     target = max(0, int(candidates))
-    pass_count = max(1, int(passes))
+    pass_count = max(0, int(passes))
+    if target == 0 or pass_count == 0:
+        return ops, queues, current
     rng = random.Random(int(seed))
-    old_keys = {key for key, op in ops.items() if op.old}
     current_ops = ops
     current_queues = queues
     current_evaluation = current
 
-    def swap_pairs() -> list[tuple[int, int, int]]:
-        pairs = []
-        for machine, sequence in enumerate(current_queues):
-            for left_position in range(len(sequence) - 1):
-                left = sequence[left_position]
-                for right_position in range(left_position + 1, len(sequence)):
-                    right = sequence[right_position]
-                    if left in locked or right in locked:
-                        continue
-                    if left in old_keys and right in old_keys:
-                        continue
-                    between = sequence[left_position + 1:right_position]
-                    if ((left in old_keys or right in old_keys)
-                            and any(key in old_keys for key in between)):
-                        continue
-                    pairs.append((machine, left_position, right_position))
-        return pairs
-
-    def relocation_moves(limit: int) -> list[tuple[tuple[int, int], int, int]]:
-        if limit <= 0:
-            return []
-        moves = []
-        for key in sorted(active):
-            op = current_ops.get(key)
-            if op is None or op.old or key in locked or op.machine is None:
-                continue
-            source_machine = int(op.machine)
-            if key not in current_queues[source_machine]:
-                continue
-            source_position = current_queues[source_machine].index(key)
-            base_queues = [list(queue) for queue in current_queues]
-            base_queues[source_machine].remove(key)
-            previous = job_prev.get(key)
-            for machine in eligible_by_key.get(key, ()):
-                machine = int(machine)
-                lower = 0
-                while lower < len(base_queues[machine]) and base_queues[machine][lower] in locked:
-                    lower += 1
-                if previous is not None and current_ops[previous].machine == machine:
-                    previous_position = base_queues[machine].index(previous)
-                    lower = max(lower, previous_position + 1)
-                for position in range(lower, len(base_queues[machine]) + 1):
-                    if machine == source_machine and position == source_position:
-                        continue
-                    moves.append((key, machine, position))
-        if not moves:
-            return []
-        rng.shuffle(moves)
-        selected = moves[:min(limit, len(moves))]
-        while len(selected) < limit:
-            selected.append(rng.choice(moves))
-        return selected
-
     for _ in range(pass_count):
-        pairs = swap_pairs()
-        if target <= 0 or len(pairs) <= target:
-            selected_pairs = list(pairs)
-        else:
-            selected_pairs = rng.sample(pairs, k=target)
-        selected = [("swap", payload) for payload in selected_pairs]
-        if target > 0 and len(selected_pairs) < target:
-            selected.extend(
-                ("relocate", payload)
-                for payload in relocation_moves(target - len(selected_pairs))
-            )
+        selected = _relocation_moves(
+            current_ops, current_queues, active, locked, job_prev, job_next,
+            eligible_by_key, target, rng,
+        )
         if not selected:
             break
-        rng.shuffle(selected)
 
         best_ops = current_ops
         best_queues = current_queues
         best_evaluation = current_evaluation
-        for kind, payload in selected:
+        for key, machine, position in selected:
             candidate_ops = {
                 key: replace(operation) for key, operation in current_ops.items()
             }
             candidate_queues = [list(queue) for queue in current_queues]
-            if kind == "swap":
-                machine, left_position, right_position = payload
-                sequence = candidate_queues[machine]
-                sequence[left_position], sequence[right_position] = (
-                    sequence[right_position], sequence[left_position]
-                )
-            else:
-                key, machine, position = payload
-                source_machine = candidate_ops[key].machine
-                if source_machine is None:
-                    continue
-                try:
-                    candidate_queues[int(source_machine)].remove(key)
-                except ValueError:
-                    continue
-                candidate_queues[machine].insert(int(position), key)
-                candidate_ops[key].machine = machine
+            source_machine = int(candidate_ops[key].machine)
+            candidate_queues[source_machine].remove(key)
+            candidate_queues[machine].insert(position, key)
+            candidate_ops[key].machine = machine
 
             evaluation, _ = _evaluate(
                 candidate_ops,
@@ -550,12 +508,12 @@ def _greedy_swap_search(
                 job_next=job_next,
                 duration_by_key=duration_by_key,
             )
-            if evaluation is not None and evaluation["objective"] < best_evaluation["objective"] - EPS:
+            if evaluation is not None and evaluation["objective"] < best_evaluation["objective"] - OBJECTIVE_EPS:
                 best_ops = candidate_ops
                 best_queues = candidate_queues
                 best_evaluation = evaluation
 
-        if best_evaluation["objective"] >= current_evaluation["objective"] - EPS:
+        if best_evaluation["objective"] >= current_evaluation["objective"] - OBJECTIVE_EPS:
             if continue_on_stagnation:
                 continue
             break
@@ -568,14 +526,14 @@ def _greedy_swap_search(
 
 def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
                         score_mode="objective", job_order="due",
-                        swap_candidates=0, swap_passes=0, swap_seed=0,
-                        swap_continue_on_stagnation=False):
+                        relocation_candidates=0, relocation_passes=0, relocation_seed=0,
+                        relocation_continue_on_stagnation=False):
     """Insert all ``new_jobs`` and return the complete schedule as row dicts.
 
     Existing rows are copied.  Rows with ``start < t_now`` are locked exactly;
-    rows at or after the cut remain in their machine order and retain their
-    original starts as lower bounds.  A ``RuntimeError`` is raised when no
-    feasible insertion exists.
+    rows at or after the cut retain their machine assignments and relative
+    order, but may start earlier than planned (never before t_now or arrival).
+    A ``RuntimeError`` is raised when no feasible insertion exists.
     """
     n_machines = int(n_machines)
     t_now = float(t_now)
@@ -788,8 +746,8 @@ def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
     )
     if evaluation is None:
         raise RuntimeError(reason)
-    if int(swap_passes) > 0:
-        ops, queues, evaluation = _greedy_swap_search(
+    if int(relocation_candidates) > 0 and int(relocation_passes) > 0:
+        ops, queues, evaluation = _greedy_relocation_search(
             ops,
             job_sequences,
             queues,
@@ -802,10 +760,10 @@ def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
             duration_by_key=duration_by_key,
             eligible_by_key=eligible_by_key,
             current=evaluation,
-            candidates=swap_candidates,
-            passes=swap_passes,
-            seed=swap_seed,
-            continue_on_stagnation=bool(swap_continue_on_stagnation),
+            candidates=relocation_candidates,
+            passes=relocation_passes,
+            seed=relocation_seed,
+            continue_on_stagnation=bool(relocation_continue_on_stagnation),
         )
     result = []
     for queue in queues:
@@ -944,6 +902,10 @@ def greedy_insert(
     swap_passes=50,
     swap_seed=0,
     swap_continue_on_stagnation=True,
+    relocation_candidates=None,
+    relocation_passes=None,
+    relocation_seed=None,
+    relocation_continue_on_stagnation=None,
 ):
     """Insert jobs with a selectable search variant.
 
@@ -952,7 +914,9 @@ def greedy_insert(
     ``GlobalTimelineOrchestrator.greedy_buffer_candidates``.
 
     ``baseline`` preserves the original insertion-only greedy behavior.
-    ``greedy_swap`` adds the current 0.5*MK + 0.5*TD best-of-K local search.
+    ``greedy_relocation`` adds best-of-K OP relocation with MK + TD.
+    ``greedy_swap`` and ``swap_*`` remain legacy aliases for relocation; no
+    pair-swap search is performed. Explicit relocation settings take priority.
     """
     variant = str(variant or "baseline").strip().lower()
     old_jobs = list(old_jobs)
@@ -960,17 +924,18 @@ def greedy_insert(
 
     if variant == "baseline":
         return _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines)
-    if variant == "greedy_swap":
+    if variant in {"greedy_relocation", "greedy_swap"}:
         return _greedy_insert_core(
             old_rows,
             old_jobs,
             new_jobs,
             t_now,
             n_machines,
-            swap_candidates=swap_candidates,
-            swap_passes=swap_passes,
-            swap_seed=swap_seed,
-            swap_continue_on_stagnation=swap_continue_on_stagnation,
+            relocation_candidates=swap_candidates if relocation_candidates is None else relocation_candidates,
+            relocation_passes=swap_passes if relocation_passes is None else relocation_passes,
+            relocation_seed=swap_seed if relocation_seed is None else relocation_seed,
+            relocation_continue_on_stagnation=(swap_continue_on_stagnation
+                if relocation_continue_on_stagnation is None else relocation_continue_on_stagnation),
         )
     if variant == "sequential":
         current_rows = [dict(row) for row in old_rows]
@@ -1094,7 +1059,7 @@ def greedy_insert(
         return initial
     raise ValueError(
         f"Unknown greedy variant {variant!r}; expected baseline, sequential, "
-        "greedy_swap, td_delta, repair, beam3, lookahead, adaptive, or risk_order"
+        "greedy_relocation (legacy: greedy_swap), td_delta, repair, beam3, lookahead, adaptive, or risk_order"
     )
 
 

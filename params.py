@@ -178,20 +178,23 @@ parser.add_argument('--enable_gap_insertion', type=str2bool, default=False, help
 
 
 parser.add_argument('--hl_gate_policy', type=str, default='ppo',
-                    choices=['ppo', 'always_ppo', 'slack_threshold',
-                             'slack_greedy_buffer_append', 'slack_greedy_only',
-                             'tail_slack_buffer_append'],
+                    choices=['ppo', 'always_ppo', 'fixed_cadence_ppo', 'slack_threshold',
+                             'slack_greedy_only'],
                     help='High-level PPO or deterministic evaluation gate policy.')
 parser.add_argument('--hl_action_mode', type=str, default='ppo_anchor_methods',
                     choices=['lower_methods', 'ppo_anchor_methods'],
-                    help='Upper action space: HOLD plus PPO/Greedy/App, or HOLD plus PPO anchor ratios 0/30/60/90.')
-parser.add_argument('--hl_gate_cadence', type=int, default=5, help='當 gate_policy=cadence 時，每隔幾個到達事件釋放一次緩衝區')
+                    help='Upper action space: HOLD plus PPO/Greedy, or HOLD plus PPO anchor ratios 0/30/60/90.')
+parser.add_argument('--greedy_buffer_selection', type=str, default='negative_tail_slack',
+                    choices=['negative_tail_slack', 'min_tail_slack'],
+                    help='Greedy selects at most five jobs: negative_tail_slack requires tail slack < 0; min_tail_slack takes the smallest values regardless of sign.')
+parser.add_argument('--greedy_max_orders_per_release', type=int, default=5,
+                    choices=range(1, 6),
+                    help='Maximum buffer jobs released by each Greedy action (1-5).')
+parser.add_argument('--hl_gate_cadence', type=int, default=5, help='When hl_gate_policy=fixed_cadence_ppo, run PPO every N arrival events and HOLD otherwise.')
 parser.add_argument('--hl_gate_decision_interval', type=int, default=1, help='高階 Agent 的決策步長/間隔 (Arrive 事件數)')
 parser.add_argument('--hl_buffer_slack_release_threshold', type=float, default=0.0, help='When gate_policy=slack_threshold, release if current buffer min slack is below this threshold')
 parser.add_argument('--hl_tail_slack_makespan_ratio', type=float, default=0.75,
-                    help='Tail-slack reference and PPO-APP start floor as a fraction of the reschedulable segment after now.')
-parser.add_argument('--hl_append_anchor_makespan_ratio', type=float, default=None,
-                    help='Optional APP-only anchor ratio; when unset, reuse hl_tail_slack_makespan_ratio.')
+                    help='Deprecated compatibility option; tail slack now references the earliest machine_free_time.')
 parser.add_argument('--hl_eval_action_selection', type=str, default='sample',
                     choices=['sample', 'greedy'],
                     help='Action selection mode for high-level gate during evaluation: sample or greedy')
@@ -270,6 +273,8 @@ parser.add_argument('--hl_td_credit_mode', type=str, default='terminal_only', ch
 parser.add_argument('--hl_stability_reward_coef', type=float, default=0.01, help='Weight for the raw release-level stability cost.')
 parser.add_argument('--hl_td_reward_coef', type=float, default=0.1, help='Coefficient for the TD reward term')
 parser.add_argument('--hl_mk_reward_coef', type=float, default=0.0, help='Coefficient for release-interval MK delta reward')
+parser.add_argument('--hl_obj_stability_coef', type=float, default=1.0, help='Multiplier of S=.001*ASD+.1*Flip+2*MCh in the raw high-level OBJ.')
+parser.add_argument('--hl_obj_performance_coef', type=float, default=1.0, help='Multiplier of P=.5*MK+.5*TD in the raw high-level OBJ.')
 
 
 # ============================
@@ -278,6 +283,7 @@ parser.add_argument('--hl_mk_reward_coef', type=float, default=0.0, help='Coeffi
 parser.add_argument('--plot_global_dir', type=str, default='plots/global', help='全局甘特圖輸出資料夾（每次重排立即輸出）')
 parser.add_argument('--plot_batch_dir', type=str, default='plots/batch', help='批次甘特圖輸出資料夾（重排後該批 finalize 時輸出）')
 parser.add_argument('--plot_run_name', type=str, default='', help='Optional run-name override used in exported folder naming')
+parser.add_argument('--plot_all_events', type=str2bool, default=False, help='Plot every arrival event, including HOLD, when fast_mode is disabled')
 
 
 # ============================
@@ -304,6 +310,7 @@ parser.add_argument('--hl_ll_buffer_projection_dim', type=int, default=16, help=
 parser.add_argument('--hl_initial_release_prob', type=float, default=-1.0, help='Optional initial PPO gate release probability prior. Set <=0 to disable.')
 parser.add_argument('--hl_ppo_updates', type=int, default=200, help='Number of PPO gate updates')
 parser.add_argument('--hl_ppo_num_envs', type=int, default=4, help='Number of PPO gate training environments collected per update')
+parser.add_argument('--hl_ppo_max_parallel_envs', type=int, default=0, help='Maximum simultaneous PPO gate environments; 0 uses num_envs. Logical count must be divisible by the effective parallel count')
 parser.add_argument('--hl_ppo_use_async_envs', type=str2bool, default=True, help='Use AsyncVectorEnv for PPO gate collection; falls back to SyncVectorEnv on failure')
 
 

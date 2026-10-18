@@ -20,6 +20,7 @@ from model.hl_gate_state import (
     HL_LL_BUFFER_EMBED_DIM,
     calculate_hl_gate_state,
     compute_buffer_slack_stats,
+    compute_buffer_wip_tail_slack_stats,
     compute_wip_machine_tail_stats,
     get_hl_gate_state_dim,
 )
@@ -33,7 +34,7 @@ from hl_gate_env import (
     mask_hl_action_logits,
     release_with_lower_method,
     resolve_hl_action_mode,
-    terminal_safe_append_flush,
+    terminal_ppo_flush,
 )
 from dynamic_job_stream import create_dynamic_world, register_initial_jobs, sample_initial_jobs
 from stability_metrics import (
@@ -42,22 +43,29 @@ from stability_metrics import (
     PAIR_FLIP_WEIGHT,
     compute_dynamic_stability_counts,
     compute_release_stability_cost,
+    get_objective_component_weights,
 )
 
 # -----------------------------------------------------------------------------
 
-OBJ_MAKESPAN_WEIGHT = 0.5
-OBJ_TARDINESS_WEIGHT = 0.5
-OBJ_ABS_START_DEVIATION_WEIGHT = ABS_START_TIME_DEVIATION_WEIGHT
-OBJ_PAIR_FLIP_WEIGHT = PAIR_FLIP_WEIGHT
-OBJ_MACHINE_CHANGE_WEIGHT = MACHINE_CHANGE_WEIGHT
 # Standalone evaluation always makes one high-level decision per arrival. The
 # configurable interval remains reserved for PPO training environments.
 EVAL_DECISION_INTERVAL = 1
 
-def should_release_slack_threshold(buffer_count, min_slack, threshold, now, scheduled_end):
-    """Release waiting jobs when urgent or all scheduled processing has finished."""
-    return buffer_count > 0 and (min_slack < threshold or scheduled_end <= now)
+def should_release_slack_threshold(buffer_count, min_slack, threshold, now, scheduled_rows, n_machines):
+    """Release urgent jobs or replenish a machine with no unstarted operations."""
+    if buffer_count <= 0:
+        return False
+    if min_slack < threshold:
+        return True
+    if n_machines <= 0:
+        return False
+    machines_with_future_work = {
+        int(row["machine"])
+        for row in scheduled_rows
+        if float(row["start"]) > now and 0 <= int(row["machine"]) < n_machines
+    }
+    return len(machines_with_future_work) < n_machines
 
 
 def _mean_std(values: List[float]):
@@ -74,14 +82,10 @@ def compute_composite_objective(
     pair_flip_count: float = 0.0,
     machine_change_count: float = 0.0,
 ) -> float:
-    """Compute the raw-scale validation objective fixed for this experiment."""
-    return float(
-        OBJ_MAKESPAN_WEIGHT * float(makespan)
-        + OBJ_TARDINESS_WEIGHT * float(total_tardiness)
-        + OBJ_ABS_START_DEVIATION_WEIGHT * float(abs_start_time_deviation)
-        + OBJ_PAIR_FLIP_WEIGHT * float(pair_flip_count)
-        + OBJ_MACHINE_CHANGE_WEIGHT * float(machine_change_count)
-    )
+    """Compute the configured raw-scale validation objective."""
+    raw = (makespan, total_tardiness, abs_start_time_deviation, pair_flip_count, machine_change_count)
+    return float(sum(weight * float(value) for weight, value in
+                     zip(get_objective_component_weights(configs), raw)))
 
 
 def run_event_driven_until_nevents(
@@ -125,10 +129,9 @@ def run_event_driven_until_nevents(
     supported_gate_policies = {
         "ppo",
         "always_ppo",
+        "fixed_cadence_ppo",
         "slack_threshold",
-        "slack_greedy_buffer_append",
         "slack_greedy_only",
-        "tail_slack_buffer_append",
     }
     if gate_policy not in supported_gate_policies:
         raise ValueError(
@@ -270,7 +273,8 @@ def run_event_driven_until_nevents(
             raise RuntimeError(
                 f"Could not load the high-level checkpoint for "
                 f"hl_action_mode={action_mode} (action_dim={action_space_n}). "
-                "Use a checkpoint trained with the same hl_action_mode."
+                "Use a checkpoint trained with the same hl_action_mode and "
+                "action dimension; lower_methods now uses HOLD/PPO/Greedy (3 actions)."
             ) from exc
 
     suffix = f"PPO_{getattr(configs, 'hl_ppo_name', 'anchor5')}"
@@ -484,11 +488,10 @@ def run_event_driven_until_nevents(
         )
         mft = np.asarray(orchestrator.machine_free_time, dtype=float)
         wip_tail = compute_wip_machine_tail_stats(mft, t_now, configs.n_m)
-        tail_reference_time = orchestrator.tail_slack_reference_time(t_now)
-        b_tail_stats = compute_buffer_slack_stats(
+        b_tail_stats = compute_buffer_wip_tail_slack_stats(
             orchestrator.buffer,
             all_job_due_dates,
-            tail_reference_time,
+            wip_tail,
         )
         wip = orchestrator.get_wip_job_stats(t_now)
         rem = np.maximum(0.0, mft - t_now)
@@ -845,6 +848,13 @@ def run_event_driven_until_nevents(
             act = HOLD_ACTION
         elif gate_policy == "always_ppo":
             act = HOLD_ACTION + 1
+        elif gate_policy == "fixed_cadence_ppo":
+            cadence = max(1, int(getattr(configs, "hl_gate_cadence", 5)))
+            act = (
+                HOLD_ACTION + 1
+                if stats["arrive"] % cadence == 0
+                else HOLD_ACTION
+            )
         elif gate_policy == "slack_threshold":
             slack_threshold = float(
                 getattr(configs, "hl_buffer_slack_release_threshold", 0.0)
@@ -853,32 +863,18 @@ def run_event_driven_until_nevents(
                 HOLD_ACTION + 1
                 if should_release_slack_threshold(
                     len(orch.buffer), float(raw_s[8]), slack_threshold,
-                    float(t_now), compute_global_kpis()["makespan"],
+                    float(t_now), orch._last_full_rows, orch.M,
                 )
                 else HOLD_ACTION
             )
-        elif gate_policy in {
-            "slack_greedy_buffer_append",
-            "slack_greedy_only",
-            "tail_slack_buffer_append",
-        }:
+        elif gate_policy == "slack_greedy_only":
             # Use the exact same anchor-based selector as Greedy dispatch.
             # This prevents the rule gate and the lower scheduler from using
             # different meanings of "tail slack".
             has_greedy_candidates = bool(orch.greedy_buffer_candidates(t_now))
             if has_greedy_candidates:
-                # lower_methods: HOLD=0, PPO=1, Greedy=2, App=3.
+                # lower_methods: HOLD=0, PPO=1, Greedy=2.
                 act = HOLD_ACTION + 2
-            elif (
-                gate_policy == "slack_greedy_buffer_append"
-                and len(orch.buffer)
-                > int(getattr(configs, "hl_slack_greedy_buffer_append_threshold", 5))
-            ) or (
-                gate_policy == "tail_slack_buffer_append"
-                and len(orch.buffer)
-                > int(getattr(configs, "hl_tail_slack_buffer_append_threshold", 5))
-            ):
-                act = HOLD_ACTION + 3
             else:
                 act = HOLD_ACTION
         else:
@@ -972,16 +968,25 @@ def run_event_driven_until_nevents(
             actual_td_after = orch.get_total_tardiness_estimate(all_job_due_dates)
             actual_td_logged = float(actual_td_after)
             actual_mk_logged = float(orch.current_plan_makespan(t_now))
-            if not FAST_MODE:
-                save_details(orch, plot_seq+1, t_now)
-                plot_global_gantt(build_plot_rows(t_now), os.path.join(csv_dir, f"global_r{plot_seq:03d}_t{int(t_now):05d}.png"), t_now=t_now, title=f"Event #{stats['arrive']}")
-                plot_seq += 1
         else:
             orch.tick_without_release(t_now)
             steps_since_last_release += 1
             actual_td_now = orch.get_total_tardiness_estimate(all_job_due_dates)
             actual_td_logged = float(actual_td_now)
             actual_mk_logged = float(orch.current_plan_makespan(t_now))
+
+        if not FAST_MODE and (
+            is_release_action or bool(getattr(configs, "plot_all_events", False))
+        ):
+            save_details(orch, plot_seq+1, t_now)
+            action_label = "HOLD" if not is_release_action else str(lower_method)
+            plot_global_gantt(
+                build_plot_rows(t_now),
+                os.path.join(csv_dir, f"global_r{plot_seq:03d}_t{int(t_now):05d}.png"),
+                t_now=t_now,
+                title=f"Event #{stats['arrive']} | {action_label}",
+            )
+            plot_seq += 1
 
         t_next_future = float(gen.sample_next_time(t_now))
         scale = reward_scale
@@ -1023,7 +1028,7 @@ def run_event_driven_until_nevents(
             while len(orch.buffer) > 0:
                 before_flush = [dict(row) for row in orch._last_full_rows]
                 t_start = time.perf_counter()
-                flush_result = terminal_safe_append_flush(
+                flush_result = terminal_ppo_flush(
                     orch, t_next_future, event_id=int(max_events) + 1
                 )
                 solve_time = time.perf_counter() - t_start

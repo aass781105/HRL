@@ -3,6 +3,7 @@ import copy
 import math
 import sys
 import unittest
+import greedy_insertion
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -52,6 +53,36 @@ class DynamicLowerMethodsTests(unittest.TestCase):
         self.new = job(91, [[0, 3], [4, 0]], due=9, arrival=5)
         self.orch.buffer = [self.new]
 
+    def _check_relocation_dispatch(self, settings, expected):
+        self.new.meta["total_proc_time"] = 7.0
+        with patch.dict(vars(h.configs), settings):
+            for name in ("greedy_relocation_candidates", "greedy_relocation_passes",
+                         "greedy_relocation_seed", "greedy_relocation_continue_on_stagnation"):
+                if name not in settings:
+                    vars(h.configs).pop(name, None)
+            with patch.object(greedy_insertion, "greedy_insert", wraps=greedy_insertion.greedy_insert) as insert:
+                result = self.orch.event_release_and_reschedule(5, lower_method="greedy_insertion")
+            self.assertEqual(result["released_job_ids"], [91])
+            self.assertEqual(insert.call_args.kwargs["relocation_candidates"], expected[0])
+            self.assertEqual(insert.call_args.kwargs["relocation_passes"], expected[1])
+            future = next(r for r in self.orch._last_full_rows if r["job"] == 17 and r["op"] == 1)
+            self.assertEqual(future["start"], 10.0)
+            validate_schedule(self.orch._last_full_rows, [self.old, self.new], 2,
+                              [row(17, 0, 0, 0, 10), row(17, 1, 1, 20, 25)], 5)
+
+    def test_legacy_training_zero_settings_disable_relocation(self):
+        self._check_relocation_dispatch(
+            dict(greedy_variant="greedy_swap", greedy_swap_candidates=0, greedy_swap_passes=0), (0, 0))
+
+    def test_legacy_evaluation_50_settings_enable_relocation(self):
+        self._check_relocation_dispatch(
+            dict(greedy_variant="greedy_swap", greedy_swap_candidates=50, greedy_swap_passes=50), (50, 50))
+
+    def test_explicit_relocation_settings_override_legacy_zero(self):
+        self._check_relocation_dispatch(
+            dict(greedy_variant="greedy_relocation", greedy_swap_candidates=0, greedy_swap_passes=0,
+                 greedy_relocation_candidates=7, greedy_relocation_passes=2), (7, 2))
+
     def test_full_reschedule_running_prefix_and_absolute_due(self):
         result = self.orch.event_release_and_reschedule(5, lower_method="ppo_reschedule")
         rows = self.orch._last_full_rows
@@ -93,47 +124,14 @@ class DynamicLowerMethodsTests(unittest.TestCase):
         self.assertEqual(self.orch.buffer, [])
         self.assertEqual(len(self.orch._last_full_rows), 4)
 
-    def test_append_reschedules_future_suffix_after_anchor(self):
+    def test_removed_append_is_rejected_without_mutating_schedule(self):
         before = copy.deepcopy(self.orch._last_full_rows)
-        self.orch.event_release_and_reschedule(
-            5, lower_method="ppo_append", select_buffer=False)
-        rows_by_key = {(r["job"], r["op"]): r for r in self.orch._last_full_rows}
-        self.assertEqual(rows_by_key[(17, 0)], before[0])
-        self.assertEqual(rows_by_key[(17, 1)]["start"], 20.0)
-        self.assertEqual(rows_by_key[(17, 1)]["end"], 25.0)
-        self.assertEqual(rows_by_key[(91, 0)]["start"], 25.0)
-        self.assertEqual(rows_by_key[(91, 1)]["start"], 28.0)
-        self.assertEqual(self.orch.last_batch_manifest["n_jobs"], 2)
-        self.assertEqual(self.orch.last_batch_manifest["machine_free_time_abs"], [10.0, 5.0])
-        self.assertEqual(self.orch.last_batch_manifest["append_floor_abs"], 20.0)
-        self.assertTrue(self.orch.last_batch_manifest["append_partial_reschedule"])
-        self.assertEqual(self.orch.last_batch_manifest["append_rescheduled_old_job_ids"], [17])
-
-    def test_append_fills_gap_after_makespan_anchor(self):
-        old = job(17, [[5, 0], [5, 0]], due=100)
-        self.orch._last_jobs_snapshot = [old]
-        self.orch._last_full_rows = [
-            row(17, 0, 0, 0, 5),
-            row(17, 1, 0, 35, 40),
-        ]
-        new = job(91, [[4, 0]], due=100, arrival=5)
-        self.orch.buffer = [new]
-        before = copy.deepcopy(self.orch._last_full_rows)
-
-        self.orch.event_release_and_reschedule(
-            5, lower_method="ppo_append", select_buffer=False)
-
-        new_rows = [r for r in self.orch._last_full_rows if r["job"] == 91]
-        self.assertEqual(len(new_rows), 1)
-        old_rows = [r for r in self.orch._last_full_rows if r["job"] == 17]
-        self.assertEqual(old_rows[0], before[0])
-        self.assertEqual(old_rows[1]["start"], 31.25)
-        self.assertEqual(old_rows[1]["end"], 36.25)
-        self.assertEqual(new_rows[0]["start"], 36.25)
-        self.assertEqual(new_rows[0]["end"], 40.25)
-        self.assertEqual(self.orch.last_batch_manifest["append_floor_abs"], 31.25)
-        self.assertTrue(self.orch.last_batch_manifest["append_anchor_reschedule"])
-        self.assertTrue(self.orch.last_batch_manifest["append_partial_reschedule"])
+        with self.assertRaisesRegex(ValueError, "Unknown lower scheduling method"):
+            self.orch.event_release_and_reschedule(5, lower_method="ppo_append")
+        self.assertEqual(self.orch._last_full_rows, before)
+        self.assertEqual(self.orch.t, 0)
+        self.assertEqual(self.orch._release_count, 0)
+        self.assertEqual(self.orch.buffer, [self.new])
 
     def test_wip_job_and_operation_stats_use_distinct_scopes(self):
         unstarted = job(21, [[3, 0], [0, 4]], due=40)
@@ -233,12 +231,11 @@ class DynamicLowerMethodsTests(unittest.TestCase):
         self.assertEqual(self.orch._last_full_rows[1]["start"], 10)
 
     def test_multiple_rollouts_and_repeated_switching(self):
-        for index, method in enumerate(("ppo_append", "greedy_insertion", "ppo_reschedule")):
+        for index, method in enumerate(("ppo_reschedule", "greedy_insertion", "ppo_reschedule")):
             with patch.object(h.configs, "ll_rollout_k", 2):
                 self.orch.event_release_and_reschedule(
                     5 + index,
                     lower_method=method,
-                    select_buffer=(method != "ppo_append"),
                 )
             self.assertEqual(len(self.orch.buffer), 0)
             validate_schedule(self.orch._last_full_rows,
@@ -266,13 +263,14 @@ class DynamicLowerMethodsTests(unittest.TestCase):
     def test_duplicate_job_id_rejected_before_mutation(self):
         self.orch.buffer = [self.old]
         with self.assertRaisesRegex(ValueError, "IDs"):
-            self.orch.event_release_and_reschedule(5, lower_method="ppo_append")
+            self.orch.event_release_and_reschedule(5, lower_method="ppo_reschedule")
         self.assertEqual(self.orch.t, 0)
 
-    def test_empty_buffer_append_noop_and_completed_pruning(self):
+    def test_empty_buffer_partial_ppo_noop_and_completed_pruning(self):
         self.orch.buffer = []
         before = copy.deepcopy(self.orch._last_full_rows)
-        result = self.orch.event_release_and_reschedule(30, lower_method="ppo_append")
+        result = self.orch.event_release_and_reschedule(
+            30, lower_method="ppo_reschedule", ppo_anchor_ratio=0.6)
         self.assertEqual(result["event"], "tick")
         self.assertEqual(self.orch._last_full_rows, before)
         self.assertEqual(self.orch._last_jobs_snapshot, [])
@@ -281,7 +279,7 @@ class DynamicLowerMethodsTests(unittest.TestCase):
         self.orch.buffer = [h.JobSpec(99, [h.OperationSpec(machine_times={1: 2})],
                                      {"due_date": 12, "t_arrive": 5})]
         self.orch.event_release_and_reschedule(
-            5, lower_method="ppo_append", select_buffer=False)
+            5, lower_method="ppo_reschedule", select_buffer=False)
         self.assertEqual(self.orch.last_batch_rows[0]["machine"], 1)
 
 

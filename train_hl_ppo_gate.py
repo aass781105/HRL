@@ -30,12 +30,14 @@ from model.hl_gate_state import (
     get_hl_gate_state_dim,
 )
 from model.hl_ppo_gate_model import HLPPOGateNet
+from model.hl_logical_env import LogicalSlotEnv, parallel_env_count
 from params import configs
 from common_utils import high_level_log_dir, high_level_plot_dir, high_level_weight_dir
 from stability_metrics import (
     ABS_START_TIME_DEVIATION_WEIGHT,
     MACHINE_CHANGE_WEIGHT,
     PAIR_FLIP_WEIGHT,
+    get_objective_component_weights,
 )
 
 
@@ -49,14 +51,6 @@ STABILITY_OBJECTIVE_WEIGHTS = np.asarray(
     dtype=np.float32,
 )
 OBJECTIVE_COMPONENT_NAMES = ("MK", "TD", "ASD", "Flip", "MCh")
-OBJECTIVE_BASE_WEIGHTS = np.asarray([0.5, 0.5], dtype=np.float32)
-OBJECTIVE_WEIGHTS = np.concatenate(
-    [OBJECTIVE_BASE_WEIGHTS, STABILITY_OBJECTIVE_WEIGHTS]
-)
-OBJECTIVE_WEIGHT_LABELS = tuple(
-    f"{float(weight):g}*{name}"
-    for weight, name in zip(OBJECTIVE_WEIGHTS, OBJECTIVE_COMPONENT_NAMES)
-)
 ACTION_COLORS = ("tab:gray", "tab:blue", "tab:orange", "tab:green", "tab:red")
 
 
@@ -100,7 +94,8 @@ def compute_objective_weighted_components(
         ],
         dtype=np.float32,
     )
-    return OBJECTIVE_WEIGHTS * raw_components
+    weights = np.asarray(get_objective_component_weights(configs), dtype=np.float32)
+    return weights * raw_components
 
 
 def compute_objective_component_shares(weighted_components: np.ndarray) -> np.ndarray:
@@ -197,8 +192,12 @@ def save_objective_breakdown_plot(
     component_shares: np.ndarray,
 ) -> None:
     fig, axs = plt.subplots(2, 1, figsize=(11, 10), sharex=True)
+    weight_labels = tuple(
+        f"{weight:g}*{component}"
+        for weight, component in zip(get_objective_component_weights(configs), OBJECTIVE_COMPONENT_NAMES)
+    )
     component_colors = ("tab:blue", "tab:orange", "tab:purple", "tab:brown", "tab:pink")
-    for component_idx, label in enumerate(OBJECTIVE_WEIGHT_LABELS):
+    for component_idx, label in enumerate(weight_labels):
         axs[0].plot(
             x,
             weighted_components[:, component_idx],
@@ -222,7 +221,7 @@ def save_objective_breakdown_plot(
     axs[1].stackplot(
         x,
         *[component_shares[:, idx] for idx in range(component_shares.shape[1])],
-        labels=OBJECTIVE_WEIGHT_LABELS,
+        labels=weight_labels,
         colors=component_colors,
         alpha=0.85,
     )
@@ -272,9 +271,12 @@ def is_last_step_from_obs(obs):
     return values[..., index] >= 0.5
 
 
-def make_env(rank: int):
+def make_env(rank: int, logical_num_envs: int = None, train_seed: int = None):
     def _thunk():
-        return build_env(scenario_slot=int(rank))
+        env = build_env(scenario_slot=int(rank))
+        if logical_num_envs is not None:
+            env = LogicalSlotEnv(env, rank, logical_num_envs, train_seed)
+        return env
     return _thunk
 
 
@@ -648,6 +650,43 @@ def collect_episode_batch_vectorized(
     return episodes
 
 
+def collect_episode_batch_waves(
+    envs: gym.vector.VectorEnv,
+    states: np.ndarray,
+    model: HLPPOGateNet,
+    device: torch.device,
+    action_masks: np.ndarray,
+    logical_num_envs: int,
+):
+    """Collect complete waves under one frozen policy, then prepare slot zero."""
+    num_parallel = int(states.shape[0])
+    if parallel_env_count(logical_num_envs, num_parallel) != num_parallel:
+        raise ValueError("Rollout states do not match the parallel environment count")
+    episodes = []
+    collect_s = reset_s = 0.0
+    for offset in range(0, logical_num_envs, num_parallel):
+        if offset:
+            t_reset = time.perf_counter()
+            states, infos = envs.reset(options={"logical_env_offset": offset})
+            states = np.asarray(states, dtype=np.float32)
+            action_masks = vector_action_masks_from_info(infos, num_parallel, get_hl_action_dim(configs))
+            reset_s += time.perf_counter() - t_reset
+        t_collect = time.perf_counter()
+        wave = collect_episode_batch_vectorized(envs, states, model, device, action_masks)
+        if len(wave) != num_parallel:
+            raise RuntimeError("Collector did not return one episode per parallel environment")
+        episodes.extend(wave)
+        collect_s += time.perf_counter() - t_collect
+
+    t_reset = time.perf_counter()
+    reset_options = {"logical_env_offset": 0} if logical_num_envs > num_parallel else None
+    states, infos = envs.reset(options=reset_options)
+    states = np.asarray(states, dtype=np.float32)
+    action_masks = vector_action_masks_from_info(infos, num_parallel, get_hl_action_dim(configs))
+    reset_s += time.perf_counter() - t_reset
+    return episodes, states, action_masks, collect_s, reset_s
+
+
 def merge_episode_batch(
     episodes: List[Dict[str, np.ndarray]],
     gamma: float,
@@ -970,6 +1009,10 @@ def train_hl_ppo_gate():
     minibatch_size = int(getattr(configs, "hl_ppo_minibatch_size", 64))
     max_grad_norm = float(getattr(configs, "hl_ppo_max_grad_norm", 1.0))
     num_envs = max(1, int(getattr(configs, "hl_ppo_num_envs", 1)))
+    num_parallel_envs = parallel_env_count(
+        num_envs, int(getattr(configs, "hl_ppo_max_parallel_envs", 0))
+    )
+    rollout_waves = num_envs // num_parallel_envs
     use_async_envs = bool(getattr(configs, "hl_ppo_use_async_envs", True))
     same_problem_eval_every = int(getattr(configs, "hl_ppo_same_problem_eval_every", 0))
     validate_every = int(getattr(configs, "hl_ppo_validate_every", 10))
@@ -978,19 +1021,24 @@ def train_hl_ppo_gate():
         int(getattr(configs, "hl_ppo_instance_episodes", 10)),
     )
     optimizer = Adam(model.parameters(), lr=lr_start)
-    env_fns = [make_env(i) for i in range(num_envs)]
+    env_fns = [
+        make_env(i, num_envs, seed) if rollout_waves > 1 else make_env(i)
+        for i in range(num_parallel_envs)
+    ]
     seed_stride = 100_000
-    seeds = [int(seed + env_idx * seed_stride) for env_idx in range(num_envs)]
+    seeds = [int(seed + env_idx * seed_stride) for env_idx in range(num_parallel_envs)]
+    reset_kwargs = {"options": {"logical_env_offset": 0}} if rollout_waves > 1 else {"seed": seeds}
+    print(f"[INIT] {num_envs} logical envs/update; {num_parallel_envs} parallel workers; {rollout_waves} rollout wave(s)")
     vector_kwargs = {"autoreset_mode": gym.vector.AutoresetMode.DISABLED}
     if use_async_envs:
         try:
-            print(f"[INIT] creating AsyncVectorEnv with {num_envs} envs...")
+            print(f"[INIT] creating AsyncVectorEnv with {num_parallel_envs} envs...")
             t_env_create = time.perf_counter()
             envs = gym.vector.AsyncVectorEnv(env_fns, **vector_kwargs)
             print(f"[INIT] AsyncVectorEnv created in {time.perf_counter() - t_env_create:.3f}s")
             print("[INIT] resetting envs; this may compute cadence baselines...")
             t_env_reset = time.perf_counter()
-            states, reset_infos = envs.reset(seed=seeds)
+            states, reset_infos = envs.reset(**reset_kwargs)
             print(f"[INIT] env reset done in {time.perf_counter() - t_env_reset:.3f}s")
         except Exception:
             try:
@@ -1003,21 +1051,21 @@ def train_hl_ppo_gate():
             print(f"[INIT] SyncVectorEnv created in {time.perf_counter() - t_env_create:.3f}s")
             print("[INIT] resetting envs; this may compute cadence baselines...")
             t_env_reset = time.perf_counter()
-            states, reset_infos = envs.reset(seed=seeds)
+            states, reset_infos = envs.reset(**reset_kwargs)
             print(f"[INIT] env reset done in {time.perf_counter() - t_env_reset:.3f}s")
             use_async_envs = False
     else:
-        print(f"[INIT] creating SyncVectorEnv with {num_envs} envs...")
+        print(f"[INIT] creating SyncVectorEnv with {num_parallel_envs} envs...")
         t_env_create = time.perf_counter()
         envs = gym.vector.SyncVectorEnv(env_fns, **vector_kwargs)
         print(f"[INIT] SyncVectorEnv created in {time.perf_counter() - t_env_create:.3f}s")
         print("[INIT] resetting envs; this may compute cadence baselines...")
         t_env_reset = time.perf_counter()
-        states, reset_infos = envs.reset(seed=seeds)
+        states, reset_infos = envs.reset(**reset_kwargs)
         print(f"[INIT] env reset done in {time.perf_counter() - t_env_reset:.3f}s")
     states = np.asarray(states, dtype=np.float32)
     action_masks = vector_action_masks_from_info(
-        reset_infos, num_envs, get_hl_action_dim(configs)
+        reset_infos, num_parallel_envs, get_hl_action_dim(configs)
     )
 
     name = str(getattr(configs, "hl_ppo_name", "hl_ppo_latest"))
@@ -1051,19 +1099,9 @@ def train_hl_ppo_gate():
         for group in optimizer.param_groups:
             group["lr"] = lr_now
 
-        t_collect = time.perf_counter()
-        episodes = collect_episode_batch_vectorized(
-            envs, states, model, device, action_masks
+        episodes, states, action_masks, collect_s, reset_s = collect_episode_batch_waves(
+            envs, states, model, device, action_masks, num_envs
         )
-        collect_s = time.perf_counter() - t_collect
-
-        t_reset = time.perf_counter()
-        states, reset_infos = envs.reset()
-        states = np.asarray(states, dtype=np.float32)
-        action_masks = vector_action_masks_from_info(
-            reset_infos, num_envs, get_hl_action_dim(configs)
-        )
-        reset_s = time.perf_counter() - t_reset
 
         t_merge = time.perf_counter()
         batch, adv, ret, ep = merge_episode_batch(
@@ -1333,6 +1371,8 @@ def train_hl_ppo_gate():
         f.write(f"hl_ppo_update_epochs={update_epochs}\n")
         f.write(f"hl_ppo_minibatch_size={minibatch_size}\n")
         f.write(f"hl_ppo_num_envs={num_envs}\n")
+        f.write(f"hl_ppo_max_parallel_envs={num_parallel_envs}\n")
+        f.write(f"hl_ppo_rollout_waves={rollout_waves}\n")
         f.write(f"hl_ppo_use_async_envs={use_async_envs}\n")
         f.write(f"hl_ppo_instance_episodes={episodes_per_instance}\n")
 
@@ -1349,6 +1389,8 @@ def train_hl_ppo_gate():
         f.write(f"train_hours={elapsed / 3600.0:.3f}\n")
         f.write(f"updates={updates}\n")
         f.write(f"hl_ppo_num_envs={num_envs}\n")
+        f.write(f"hl_ppo_max_parallel_envs={num_parallel_envs}\n")
+        f.write(f"hl_ppo_rollout_waves={rollout_waves}\n")
         f.write(f"hl_ppo_use_async_envs={use_async_envs}\n")
         f.write(f"hl_ppo_instance_episodes={episodes_per_instance}\n")
         f.write(f"avg_seconds_per_update={elapsed / max(1, updates):.3f}\n")

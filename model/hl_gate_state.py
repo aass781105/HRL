@@ -93,6 +93,15 @@ def compute_wip_machine_tail_stats(
     }
 
 
+def compute_buffer_wip_tail_slack_stats(buffer_jobs, due_dates, wip_machine_tail_stats):
+    """Use the average clamped machine tail for observation slack in both paths."""
+    return compute_buffer_slack_stats(
+        buffer_jobs,
+        due_dates,
+        reference_time=wip_machine_tail_stats["avg_machine_last_completion_time"],
+    )
+
+
 def _buffer_machine_demand_stats(buffer_jobs, machine_free_time, t_now: float, n_machines: int):
     n_machines = int(n_machines)
     if n_machines <= 0:

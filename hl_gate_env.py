@@ -18,6 +18,7 @@ from model.hl_gate_state import (
     HL_LL_BUFFER_EMBED_DIM,
     calculate_hl_gate_state,
     compute_buffer_slack_stats,
+    compute_buffer_wip_tail_slack_stats,
     compute_wip_machine_tail_stats,
     get_hl_gate_state_dim,
 )
@@ -30,7 +31,7 @@ _LL_ENCODER_MODEL = None
 _LL_ENCODER_LOAD_FAILED = False
 
 HOLD_ACTION = 0
-LEGACY_LOWER_METHODS = ("ppo_reschedule", "greedy_insertion", "ppo_append")
+LEGACY_LOWER_METHODS = ("ppo_reschedule", "greedy_insertion")
 PPO_ANCHOR_METHODS = ("PPO_00", "PPO_30", "PPO_60", "PPO_90")
 PPO_ANCHOR_RATIOS = (0.00, 0.30, 0.60, 0.90)
 ACTION_MODE_LOWER_METHODS = "lower_methods"
@@ -72,7 +73,7 @@ def get_hl_lower_methods(config=configs):
 def get_hl_action_names(config=configs):
     mode = resolve_hl_action_mode(config)
     if mode == ACTION_MODE_LOWER_METHODS:
-        return ("HOLD", "PPO", "Greedy", "App")
+        return ("HOLD", "PPO", "Greedy")
     return ("HOLD", *PPO_ANCHOR_METHODS)
 
 
@@ -84,13 +85,6 @@ def get_hl_action_mask(orch, t_now: float, config=configs) -> np.ndarray:
         return mask
 
     mask[names.index("Greedy")] = bool(orch.greedy_buffer_candidates(t_now))
-    append_reference = orch.append_anchor_reference_time(t_now)
-    mask[names.index("App")] = any(
-        compute_buffer_slack_stats(
-            [job], reference_time=append_reference
-        )["avg_slack"] > 0.0
-        for job in orch.buffer
-    )
     return mask
 
 
@@ -161,16 +155,12 @@ def release_with_lower_method(orch, t_event: float, event_id=None, lower_method:
     return result
 
 
-def terminal_safe_append_flush(orch, t_event: float, event_id=None):
-    """Finish residual terminal buffer work without bypassing Greedy limits.
-
-    Terminal cleanup is an APP operation, not a Greedy release. It places all
-    remaining work so terminal KPIs include every job.
-    """
+def terminal_ppo_flush(orch, t_event: float, event_id=None):
+    """Finish all residual buffer work with full PPO, preserving Greedy limits."""
     return orch.event_release_and_reschedule(
         t_event,
         event_id=event_id,
-        lower_method="ppo_append",
+        lower_method="ppo_reschedule",
         select_buffer=False,
     )
 
@@ -775,10 +765,10 @@ class HLGateEnv(gym.Env):
             t_now,
             self.M,
         )
-        tail_stats = compute_buffer_slack_stats(
+        tail_stats = compute_buffer_wip_tail_slack_stats(
             self.orch.buffer,
             self.all_job_due_dates,
-            wip_tail["avg_machine_last_completion_time"],
+            wip_tail,
         )
         return {
             "buffer_neg_slack_ratio": current_stats["negative_slack_ratio"],
@@ -1041,7 +1031,7 @@ class HLGateEnv(gym.Env):
         if done:
             while len(self.orch.buffer) > 0:
                 before_flush = [dict(row) for row in self.orch._last_full_rows]
-                terminal_safe_append_flush(self.orch, t_next)
+                terminal_ppo_flush(self.orch, t_next)
                 self.release_count += 1
                 flush_metrics = compute_dynamic_stability_counts(
                     before_flush, self.orch._last_full_rows, t_next)

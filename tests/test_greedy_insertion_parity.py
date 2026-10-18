@@ -5,7 +5,7 @@ import random
 import sys
 import time
 import unittest
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -127,6 +127,12 @@ def _runtime_case(seed: int, old_count: int, new_count: int):
 
 
 def _official_due_date_only(state):
+    # Relax only the reference evaluator's old-start floor; keep original
+    # assignments/order and locked operation timestamps unchanged.
+    state = state.clone()
+    state.ops = {key: replace(op, original_start=state.t_cut)
+                 if op.is_old and key not in state.locked_keys else op
+                 for key, op in state.ops.items()}
     order = sorted(state.new_job_ids,
                    key=lambda jid: (float(state.ops[state.job_sequences[jid][0]].due), jid))
     return official.search(state, job_order=order, lookahead=True, incremental=True)
@@ -141,7 +147,7 @@ def _standalone_metrics(rows, jobs):
     due = {int(job.job_id): float(job.meta.get("due_date", float("inf"))) for job in jobs}
     td = sum(max(0.0, completion[jid] - due[jid]) for jid in completion)
     mk = max((row["end"] for row in rows), default=0.0)
-    return 0.5 * mk + 0.5 * td, mk, td
+    return mk + td, mk, td
 
 
 def _compare(old_rows, old_jobs, new_jobs, state):
@@ -162,7 +168,7 @@ def _compare(old_rows, old_jobs, new_jobs, state):
         if abs(actual_by_key[key]["start"] - expected_start) > 1e-7:
             discrepancies.append(f"start {key}: {actual_by_key[key]['start']} != {expected_start}")
     actual_score = _standalone_metrics(actual_rows, old_jobs + new_jobs)
-    expected_score = (expected.objective, expected.mk, expected.td_total)
+    expected_score = (2 * expected.objective, expected.mk, expected.td_total)
     if any(abs(left - right) > 1e-7 for left, right in zip(actual_score, expected_score)):
         discrepancies.append(f"score {actual_score} != {expected_score}")
     return discrepancies, elapsed, actual_score, expected_score

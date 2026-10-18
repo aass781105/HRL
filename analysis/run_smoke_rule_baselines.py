@@ -5,13 +5,8 @@ The runner reuses the same dynamic world and lower-level dispatch used by
 baseline slot of the smoke configuration:
 
 * raw Buffer slack < 0 -> PPO_RESCHEDULE, otherwise HOLD;
-* Configured tail-reference slack < 0 -> GREEDY_INSERTION, otherwise HOLD;
-* Configured tail-reference slack < 0 -> GREEDY_INSERTION, otherwise when
-  Buffer jobs > 5 -> PPO_APPEND, otherwise HOLD.
-  PPO_APPEND fixes the plan prefix at its configured anchor over the
-  reschedulable segment, then jointly re-schedules the old suffix and
-  positive-slack buffer work with PPO. Each Greedy call selects at most five
-  negative-slack jobs.
+* Earliest-machine-free-time slack < 0 -> GREEDY_INSERTION, otherwise HOLD;
+  Each Greedy call selects at most five negative-slack jobs.
 
 Each run enables the extended ``*_ppo_release_log.csv`` format, which writes
 one row per arrival event plus INIT and END rows.
@@ -26,17 +21,15 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CONFIG = PROJECT_ROOT / "yaml_config" / "HLPPO_smoke_3scenarios_fixed100.yml"
+DEFAULT_CONFIG = PROJECT_ROOT / "yaml_config" / "HLPPO_mch2_u300_n15_g1_noapp.yml"
 DEFAULT_OUTPUT_ROOT = PROJECT_ROOT / "analysis_results" / "hl_smoke_rules"
 SUPPORTED_STRATEGIES = (
     "slack0_ppo_reschedule",
     "slack_greedy_only",
-    "tail_slack_greedy_buffer5_append_hold",
 )
 DEFAULT_STRATEGIES = (
     "slack0_ppo_reschedule",
     "slack_greedy_only",
-    "tail_slack_greedy_buffer5_append_hold",
 )
 
 
@@ -51,18 +44,6 @@ def parse_args() -> argparse.Namespace:
         help="Concrete high-level environment scenario to evaluate.",
     )
     parser.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUT_ROOT)
-    parser.add_argument(
-        "--append-anchor-ratio",
-        type=float,
-        default=None,
-        help="Override the APP-only makespan anchor ratio without changing tail-slack state/rule calculations.",
-    )
-    parser.add_argument(
-        "--tail-slack-ratio",
-        type=float,
-        default=None,
-        help="Override the tail-slack state/rule makespan reference ratio.",
-    )
     parser.add_argument(
         "--strategies",
         nargs="+",
@@ -90,8 +71,6 @@ def configure_strategy(
     seed: int,
     scenario: str,
     output_dir: Path,
-    append_anchor_ratio: float | None = None,
-    tail_slack_ratio: float | None = None,
 ) -> None:
     configs.hl_env_scenario = scenario
     configs.hl_env_scenario_resolved = scenario
@@ -101,14 +80,11 @@ def configure_strategy(
     configs.hl_action_mode = "lower_methods"
     configs.scheduler_type = "PPO"
     configs.ll_eval_action_selection = "greedy"
-    if strategy == "tail_slack_greedy_buffer5_append_hold":
-        # Use the current production Greedy + Swap settings from the YAML.
-        configs.greedy_variant = "greedy_swap"
-    else:
-        configs.greedy_variant = "repair"
-        configs.greedy_repair_passes = 2
-        configs.greedy_repair_max_candidates = 3
-        configs.greedy_repair_time_budget_sec = None
+    # Preserve the Greedy settings of the remaining rule strategies.
+    configs.greedy_variant = "repair"
+    configs.greedy_repair_passes = 2
+    configs.greedy_repair_max_candidates = 3
+    configs.greedy_repair_time_budget_sec = None
     # Keep the full event snapshots so every release also gets a global Gantt chart.
     configs.fast_mode = False
     configs.disable_main_baseline = True
@@ -119,20 +95,7 @@ def configure_strategy(
     output_slug = {
         "slack0_ppo_reschedule": "slack0_ppo",
         "slack_greedy_only": "slack_greedy",
-        "tail_slack_greedy_buffer5_append_hold": "tail_gapp",
     }[strategy]
-    if append_anchor_ratio is not None:
-        configs.hl_append_anchor_makespan_ratio = float(append_anchor_ratio)
-    if tail_slack_ratio is not None:
-        configs.hl_tail_slack_makespan_ratio = float(tail_slack_ratio)
-    if strategy == "tail_slack_greedy_buffer5_append_hold":
-        suffix = ""
-        if tail_slack_ratio is not None:
-            suffix += f"_t{float(tail_slack_ratio):g}"
-        if append_anchor_ratio is not None:
-            suffix += f"_a{float(append_anchor_ratio):g}"
-        if suffix:
-            output_slug = f"tail_gapp{suffix}".replace(".", "p")
     configs.plot_run_name = output_slug
 
     if strategy == "slack0_ppo_reschedule":
@@ -140,9 +103,6 @@ def configure_strategy(
         configs.hl_buffer_slack_release_threshold = 0.0
     elif strategy == "slack_greedy_only":
         configs.hl_gate_policy = "slack_greedy_only"
-    elif strategy == "tail_slack_greedy_buffer5_append_hold":
-        configs.hl_gate_policy = "tail_slack_buffer_append"
-        configs.hl_tail_slack_buffer_append_threshold = 5.0
     else:
         raise ValueError(f"Unknown strategy: {strategy}")
 
@@ -154,8 +114,6 @@ def run_strategy(
     seed: int,
     scenario: str,
     output_root: Path,
-    append_anchor_ratio: float | None = None,
-    tail_slack_ratio: float | None = None,
 ) -> dict:
     output_dir = output_root / strategy
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -165,8 +123,6 @@ def run_strategy(
         seed,
         scenario,
         output_dir,
-        append_anchor_ratio,
-        tail_slack_ratio,
     )
 
     final_mk, stats = hrl_main.run_event_driven_until_nevents(
@@ -243,8 +199,6 @@ def main() -> None:
             int(args.seed),
             args.scenario,
             output_root,
-            args.append_anchor_ratio,
-            args.tail_slack_ratio,
         )
         rows.append(row)
         print(

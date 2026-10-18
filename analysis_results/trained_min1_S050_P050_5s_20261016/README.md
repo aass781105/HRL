@@ -1,0 +1,3 @@
+# Retrained min1 HRL evaluation
+
+Baseline seeds 1-5; 160 arrivals; deterministic per-arrival HRL_MAIN evaluation; CPU, one Torch thread. Use the newly trained min1 upper checkpoint and native single-minimum-tail-slack admission, regardless of sign. Training uses no local search; evaluation uses relocation 50x50. YAML/checkpoints are never edited. References are cached, paired original HRL max5, original HRL with min1 at deployment, and slack0 PPO. SC=.001*ASD+.1*Flip+2*MCh; P=.5*(MK+TD); OBJ=.5*(SC+P). Mean(population std). Action counts exclude initialization and separate terminal cleanup. Native last-step records can include terminal cleanup metrics without a separate FLUSH record; Terminal_Flush_Count alone does not prove cleanup was absent.
