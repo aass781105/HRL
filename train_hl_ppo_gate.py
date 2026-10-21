@@ -2,6 +2,7 @@ import os
 import csv
 import time
 import random
+from contextlib import contextmanager
 from typing import Dict, List, Tuple
 
 import gymnasium as gym
@@ -31,6 +32,8 @@ from model.hl_gate_state import (
 )
 from model.hl_ppo_gate_model import HLPPOGateNet
 from model.hl_logical_env import LogicalSlotEnv, parallel_env_count
+from model.hl_checkpointing import HighLevelCheckpointWriter
+from model.hl_validation_worker import ValidationWorkerEnv, capture_runtime, restore_runtime
 from params import configs
 from common_utils import high_level_log_dir, high_level_plot_dir, high_level_weight_dir
 from stability_metrics import (
@@ -272,10 +275,14 @@ def is_last_step_from_obs(obs):
 
 
 def make_env(rank: int, logical_num_envs: int = None, train_seed: int = None):
+    enable_validation = int(getattr(configs, "hl_ppo_validate_every", 0)) > 0
+
     def _thunk():
         env = build_env(scenario_slot=int(rank))
         if logical_num_envs is not None:
             env = LogicalSlotEnv(env, rank, logical_num_envs, train_seed)
+        if enable_validation:
+            env = ValidationWorkerEnv(env, rank, build_env, validation_case_metrics, configs)
         return env
     return _thunk
 
@@ -917,48 +924,191 @@ def eval_same_problem_greedy(model: HLPPOGateNet, device: torch.device, eval_see
     return float(kpi["makespan"]), float(kpi["tardiness"]), int(info.get("release_count", 0))
 
 
+def validation_case_metrics(env, seed, counts, info):
+    kpi = env.orch.get_final_kpi_stats(env.all_job_due_dates)
+    stability = np.asarray([
+        env.release_abs_start_time_deviation,
+        env.release_pair_flip_count,
+        env.release_machine_change_count,
+    ], dtype=np.float64)
+    return {
+        "Scenario": str(env.resolved_hl_env_scenario), "Seed": int(seed),
+        "Makespan": float(kpi["makespan"]), "Tardiness": float(kpi["tardiness"]),
+        "Abs_Start_Time_Deviation": float(stability[0]), "Pair_Flip_Count": int(stability[1]),
+        "Machine_Change_Count": int(stability[2]),
+        "Stability_Cost": float(
+            ABS_START_TIME_DEVIATION_WEIGHT * stability[0]
+            + PAIR_FLIP_WEIGHT * stability[1] + MACHINE_CHANGE_WEIGHT * stability[2]
+        ),
+        "OBJ": compute_training_objective(kpi["makespan"], kpi["tardiness"], stability),
+        "Release_Count": int(info.get("release_count", 0)),
+        **{f"{name}_Count": int(count) for name, count in zip(get_hl_action_names(configs), counts)},
+    }
+
+
 def _validate_one_greedy(
     model: HLPPOGateNet,
     device: torch.device,
     seed: int,
     scenario_override: str = None,
-) -> Tuple[float, float, int]:
+) -> Dict[str, object]:
     env = build_env(
         scenario_override=scenario_override,
         decision_interval_override=1,
     )
-    obs, info = env.reset(seed=int(seed))
-    action_mask = np.asarray(
-        info.get("action_mask", np.ones(get_hl_action_dim(configs))), dtype=np.bool_
-    )
-    done = False
-    while not done:
-        with torch.no_grad():
-            logits, _ = model(torch.as_tensor(obs, dtype=torch.float32, device=device).unsqueeze(0))
-            masked_logits = mask_hl_action_logits(logits, action_mask)
-            act = int(torch.argmax(masked_logits, dim=1).item())
-        if bool(is_last_step_from_obs(obs)):
-            act = 1
-        obs, _, terminated, truncated, info = env.step(act)
-        action_mask = np.asarray(info.get("action_mask", action_mask), dtype=np.bool_)
-        done = bool(terminated or truncated)
-    kpi = env.orch.get_final_kpi_stats(env.all_job_due_dates)
-    return float(kpi["makespan"]), float(kpi["tardiness"]), int(info.get("release_count", 0))
+    counts = np.zeros(get_hl_action_dim(configs), dtype=np.int64)
+    try:
+        obs, info = env.reset(seed=int(seed))
+        action_mask = np.asarray(
+            info.get("action_mask", np.ones(get_hl_action_dim(configs))), dtype=np.bool_
+        )
+        done = False
+        while not done:
+            with torch.no_grad():
+                logits, _ = model(torch.as_tensor(obs, dtype=torch.float32, device=device).unsqueeze(0))
+                masked_logits = mask_hl_action_logits(logits, action_mask)
+                act = int(torch.argmax(masked_logits, dim=1).item())
+            counts[act] += 1
+            # The environment owns terminal HOLD overrides and buffer flushing.
+            obs, _, terminated, truncated, info = env.step(act)
+            action_mask = np.asarray(info.get("action_mask", action_mask), dtype=np.bool_)
+            done = bool(terminated or truncated)
+        return validation_case_metrics(env, seed, counts, info)
+    finally:
+        env.close()
+
+
+def validation_case_plan(seed: int = 999):
+    scenario = str(getattr(configs, "hl_env_scenario", "baseline")).strip().lower()
+    defaults = ("baseline", "urgent", "burst_cluster") if scenario == "mixed_base_urgent_burst" else (scenario,)
+    scenarios = getattr(configs, "hl_ppo_validation_scenarios", None)
+    seeds = getattr(configs, "hl_ppo_validation_seeds", None)
+    scenarios = defaults if scenarios is None else scenarios
+    seeds = (int(seed),) if seeds is None else seeds
+    if isinstance(scenarios, str) or isinstance(seeds, (str, int)):
+        raise ValueError("Validation scenarios and seeds must be lists")
+    scenarios = tuple(str(name).strip().lower() for name in scenarios)
+    seeds = tuple(int(value) for value in seeds)
+    if not scenarios or not seeds:
+        raise ValueError("Validation scenarios and seeds must not be empty")
+    if len(set(scenarios)) != len(scenarios) or len(set(seeds)) != len(seeds):
+        raise ValueError("Duplicate validation scenarios or seeds")
+    if any(value < 0 or value >= 2**32 for value in seeds):
+        raise ValueError("Validation seeds must be in [0, 2**32)")
+    if getattr(configs, "hl_ppo_validation_scenarios", None):
+        from hl_env_scenarios import VALID_HL_ENV_SCENARIOS
+        concrete = set(VALID_HL_ENV_SCENARIOS) - {"mixed3", "mixed_base_bot", "mixed_base_urgent_burst"}
+        if not set(scenarios) <= concrete:
+            raise ValueError("Validation must name concrete scenarios")
+    train_seed = int(getattr(configs, "hl_ppo_train_seed", 42))
+    instance_count = int(getattr(configs, "hl_ppo_updates", 200)) // max(
+        1, int(getattr(configs, "hl_ppo_instance_episodes", 10))) + 2
+    for slot in range(int(getattr(configs, "hl_ppo_num_envs", 1))):
+        start = train_seed + slot * 100_000
+        if any(start <= value < start + instance_count for value in seeds):
+            raise ValueError("Validation seeds overlap training instances")
+    return tuple((name, value) for name in scenarios for value in seeds)
+
+
+def validation_config_overrides():
+    candidates = getattr(configs, "hl_ppo_validation_greedy_candidates", None)
+    passes = getattr(configs, "hl_ppo_validation_greedy_passes", None)
+    if (candidates is None) != (passes is None):
+        raise ValueError("Specify both validation relocation candidates and passes")
+    if candidates is None:
+        return {}
+    if int(candidates) < 0 or int(passes) < 0:
+        raise ValueError("Validation relocation limits must be nonnegative")
+    return {
+        "greedy_variant": "greedy_relocation",
+        "greedy_swap_candidates": int(candidates), "greedy_relocation_candidates": int(candidates),
+        "greedy_swap_passes": int(passes), "greedy_relocation_passes": int(passes),
+    }
+
+
+@contextmanager
+def validation_session(model):
+    """Validation must not change subsequent training sampling or configuration."""
+    saved = capture_runtime(configs)
+    modes = [(module, module.training) for module in model.modules()]
+    try:
+        vars(configs).update(validation_config_overrides())
+        model.eval()
+        yield
+    finally:
+        restore_runtime(configs, saved)
+        for module, training in modes:
+            module.training = training
+
+
+def validation_summary(cases):
+    fields = ("Makespan", "Tardiness", "Release_Count", "Stability_Cost", "OBJ") + tuple(
+        f"{name}_Count" for name in configured_action_names())
+    return {field: float(np.mean([row[field] for row in cases])) for field in fields}
+
+
+def validate_greedy_details(model: HLPPOGateNet, device: torch.device, seed: int = 999):
+    plan = validation_case_plan(seed)
+    with validation_session(model):
+        cases = [_validate_one_greedy(model, device, value, scenario_override=name) for name, value in plan]
+    return validation_summary(cases), cases
+
+
+def validate_greedy_in_workers(envs, model: HLPPOGateNet, device: torch.device, seed: int = 999):
+    """Batch upper inference while reusing the existing rollout processes."""
+    plan = validation_case_plan(seed)
+    worker_count = int(envs.num_envs)
+    n_actions = get_hl_action_dim(configs)
+    overrides = validation_config_overrides()
+    cases = []
+    restored_states = restored_masks = None
+    with validation_session(model):
+        for offset in range(0, len(plan), worker_count):
+            assignments = list(plan[offset:offset + worker_count])
+            assignments.extend([None] * (worker_count - len(assignments)))
+            try:
+                outputs = envs.call("begin_validation", assignments, overrides)
+                states = np.stack([item[0] for item in outputs])
+                masks = np.asarray([
+                    item[1].get("action_mask", np.ones(n_actions, dtype=np.bool_)) for item in outputs
+                ], dtype=np.bool_)
+                completed = np.asarray([case is None for case in assignments], dtype=np.bool_)
+                while not np.all(completed):
+                    active = np.flatnonzero(~completed)
+                    actions = np.zeros(worker_count, dtype=np.int64)
+                    with torch.no_grad():
+                        logits, _ = model(torch.as_tensor(states[active], dtype=torch.float32, device=device))
+                        masked_logits = mask_hl_action_logits(
+                            logits, torch.as_tensor(masks[active], dtype=torch.bool, device=device))
+                        actions[active] = torch.argmax(masked_logits, dim=1).cpu().numpy()
+                    states, _, terminated, truncated, infos = envs.step(actions)
+                    done = np.logical_or(terminated, truncated)
+                    completed |= done
+                    masks = vector_action_masks_from_info(infos, worker_count, n_actions)
+                    if np.any(done) and not np.all(completed):
+                        states, infos = envs.reset(options={"reset_mask": done.astype(np.bool_)})
+                        reset_masks = vector_action_masks_from_info(infos, worker_count, n_actions)
+                        masks[done] = reset_masks[done]
+                results = envs.call("get_validation_result")
+                for assignment, result in zip(assignments, results):
+                    if assignment is None:
+                        continue
+                    if result is None or (result["Scenario"], int(result["Seed"])) != assignment:
+                        raise RuntimeError("Worker returned the wrong validation case")
+                    cases.append(result)
+            finally:
+                # This restores the exact cached training observations without an env reset.
+                restored_states, restored_infos = envs.reset(options={"restore_training": True})
+                restored_states = np.asarray(restored_states, dtype=np.float32).copy()
+                restored_masks = vector_action_masks_from_info(restored_infos, worker_count, n_actions)
+    if len(cases) != len(plan):
+        raise RuntimeError("Missing validation results")
+    return validation_summary(cases), cases, restored_states, restored_masks
 
 
 def validate_greedy(model: HLPPOGateNet, device: torch.device, seed: int = 999) -> Tuple[float, float, int]:
-    scenario = str(getattr(configs, "hl_env_scenario", "baseline")).strip().lower()
-    if scenario == "mixed_base_urgent_burst":
-        metrics = [
-            _validate_one_greedy(model, device, seed, scenario_override=name)
-            for name in ("baseline", "urgent", "burst_cluster")
-        ]
-        return (
-            float(np.mean([item[0] for item in metrics])),
-            float(np.mean([item[1] for item in metrics])),
-            int(round(float(np.mean([item[2] for item in metrics])))),
-        )
-    return _validate_one_greedy(model, device, seed)
+    summary, _ = validate_greedy_details(model, device, seed)
+    return summary["Makespan"], summary["Tardiness"], int(round(summary["Release_Count"]))
 
 
 def train_hl_ppo_gate():
@@ -1016,6 +1166,8 @@ def train_hl_ppo_gate():
     use_async_envs = bool(getattr(configs, "hl_ppo_use_async_envs", True))
     same_problem_eval_every = int(getattr(configs, "hl_ppo_same_problem_eval_every", 0))
     validate_every = int(getattr(configs, "hl_ppo_validate_every", 10))
+    if validate_every > 0:
+        validation_case_plan()
     episodes_per_instance = max(
         1,
         int(getattr(configs, "hl_ppo_instance_episodes", 10)),
@@ -1073,6 +1225,15 @@ def train_hl_ppo_gate():
     plot_dir = high_level_plot_dir()
     os.makedirs(log_dir, exist_ok=True)
     os.makedirs(plot_dir, exist_ok=True)
+    checkpoints = HighLevelCheckpointWriter(high_level_weight_dir(), name, context={
+        "Config_Path": str(getattr(configs, "config", "")),
+        "Validation_Every": validate_every,
+        "Validation_Scenarios": getattr(configs, "hl_ppo_validation_scenarios", None),
+        "Validation_Seeds": getattr(configs, "hl_ppo_validation_seeds", None),
+        "Validation_Greedy_Overrides": validation_config_overrides() if validate_every > 0 else {},
+        "Objective_Stability_Coef": float(getattr(configs, "hl_obj_stability_coef", 1.0)),
+        "Objective_Performance_Coef": float(getattr(configs, "hl_obj_performance_coef", 1.0)),
+    })
     history_ret, history_loss, history_ploss, history_vloss, history_entropy = [], [], [], [], []
     history_kl, history_clip, history_ev = [], [], []
     history_raw_adv_mean, history_raw_adv_std, history_raw_adv_pos = [], [], []
@@ -1090,7 +1251,9 @@ def train_hl_ppo_gate():
     history_gmk, history_gtd, history_grel = [], [], []
     history_val_mk, history_val_td, history_val_rel = [], [], []
     history_collect_s, history_reset_s, history_merge_s, history_update_s, history_val_s = [], [], [], [], []
-    val_updates, val_mk, val_td, val_rel = [], [], [], []
+    val_updates, val_mk, val_td, val_rel, val_obj, val_sc = [], [], [], [], [], []
+    validation_cases = []
+    val_action_counts = []
 
     pbar = tqdm(total=updates, desc="PPO Gate Updates")
     for update_idx in range(1, updates + 1):
@@ -1190,16 +1353,35 @@ def train_hl_ppo_gate():
 
         if (validate_every > 0) and (update_idx % validate_every == 0):
             t_val = time.perf_counter()
-            vmk, vtd, vrel = validate_greedy(model, device, seed=999)
+            validation, cases, states, action_masks = validate_greedy_in_workers(envs, model, device, seed=999)
+            vmk, vtd = validation["Makespan"], validation["Tardiness"]
+            vrel = validation["Release_Count"]
+            saved_best = checkpoints.consider_validation(model, update_idx, validation, cases)
             val_s = time.perf_counter() - t_val
             val_updates.append(update_idx)
             val_mk.append(vmk)
             val_td.append(vtd)
             val_rel.append(vrel)
+            val_obj.append(validation["OBJ"])
+            val_sc.append(validation["Stability_Cost"])
+            val_action_counts.append([validation[f"{action}_Count"] for action in action_names])
+            validation_cases.extend({"Update": update_idx, **case} for case in cases)
+            case_log_path = os.path.join(log_dir, f"val_case_log_{name}.csv")
+            with open(case_log_path, "w", newline="", encoding="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=list(validation_cases[0]))
+                writer.writeheader()
+                writer.writerows(validation_cases)
             history_val_mk[-1] = float(vmk)
             history_val_td[-1] = float(vtd)
             history_val_rel[-1] = float(vrel)
-            tqdm.write(f">>> [VAL {update_idx:04d}] MK={vmk:7.1f} | TD={vtd:8.1f} | Rel={vrel:4d}")
+            action_log = " | ".join(
+                f"{action}={validation[f'{action}_Count']:5.1f}" for action in action_names)
+            best_log = ""
+            if checkpoints.best_update is not None:
+                best_log = f" | BestOBJ={checkpoints.best_obj:.2f}@{checkpoints.best_update:04d}"
+                if saved_best:
+                    best_log += " | NewBest"
+            tqdm.write(f">>> [VAL {update_idx:04d}] MK={vmk:7.1f} | TD={vtd:8.1f} | SC={validation['Stability_Cost']:8.2f} | OBJ={validation['OBJ']:9.2f} | Rel={vrel:5.1f} | {action_log} | Cases={len(cases)} | Workers={min(num_parallel_envs, len(cases))}{best_log}")
 
         history_collect_s.append(float(collect_s))
         history_reset_s.append(float(reset_s))
@@ -1252,11 +1434,14 @@ def train_hl_ppo_gate():
     pbar.close()
     envs.close()
 
-    ckpt_dir = high_level_weight_dir()
-    os.makedirs(ckpt_dir, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     os.makedirs(plot_dir, exist_ok=True)
-    torch.save(model.state_dict(), os.path.join(ckpt_dir, f"{name}.pth"))
+    checkpoints.save_last(model, updates)
+    tqdm.write(f"[CKPT] Last: {checkpoints.last_path}")
+    if checkpoints.best_update is not None:
+        tqdm.write(f"[CKPT] Best validation: {checkpoints.best_path} | Update={checkpoints.best_update} | OBJ={checkpoints.best_obj:.2f}")
+    else:
+        tqdm.write("[CKPT] No finite validation result; no best-validation checkpoint written this run.")
 
     train_log_path = os.path.join(log_dir, f"train_log_{name}.csv")
     val_log_path = os.path.join(log_dir, f"val_log_{name}.csv")
@@ -1303,9 +1488,11 @@ def train_hl_ppo_gate():
 
     with open(val_log_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
-        writer.writerow(["Update", "Makespan", "Tardiness", "Release_Count"])
+        writer.writerow(["Update", "Makespan", "Tardiness", "Release_Count", "Stability_Cost", "OBJ",
+                         *[f"{action}_Count" for action in action_names]])
         for i in range(len(val_updates)):
-            writer.writerow([val_updates[i], val_mk[i], val_td[i], val_rel[i]])
+            writer.writerow([val_updates[i], val_mk[i], val_td[i], val_rel[i], val_sc[i], val_obj[i],
+                             *val_action_counts[i]])
 
     x = np.arange(1, len(history_ret) + 1)
     fig, axs = plt.subplots(5, 1, figsize=(10, 20), sharex=True)
@@ -1375,6 +1562,11 @@ def train_hl_ppo_gate():
         f.write(f"hl_ppo_rollout_waves={rollout_waves}\n")
         f.write(f"hl_ppo_use_async_envs={use_async_envs}\n")
         f.write(f"hl_ppo_instance_episodes={episodes_per_instance}\n")
+
+        for key in ("hl_ppo_validate_every", "hl_ppo_validation_scenarios", "hl_ppo_validation_seeds",
+                    "hl_ppo_validation_greedy_candidates", "hl_ppo_validation_greedy_passes"):
+            f.write(f"{key}={getattr(configs, key, None)}\n")
+        f.write("hl_ppo_validation_backend=shared_training_workers\n")
 
     train_time_path = os.path.abspath("train_time.txt")
     with open(train_time_path, "a", encoding="utf-8") as f:

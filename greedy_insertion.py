@@ -527,13 +527,14 @@ def _greedy_relocation_search(
 def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
                         score_mode="objective", job_order="due",
                         relocation_candidates=0, relocation_passes=0, relocation_seed=0,
-                        relocation_continue_on_stagnation=False):
+                        relocation_continue_on_stagnation=False, probe_first_operation=False):
     """Insert all ``new_jobs`` and return the complete schedule as row dicts.
 
     Existing rows are copied.  Rows with ``start < t_now`` are locked exactly;
     rows at or after the cut retain their machine assignments and relative
     order, but may start earlier than planned (never before t_now or arrival).
     A ``RuntimeError`` is raised when no feasible insertion exists.
+    With ``probe_first_operation``, return only the selected OP1 start time.
     """
     n_machines = int(n_machines)
     t_now = float(t_now)
@@ -731,6 +732,8 @@ def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
             queues[machine].insert(position, key)
             ops[key].machine = machine
             active.add(key)
+            if probe_first_operation:
+                return float(base_evaluation["start"][key])
 
     evaluation, reason = _evaluate(
         ops,
@@ -780,6 +783,20 @@ def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
                 row.setdefault("is_old", False)
             result.append(row)
     return result
+
+
+def greedy_op1_start(old_rows, old_jobs, candidate, t_now, n_machines):
+    """Probe OP1 using the normal scorer, including estimates for pending OPs.
+
+    Keep the candidate's full operation sequence, but stop immediately after
+    choosing OP1's machine/queue slot. No relocation or input mutation occurs.
+    """
+    if not _operations(candidate):
+        raise ValueError("OP1 probe requires a candidate with at least one operation")
+    return _greedy_insert_core(
+        old_rows, old_jobs, [candidate], t_now, n_machines,
+        probe_first_operation=True,
+    )
 
 
 def _schedule_metrics(rows, jobs):

@@ -184,9 +184,9 @@ parser.add_argument('--hl_gate_policy', type=str, default='ppo',
 parser.add_argument('--hl_action_mode', type=str, default='ppo_anchor_methods',
                     choices=['lower_methods', 'ppo_anchor_methods'],
                     help='Upper action space: HOLD plus PPO/Greedy, or HOLD plus PPO anchor ratios 0/30/60/90.')
-parser.add_argument('--greedy_buffer_selection', type=str, default='negative_tail_slack',
-                    choices=['negative_tail_slack', 'min_tail_slack'],
-                    help='Greedy selects at most five jobs: negative_tail_slack requires tail slack < 0; min_tail_slack takes the smallest values regardless of sign.')
+parser.add_argument('--greedy_buffer_selection', type=str, default='min_slack',
+                    choices=['min_slack', 'negative_tail_slack', 'min_tail_slack'],
+                    help='Greedy ranks ordinary slack at the current time without a sign cutoff. Legacy min_tail_slack is an alias; negative_tail_slack retains historical filtering only when explicitly requested.')
 parser.add_argument('--greedy_max_orders_per_release', type=int, default=5,
                     choices=range(1, 6),
                     help='Maximum buffer jobs released by each Greedy action (1-5).')
@@ -330,6 +330,10 @@ parser.add_argument('--hl_ppo_minibatch_size', type=int, default=64, help='Minib
 parser.add_argument('--hl_ppo_max_grad_norm', type=float, default=1.0, help='Gradient clipping norm for PPO gate')
 parser.add_argument('--hl_ppo_same_problem_eval_every', type=int, default=0, help='Same-problem greedy eval interval for PPO gate; 0 disables it')
 parser.add_argument('--hl_ppo_validate_every', type=int, default=10, help='Validation interval for PPO gate; 0 disables it')
+parser.add_argument('--hl_ppo_validation_scenarios', nargs='+', default=None, help='Fixed validation scenarios; omitted uses the training scenario or all three mixed scenarios')
+parser.add_argument('--hl_ppo_validation_seeds', nargs='+', type=int, default=None, help='Fixed held-out validation seeds; omitted uses seed 999')
+parser.add_argument('--hl_ppo_validation_greedy_candidates', type=int, default=None, help='Validation relocation candidates; omitted inherits training')
+parser.add_argument('--hl_ppo_validation_greedy_passes', type=int, default=None, help='Validation relocation passes; omitted inherits training')
 parser.add_argument('--hl_ppo_instance_episodes', type=int, default=10, help='Episodes to reuse the same event instance before switching (PPO gate)')
 
 

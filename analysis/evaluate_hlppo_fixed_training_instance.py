@@ -127,6 +127,11 @@ def measure_pre_action(api, env) -> dict:
     tail_stats = api["compute_buffer_slack_stats"](
         env.orch.buffer, env.all_job_due_dates, reference_time=tail_reference
     )
+    # Diagnostic CSV values only; tail slack is no longer a policy feature.
+    wip_tail_stats = api["compute_buffer_slack_stats"](
+        env.orch.buffer, env.all_job_due_dates,
+        reference_time=wip_tail["avg_machine_last_completion_time"],
+    )
     greedy_candidates = env.orch.greedy_buffer_candidates(float(env.t_now))
 
     return {
@@ -142,8 +147,8 @@ def measure_pre_action(api, env) -> dict:
             float(tail_stats["negative_slack_ratio"]) * len(env.orch.buffer)
         )),
         "greedy_eligible_count": len(greedy_candidates),
-        "wip_tail_min_slack": float(stats["buffer_wip_tail_min_slack"]),
-        "wip_tail_avg_slack": float(stats["buffer_wip_tail_avg_slack"]),
+        "wip_tail_min_slack": float(wip_tail_stats["min_slack"]),
+        "wip_tail_avg_slack": float(wip_tail_stats["avg_slack"]),
         "wip_avg_machine_last_completion": float(
             wip_tail["avg_machine_last_completion_time"]
         ),

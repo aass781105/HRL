@@ -15,10 +15,10 @@ from hrl_orchestrator import GlobalTimelineOrchestrator, EventBurstGenerator
 from ll_fjsp_env import LLFJSPEnv
 from model.ll_dan_model import LLMLPNet
 from model.hl_gate_state import (
+    CumulativeArrivalStats,
     HL_LL_BUFFER_EMBED_DIM,
     calculate_hl_gate_state,
     compute_buffer_slack_stats,
-    compute_buffer_wip_tail_slack_stats,
     compute_wip_machine_tail_stats,
     get_hl_gate_state_dim,
 )
@@ -447,6 +447,7 @@ class HLGateEnv(gym.Env):
         self.release_pair_flip_count = 0
         self.release_machine_change_count = 0
         self.all_job_due_dates = {}
+        self.arrival_history = CumulativeArrivalStats()
         self.baseline_final_td = 0.0
         self.baseline_final_mk = 0.0
         self.baseline_release_count = 0
@@ -524,18 +525,22 @@ class HLGateEnv(gym.Env):
         decision_interval = self._decision_interval()
         return max(1, int(decision_cadence)) * decision_interval
 
-    def _advance_sim_to_next_arrival(self, gen, orch, all_job_due_dates, t_next: float):
+    def _advance_sim_to_next_arrival(self, gen, orch, all_job_due_dates, t_next: float,
+                                     *, arrival_history=None):
         t_event = float(t_next)
         new_jobs = gen.generate_burst(t_event)
         if new_jobs:
             for j in new_jobs:
                 all_job_due_dates[j.job_id] = j.meta["due_date"]
             orch.buffer.extend(new_jobs)
+        if arrival_history is not None:
+            arrival_history.record(t_event, new_jobs, all_job_due_dates)
         return t_event, float(gen.sample_next_time(t_event))
 
     def _advance_to_next_arrival(self):
         self.t_now, self.t_next = self._advance_sim_to_next_arrival(
-            self.gen, self.orch, self.all_job_due_dates, self.t_next
+            self.gen, self.orch, self.all_job_due_dates, self.t_next,
+            arrival_history=self.arrival_history,
         )
 
     def _build_simulation(self, instance_seed: int, scenario_index: Optional[int] = None):
@@ -566,7 +571,8 @@ class HLGateEnv(gym.Env):
             init_jobs = sample_initial_jobs(init_cfg, rng=rng, base_job_id=0, t_arrive=0.0)
             release_count += register_initial_jobs(orch, gen, init_jobs, all_job_due_dates, t0=0.0)
         t_next = float(gen.sample_next_time(t_now))
-        t_now, t_next = self._advance_sim_to_next_arrival(gen, orch, all_job_due_dates, t_next)
+        t_now, t_next = self._advance_sim_to_next_arrival(
+            gen, orch, all_job_due_dates, t_next, arrival_history=self.arrival_history)
         return rng, gen, orch, all_job_due_dates, t_now, t_next, release_count
 
     def _run_cadence_baseline(self, instance_seed: int, cadence: Optional[int] = None) -> Dict[str, object]:
@@ -679,8 +685,6 @@ class HLGateEnv(gym.Env):
         )
         inter_arrival_scaled = float((t_now - self._prev_arrival_time) / self.time_scale) if self.time_scale > 0 else 0.0
         is_last_step = bool((self.events_done + 1) >= self.event_horizon)
-        decision_interval = self._decision_interval()
-        decision_steps_elapsed = max(0, int(self.events_done) // decision_interval)
         obs = calculate_hl_gate_state(
             len(self.orch.buffer),
             self.orch.machine_free_time,
@@ -695,11 +699,10 @@ class HLGateEnv(gym.Env):
             wip_op_count=wip_job_stats.get("wip_op_count", 0.0),
             wip_machine_tail_stats=wip_machine_tail_stats,
             inter_arrival_scaled=inter_arrival_scaled,
-            steps_since_last_release=self.steps_since_last_release,
-            release_count_so_far=self.agent_release_count,
-            decision_steps_elapsed=decision_steps_elapsed,
             is_last_step=is_last_step,
             buffer_jobs=self.orch.buffer,
+            arrival_history_stats=self.arrival_history.snapshot(t_now),
+            candidate_op1_slack=self.orch.get_candidate_op1_slack(t_now),
         )
         if self.use_ll_buffer_embedding:
             obs = np.concatenate((obs, self._compute_ll_buffer_embedding()), axis=0).astype(np.float32)
@@ -760,16 +763,6 @@ class HLGateEnv(gym.Env):
             self.all_job_due_dates,
             t_now,
         )
-        wip_tail = compute_wip_machine_tail_stats(
-            self.orch.machine_free_time,
-            t_now,
-            self.M,
-        )
-        tail_stats = compute_buffer_wip_tail_slack_stats(
-            self.orch.buffer,
-            self.all_job_due_dates,
-            wip_tail,
-        )
         return {
             "buffer_neg_slack_ratio": current_stats["negative_slack_ratio"],
             "min_slack": current_stats["min_slack"],
@@ -778,16 +771,6 @@ class HLGateEnv(gym.Env):
             "slack_q25": current_stats["slack_q25"],
             "neg_slack_sum": current_stats["negative_slack_sum"],
             "total_work": current_stats["total_work"],
-            "buffer_wip_tail_negative_slack_ratio": tail_stats[
-                "negative_slack_ratio"
-            ],
-            "buffer_wip_tail_min_slack": tail_stats["min_slack"],
-            "buffer_wip_tail_avg_slack": tail_stats["avg_slack"],
-            "buffer_wip_tail_slack_std": tail_stats["slack_std"],
-            "buffer_wip_tail_slack_q25": tail_stats["slack_q25"],
-            "buffer_wip_tail_negative_slack_sum": tail_stats[
-                "negative_slack_sum"
-            ],
         }
 
     def reset(self, seed: Optional[int] = None, options: Optional[dict] = None):
@@ -814,6 +797,7 @@ class HLGateEnv(gym.Env):
         # Call super().reset for Gymnasium compliance (manages self.np_random)
         super().reset(seed=instance_seed)
         
+        self.arrival_history = CumulativeArrivalStats()
         _, self.gen, self.orch, self.all_job_due_dates, self.t_now, self.t_next, self.release_count = self._build_simulation(
             instance_seed,
             scenario_index=scenario_index,

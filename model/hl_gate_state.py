@@ -1,9 +1,9 @@
 import numpy as np
 
-HL_GATE_STATE_DIM = 36
+HL_GATE_STATE_DIM = 33
 HL_LL_BUFFER_EMBED_DIM = 128
 # Index of the explicit episode-position flag in the manual state vector.
-HL_IS_LAST_STEP_INDEX = 27
+HL_IS_LAST_STEP_INDEX = 25
 
 
 def get_hl_gate_state_dim(config=None) -> int:
@@ -61,6 +61,52 @@ def compute_buffer_slack_stats(buffer_jobs, due_dates=None, reference_time: floa
         "negative_slack_sum": float(negative_slack_sum),
         "total_work": float(total_work),
     }
+
+
+class CumulativeArrivalStats:
+    """Episode-local arrival history, frozen at each job's arrival time."""
+
+    def __init__(self, start_time: float = 0.0):
+        self.start_time = float(start_time)
+        self.event_count = 0
+        self.job_count = 0
+        self.last_arrival_time = self.start_time
+        self._slack_mean = 0.0
+        self._slack_m2 = 0.0
+
+    def record(self, t_arrival: float, jobs, due_dates=None):
+        t_arrival = float(t_arrival)
+        if not np.isfinite(t_arrival) or t_arrival < self.last_arrival_time:
+            raise ValueError("Arrival times must be finite and nondecreasing")
+        jobs = list(jobs or [])
+        self.event_count += 1
+        self.last_arrival_time = t_arrival
+        if not jobs:
+            return
+        batch = compute_buffer_slack_stats(jobs, due_dates, t_arrival)
+        count = len(jobs)
+        total = self.job_count + count
+        delta = batch["avg_slack"] - self._slack_mean
+        # Merge batch moments: each job, not each burst, has equal weight.
+        self._slack_m2 += (
+            count * batch["slack_std"] ** 2
+            + delta ** 2 * self.job_count * count / total
+        )
+        self._slack_mean += delta * count / total
+        self.job_count = total
+
+    def snapshot(self, t_now: float) -> dict:
+        t_now = float(t_now)
+        if not np.isfinite(t_now) or t_now < self.last_arrival_time:
+            raise ValueError("History cannot be observed before its latest arrival")
+        elapsed = max(0.0, t_now - self.start_time)
+        return {
+            "arrival_event_rate": self.event_count / elapsed if elapsed > 0.0 else 0.0,
+            "arrival_mean_jobs": self.job_count / self.event_count if self.event_count else 0.0,
+            "arrival_slack_mean": self._slack_mean if self.job_count else 0.0,
+            "arrival_slack_std": float(np.sqrt(max(0.0, self._slack_m2 / self.job_count)))
+            if self.job_count else 0.0,
+        }
 
 
 def compute_wip_machine_tail_stats(
@@ -170,11 +216,10 @@ def calculate_hl_gate_state(
     wip_op_count: float = 0.0,
     wip_machine_tail_stats: dict = None,
     inter_arrival_scaled: float = 0.0,
-    steps_since_last_release: int = 0,
-    release_count_so_far: int = 0,
-    decision_steps_elapsed: int = 0,
     is_last_step: bool = False,
     buffer_jobs=None,
+    arrival_history_stats: dict = None,
+    candidate_op1_slack: float = 0.0,
 ) -> np.ndarray:
     """
     State vector for the high-level gate agent.
@@ -194,8 +239,6 @@ def calculate_hl_gate_state(
     buf_neg = buf_min = buf_avg = buf_std = 0.0
     buf_q25 = 0.0
     buf_neg_sum = buf_total_work = 0.0
-    buf_tail_neg = buf_tail_min = buf_tail_avg = buf_tail_std = 0.0
-    buf_tail_q25 = buf_tail_neg_sum = 0.0
     w_min = w_avg = w_rat = c_log = w_std = w_cnt = w_total_rem = 0.0
     w_op_cnt = 0.0
     wip_avg_machine_tail = wip_avg_machine_tail_gap = 0.0
@@ -208,24 +251,6 @@ def calculate_hl_gate_state(
         buf_q25 = float(buffer_stats.get("slack_q25", 0.0)) / time_scale
         buf_neg_sum = float(buffer_stats.get("neg_slack_sum", 0.0)) / time_scale
         buf_total_work = float(buffer_stats.get("total_work", 0.0)) / time_scale
-        buf_tail_neg = float(
-            buffer_stats.get("buffer_wip_tail_negative_slack_ratio", 0.0)
-        )
-        buf_tail_min = float(
-            buffer_stats.get("buffer_wip_tail_min_slack", 0.0)
-        ) / time_scale
-        buf_tail_avg = float(
-            buffer_stats.get("buffer_wip_tail_avg_slack", 0.0)
-        ) / time_scale
-        buf_tail_std = float(
-            buffer_stats.get("buffer_wip_tail_slack_std", 0.0)
-        ) / time_scale
-        buf_tail_q25 = float(
-            buffer_stats.get("buffer_wip_tail_slack_q25", 0.0)
-        ) / time_scale
-        buf_tail_neg_sum = float(
-            buffer_stats.get("buffer_wip_tail_negative_slack_sum", 0.0)
-        ) / time_scale
 
     if wip_machine_tail_stats:
         wip_avg_machine_tail = float(
@@ -252,11 +277,9 @@ def calculate_hl_gate_state(
     w_op_log_count = float(np.log1p(w_op_cnt))
 
     o18 = float(inter_arrival_scaled)
-    o19 = float(np.log1p(max(0, int(steps_since_last_release))))
-    decision_den = max(5.0, float(max(0, int(decision_steps_elapsed))))
-    o20 = float(max(0, int(release_count_so_far)) / decision_den)
     o21, o22 = _buffer_machine_demand_stats(buffer_jobs, mft_abs, t_now, n_machines)
     o23 = float(1.0 if bool(is_last_step) else 0.0)
+    history = arrival_history_stats or {}
 
     return np.array(
         [
@@ -267,13 +290,17 @@ def calculate_hl_gate_state(
             w_min, w_avg, w_rat, w_std, w_cnt, c_log, w_total_rem, w_op_log_count,
             # Machine and schedule capacity.
             o1, o2, o10, o15, o3, o17,
-            # Arrival, release cadence, and episode position.
-            o18, o19, o20, o23,
-            # Buffer slack after accounting for the WIP machine tail.
-            buf_tail_neg, buf_tail_min, buf_tail_avg, buf_tail_std,
-            buf_tail_q25, buf_tail_neg_sum,
+            # Arrival timing and episode position.
+            o18, o23,
             # WIP machine-tail timing.
             wip_avg_machine_tail, wip_avg_machine_tail_gap,
+            # Cumulative arrival history, including the current arrival batch.
+            float(history.get("arrival_event_rate", 0.0)) * time_scale,
+            float(history.get("arrival_mean_jobs", 0.0)),
+            float(history.get("arrival_slack_mean", 0.0)) / time_scale,
+            float(history.get("arrival_slack_std", 0.0)) / time_scale,
+            # Read-only Greedy OP1 insertion margin for the minimum-slack job.
+            float(candidate_op1_slack) / time_scale,
         ],
         dtype=np.float32,
     )

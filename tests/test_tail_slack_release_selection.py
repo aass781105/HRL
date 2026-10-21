@@ -18,6 +18,41 @@ class TailSlackSelectionTests(unittest.TestCase):
         limit_patch.start()
         self.addCleanup(limit_patch.stop)
 
+    def test_min_slack_uses_current_time_without_tail_reference_or_cutoff(self):
+        jobs = [job(100+i, [[1, 0]], due=due, arrival=5)
+                for i, due in enumerate([40, 20, 20])]
+        for item in jobs:
+            item.meta["total_proc_time"] = 1.0
+        self.orch.buffer = jobs
+        self.orch.machine_free_time[:] = [1000.0, 2000.0]
+        with patch.multiple(fixtures.h.configs, greedy_buffer_selection="min_slack",
+                            greedy_max_orders_per_release=1), \
+             patch.object(self.orch, "tail_slack_reference_time", side_effect=AssertionError), \
+             patch("model.hl_gate_state.compute_buffer_slack_stats",
+                   wraps=fixtures.compute_buffer_slack_stats) as compute:
+            chosen = self.orch.greedy_buffer_candidates(5)
+        self.assertEqual([item.job_id for item in chosen], [101])
+        self.assertTrue(all(call.kwargs["reference_time"] == 5.0 for call in compute.call_args_list))
+
+    def test_min_slack_accounts_for_work_not_only_due_date(self):
+        first = job(100, [[1, 0]], due=20, arrival=5)
+        second = job(101, [[15, 0]], due=30, arrival=5)
+        first.meta["total_proc_time"], second.meta["total_proc_time"] = 1.0, 15.0
+        self.orch.buffer = [first, second]
+        with patch.multiple(fixtures.h.configs, greedy_buffer_selection="min_slack",
+                            greedy_max_orders_per_release=1):
+            self.assertEqual([j.job_id for j in self.orch.greedy_buffer_candidates(5)], [101])
+
+    def test_default_min_slack_masks_only_empty_buffer(self):
+        from hl_gate_env import get_hl_action_mask
+
+        self.new.meta.update(total_proc_time=7.0, due_date=100.0)
+        with patch.object(fixtures.h.configs, "greedy_buffer_selection", "min_slack"):
+            config = SimpleNamespace(hl_action_mode="lower_methods")
+            self.assertTrue(get_hl_action_mask(self.orch, 5, config)[2])
+            self.orch.buffer = []
+            self.assertFalse(get_hl_action_mask(self.orch, 5, config)[2])
+
     def test_configured_minimum_one_releases_positive_job_and_keeps_others(self):
         jobs = [job(100+i, [[1, 0]], due=due, arrival=5)
                 for i, due in enumerate([40, 20, 20])]

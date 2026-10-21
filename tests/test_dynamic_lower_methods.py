@@ -169,22 +169,17 @@ class DynamicLowerMethodsTests(unittest.TestCase):
             wip_job_stats=stats,
             wip_op_count=stats["wip_op_count"],
         )
-        self.assertEqual(HL_GATE_STATE_DIM, 36)
+        self.assertEqual(HL_GATE_STATE_DIM, 33)
         self.assertEqual(len(state), HL_GATE_STATE_DIM)
         self.assertAlmostEqual(float(state[16]), 10.0)
         self.assertAlmostEqual(float(state[17]), math.log1p(3.0))
 
-    def test_wip_average_machine_tail_drives_buffer_slack_features(self):
+    def test_wip_average_machine_tail_retains_timing_without_slack_features(self):
         buffered = job(24, [[1, 0]], due=30)
         buffered.meta["total_proc_time"] = 10.0
         due_dates = {buffered.job_id: 30.0}
         current = compute_buffer_slack_stats([buffered], due_dates, 10.0)
         wip_tail = compute_wip_machine_tail_stats([20.0, 30.0], 10.0, 2)
-        tail = compute_buffer_slack_stats(
-            [buffered],
-            due_dates,
-            wip_tail["avg_machine_last_completion_time"],
-        )
         buffer_stats = {
             "buffer_neg_slack_ratio": current["negative_slack_ratio"],
             "min_slack": current["min_slack"],
@@ -193,12 +188,6 @@ class DynamicLowerMethodsTests(unittest.TestCase):
             "slack_q25": current["slack_q25"],
             "neg_slack_sum": current["negative_slack_sum"],
             "total_work": current["total_work"],
-            "buffer_wip_tail_negative_slack_ratio": tail["negative_slack_ratio"],
-            "buffer_wip_tail_min_slack": tail["min_slack"],
-            "buffer_wip_tail_avg_slack": tail["avg_slack"],
-            "buffer_wip_tail_slack_std": tail["slack_std"],
-            "buffer_wip_tail_slack_q25": tail["slack_q25"],
-            "buffer_wip_tail_negative_slack_sum": tail["negative_slack_sum"],
         }
         state = calculate_hl_gate_state(
             buffer_size=1,
@@ -215,14 +204,10 @@ class DynamicLowerMethodsTests(unittest.TestCase):
 
         self.assertAlmostEqual(wip_tail["avg_machine_last_completion_time"], 25.0)
         self.assertAlmostEqual(wip_tail["avg_machine_tail_gap"], 15.0)
-        self.assertAlmostEqual(float(state[28]), 1.0)
-        self.assertAlmostEqual(float(state[29]), -5.0)
-        self.assertAlmostEqual(float(state[30]), -5.0)
-        self.assertAlmostEqual(float(state[31]), 0.0)
-        self.assertAlmostEqual(float(state[32]), -5.0)
-        self.assertAlmostEqual(float(state[33]), 5.0)
-        self.assertAlmostEqual(float(state[34]), 25.0)
-        self.assertAlmostEqual(float(state[35]), 15.0)
+        self.assertEqual(state.shape, (33,))
+        self.assertAlmostEqual(float(state[2]), 10.0)
+        self.assertAlmostEqual(float(state[26]), 25.0)
+        self.assertAlmostEqual(float(state[27]), 15.0)
 
     def test_exact_cut_op_is_rescheduled_without_self_wait(self):
         self.orch._last_full_rows[1] = row(17, 1, 1, 10, 15)

@@ -14,6 +14,10 @@ from analysis.run_greedy_min5_comparison import min5_selection, ranked_buffer, s
 class Min5SelectionTests(unittest.TestCase):
     def setUp(self):
         fixtures.DynamicLowerMethodsTests.setUp(self)
+        # This historical comparison explicitly starts with the old cutoff.
+        selection = patch.object(fixtures.h.configs, "greedy_buffer_selection", "negative_tail_slack")
+        selection.start()
+        self.addCleanup(selection.stop)
         self.orch.machine_free_time[:] = [10, 25]
 
     def jobs(self, dues):

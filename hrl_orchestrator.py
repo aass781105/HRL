@@ -288,22 +288,23 @@ class GlobalTimelineOrchestrator:
         return max(reference_now, float(np.min(finite)))
 
     def greedy_buffer_candidates(self, t_now: Optional[float] = None):
-        """Select up to five buffer jobs under the configured tail-slack rule.
+        """Select the smallest ordinary-slack jobs, regardless of sign.
 
-        Slack is measured at ``tail_slack_reference_time`` and ties retain
-        buffer order. By default only negative values qualify; min_tail_slack
-        admits the smallest values regardless of sign. The configured release
-        limit defaults to five and may be reduced to one.
+        Ties retain buffer order. The configured release limit is unchanged.
+        Old selector names remain supported for explicit historical replays;
+        min_tail_slack is an alias because a common time shift preserves rank.
         """
         from model.hl_gate_state import compute_buffer_slack_stats
 
-        selection = getattr(configs, "greedy_buffer_selection", "negative_tail_slack")
-        if selection not in {"negative_tail_slack", "min_tail_slack"}:
+        selection = getattr(configs, "greedy_buffer_selection", "min_slack")
+        if selection not in {"min_slack", "negative_tail_slack", "min_tail_slack"}:
             raise ValueError(f"Unknown greedy_buffer_selection: {selection}")
         limit = getattr(configs, "greedy_max_orders_per_release", GREEDY_MAX_ORDERS_PER_RELEASE)
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= GREEDY_MAX_ORDERS_PER_RELEASE:
             raise ValueError("greedy_max_orders_per_release must be an integer from 1 to 5")
-        reference = self.tail_slack_reference_time(t_now)
+        reference = self.t if t_now is None else float(t_now)
+        if selection == "negative_tail_slack":
+            reference = self.tail_slack_reference_time(t_now)
         ranked = [
             (
                 float(
@@ -319,8 +320,27 @@ class GlobalTimelineOrchestrator:
         return [
             job
             for slack, job in ranked
-            if selection == "min_tail_slack" or slack < GREEDY_TAIL_SLACK_THRESHOLD
+            if selection != "negative_tail_slack" or slack < GREEDY_TAIL_SLACK_THRESHOLD
         ][:limit]
+
+    def get_candidate_op1_slack(self, t_now: Optional[float] = None) -> float:
+        """Ordinary-slack candidate's margin after a read-only OP1 probe."""
+        from greedy_insertion import greedy_op1_start
+        from model.hl_gate_state import compute_buffer_slack_stats
+
+        if not self.buffer:
+            return 0.0
+        now = self.t if t_now is None else float(t_now)
+        candidate = min(
+            self.buffer,
+            key=lambda job: compute_buffer_slack_stats([job], reference_time=now)["min_slack"],
+        )
+        ordinary = compute_buffer_slack_stats([candidate], reference_time=now)["min_slack"]
+        old_jobs = list(self._last_jobs_snapshot)
+        active_ids = {int(job.job_id) for job in old_jobs}
+        old_rows = [row for row in self._last_full_rows if int(row["job"]) in active_ids]
+        start = greedy_op1_start(old_rows, old_jobs, candidate, now, self.M)
+        return float(ordinary - (start - now))
 
     def ppo_anchor_reference_time(
         self,

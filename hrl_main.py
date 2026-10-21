@@ -16,6 +16,7 @@ from gantt import plot_global_gantt
 
 import torch
 from model.hl_gate_state import (
+    CumulativeArrivalStats,
     HL_GATE_STATE_DIM,
     HL_LL_BUFFER_EMBED_DIM,
     calculate_hl_gate_state,
@@ -140,6 +141,7 @@ def run_event_driven_until_nevents(
         )
 
     all_job_due_dates: Dict[int, float] = {}
+    arrival_history = CumulativeArrivalStats()
     all_job_arrive_times: Dict[int, float] = {}
     all_job_is_urgent: Dict[int, bool] = {}
     all_job_due_date_k: Dict[int, float] = {}
@@ -272,9 +274,11 @@ def run_event_driven_until_nevents(
         except Exception as exc:
             raise RuntimeError(
                 f"Could not load the high-level checkpoint for "
-                f"hl_action_mode={action_mode} (action_dim={action_space_n}). "
-                "Use a checkpoint trained with the same hl_action_mode and "
-                "action dimension; lower_methods now uses HOLD/PPO/Greedy (3 actions)."
+                f"hl_action_mode={action_mode} (action_dim={action_space_n}, "
+                f"obs_dim={get_hl_gate_state_dim(configs)}). "
+                "Use a checkpoint trained with the same state and action dimensions; "
+                "the manual state now has 33 features including candidate OP1 slack, "
+                "and lower_methods uses HOLD/PPO/Greedy (3 actions)."
             ) from exc
 
     suffix = f"PPO_{getattr(configs, 'hl_ppo_name', 'anchor5')}"
@@ -325,6 +329,9 @@ def run_event_driven_until_nevents(
         "Raw_Buffer_WIP_Tail_Slack_Q25", "Raw_Buffer_WIP_Tail_NegSlack_Sum",
         "Raw_WIP_Avg_Machine_Last_Completion", "Raw_WIP_Avg_Machine_Tail_Gap",
         "Raw_Buffer_WIP_Tail_Max_Slack",
+        "Raw_Arrival_Event_Rate", "Raw_Arrival_Mean_Jobs",
+        "Raw_Arrival_Slack_Mean", "Raw_Arrival_Slack_Std",
+        "Raw_Candidate_OP1_Slack",
         "Baseline_Step_TD", "Baseline_Prev_Release_Event_ID", "Baseline_Prev_Release_TD", "Baseline_TD_Delta",
         "Agent_Prev_Release_Event_ID", "Agent_Prev_Release_TD", "Agent_TD_Delta",
         "Actual_TD",
@@ -339,15 +346,16 @@ def run_event_driven_until_nevents(
         "Event_ID", "Time", "Inter_Arrival", "Action", "Action_Str",
         "Log_Buffer_Count",
         "Buffer_NegSlack_Ratio", "Norm_Buf_Min_Slack", "Norm_Buf_Avg_Slack", "Norm_Buf_Slack_Std", "Norm_Buf_Slack_Q25",
+        "Norm_Buf_NegSlack_Sum", "Norm_Buf_Total_Work",
         "Buffer_Demand_Max_Share", "Buffer_WIP_Load_Overlap",
         "WIP_Job_Count", "WIP_OP_Count", "WIP_Job_Tardy_Ratio", "Norm_WIP_Job_Min_Slack", "Norm_WIP_Job_Avg_Slack", "Norm_WIP_Job_Slack_Std",
         "Clipped_WIP_Job_Planned_TD_Ratio", "Norm_WIP_Total_Remaining_Work",
         "Norm_Avg_Load", "Norm_Min_Load", "Norm_Load_Std", "Norm_Load_Range", "Norm_Weighted_Idle", "Norm_Unweighted_Idle",
-        "Scaled_Inter_Arrival", "Log_Steps_Since_Last_Release", "Release_Rate_So_Far", "Is_Last_Step",
-        "Buffer_WIP_Tail_NegSlack_Ratio", "Norm_Buffer_WIP_Tail_Min_Slack",
-        "Norm_Buffer_WIP_Tail_Avg_Slack", "Norm_Buffer_WIP_Tail_Slack_Std",
-        "Norm_Buffer_WIP_Tail_Slack_Q25", "Norm_Buffer_WIP_Tail_NegSlack_Sum",
+        "Scaled_Inter_Arrival", "Is_Last_Step",
         "Norm_WIP_Avg_Machine_Last_Completion", "Norm_WIP_Avg_Machine_Tail_Gap",
+        "Scaled_Arrival_Event_Rate", "Arrival_Mean_Jobs",
+        "Norm_Arrival_Slack_Mean", "Norm_Arrival_Slack_Std",
+        "Norm_Candidate_OP1_Slack",
         "Baseline_Step_TD", "Baseline_Prev_Release_Event_ID", "Baseline_Prev_Release_TD", "Baseline_TD_Delta",
         "Agent_Prev_Release_Event_ID", "Agent_Prev_Release_TD", "Agent_TD_Delta",
         "Actual_TD",
@@ -359,9 +367,9 @@ def run_event_driven_until_nevents(
         "Release_Count_Mean", "Release_Count_Std",
     ]
     obs_csv_order = [
-        0, 1, 2, 3, 4, 5, 8, 9, 14, 17, 12, 10, 11, 13, 15, 16,
-        18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,
-        34, 35,
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 17, 12, 10, 11, 13, 15, 16,
+        18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+        28, 29, 30, 31, 32,
     ]
     release_step_headers = [
         "Record_Type", "Event_ID", "Time", "Decision_Event",
@@ -374,7 +382,7 @@ def run_event_driven_until_nevents(
         "Total_Tardiness", "Performance_OBJ", "OBJ", "Buffer_Jobs_Before",
         "Buffer_Jobs_After", "Buffer_Min_Slack", "Buffer_WIP_Tail_Min_Slack",
         "WIP_Job_Count", "WIP_OP_Count", "Release_Count", "Solve_Time_Sec",
-        "Common_Old_Operation_Count",
+        "Common_Old_Operation_Count", "Candidate_OP1_Slack",
     ]
     if write_outputs:
         raw_csv_writer.writerow(raw_headers)
@@ -488,11 +496,13 @@ def run_event_driven_until_nevents(
         )
         mft = np.asarray(orchestrator.machine_free_time, dtype=float)
         wip_tail = compute_wip_machine_tail_stats(mft, t_now, configs.n_m)
+        # Retain historical raw CSV diagnostics, not policy observation features.
         b_tail_stats = compute_buffer_wip_tail_slack_stats(
             orchestrator.buffer,
             all_job_due_dates,
             wip_tail,
         )
+        history = arrival_history.snapshot(t_now)
         wip = orchestrator.get_wip_job_stats(t_now)
         rem = np.maximum(0.0, mft - t_now)
         mx_l = np.max(rem)
@@ -528,6 +538,11 @@ def run_event_driven_until_nevents(
             wip_tail["avg_machine_last_completion_time"],
             wip_tail["avg_machine_tail_gap"],
             b_tail_stats["max_slack"],
+            history["arrival_event_rate"],
+            history["arrival_mean_jobs"],
+            history["arrival_slack_mean"],
+            history["arrival_slack_std"],
+            orchestrator.get_candidate_op1_slack(t_now),
         ]
 
     def get_buffer_extra_state_stats(orchestrator, t_now):
@@ -781,6 +796,7 @@ def run_event_driven_until_nevents(
                 all_job_due_date_k[j.job_id] = float(j.meta.get("due_date_k", 0.0))
                 record_env_job_info(j, event_id=int(stats["arrive"]), phase="arrival", inter_arrival=float(inter_arrival))
             orch.buffer.extend(new_jobs)
+        arrival_history.record(t_now, new_jobs, all_job_due_dates)
         stats["arrive"] += 1
         is_last_step = bool(stats["arrive"] >= int(max_events))
         K = EVAL_DECISION_INTERVAL
@@ -795,12 +811,6 @@ def run_event_driven_until_nevents(
             "slack_q25": raw_s[11],
             "neg_slack_sum": b_extra["neg_slack_sum"],
             "total_work": b_extra["total_work"],
-            "buffer_wip_tail_negative_slack_ratio": raw_s[20],
-            "buffer_wip_tail_min_slack": raw_s[21],
-            "buffer_wip_tail_avg_slack": raw_s[22],
-            "buffer_wip_tail_slack_std": raw_s[23],
-            "buffer_wip_tail_slack_q25": raw_s[24],
-            "buffer_wip_tail_negative_slack_sum": raw_s[25],
         }
         w_dict = {
             "wip_job_count": raw_s[12],
@@ -830,11 +840,10 @@ def run_event_driven_until_nevents(
                 "avg_machine_tail_gap": raw_s[27],
             },
             inter_arrival_scaled=(float(inter_arrival) / float(reward_scale)) if reward_scale > 0 else 0.0,
-            steps_since_last_release=steps_since_last_release,
-            release_count_so_far=gate_release_count,
-            decision_steps_elapsed=max(0, int(stats["arrive"] - 1) // max(1, int(K))),
             is_last_step=is_last_step,
             buffer_jobs=orch.buffer,
+            arrival_history_stats=arrival_history.snapshot(t_now),
+            candidate_op1_slack=raw_s[33],
         )
         if bool(getattr(configs, "hl_use_ll_buffer_embedding", False)):
             obs = np.concatenate(
@@ -868,9 +877,7 @@ def run_event_driven_until_nevents(
                 else HOLD_ACTION
             )
         elif gate_policy == "slack_greedy_only":
-            # Use the exact same anchor-based selector as Greedy dispatch.
-            # This prevents the rule gate and the lower scheduler from using
-            # different meanings of "tail slack".
+            # Use the same configured candidate selector as Greedy dispatch.
             has_greedy_candidates = bool(orch.greedy_buffer_candidates(t_now))
             if has_greedy_candidates:
                 # lower_methods: HOLD=0, PPO=1, Greedy=2.
@@ -1167,6 +1174,7 @@ def run_event_driven_until_nevents(
             "Release_Count": int(release_count),
             "Solve_Time_Sec": f"{solve_time:.6f}",
             "Common_Old_Operation_Count": int(stability_counts["common_operation_count"]),
+            "Candidate_OP1_Slack": f"{float(raw_s[33]):.6f}",
         })
         common_tail = [
             f"{baseline_step_td:.2f}",
