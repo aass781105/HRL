@@ -1,0 +1,90 @@
+{
+  "Model_Name": "CIIE0703",
+  "Selection_Criterion": "minimum mean validation OBJ; ties keep earlier update",
+  "Context": {
+    "Config_Path": "yaml_config\\0_CIIE0703.yml",
+    "Manual_State_Dim": 34,
+    "Manual_State_Schema": "state34_tail_negative_log_count_v1",
+    "Greedy_Buffer_Selection": "negative_tail_slack",
+    "Greedy_Max_Orders_Per_Release": 5,
+    "Validation_Every": 20,
+    "Validation_Scenarios": [
+      "baseline",
+      "urgent",
+      "burst_cluster"
+    ],
+    "Validation_Seeds": [
+      999,
+      1000,
+      1001
+    ],
+    "Validation_Greedy_Overrides": {
+      "greedy_variant": "greedy_relocation",
+      "greedy_swap_candidates": 0,
+      "greedy_relocation_candidates": 0,
+      "greedy_swap_passes": 0,
+      "greedy_relocation_passes": 0
+    },
+    "Objective_Stability_Coef": 0.7,
+    "Objective_Performance_Coef": 0.3
+  },
+  "Best_Validation": {
+    "Update": 280,
+    "OBJ": 2241.038859049479,
+    "Weight_Path": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\high_level\\CIIE0703_best_val.pth",
+    "Case_Count": 9,
+    "Case_Plan": [
+      {
+        "Scenario": "baseline",
+        "Seed": 999
+      },
+      {
+        "Scenario": "baseline",
+        "Seed": 1000
+      },
+      {
+        "Scenario": "baseline",
+        "Seed": 1001
+      },
+      {
+        "Scenario": "urgent",
+        "Seed": 999
+      },
+      {
+        "Scenario": "urgent",
+        "Seed": 1000
+      },
+      {
+        "Scenario": "urgent",
+        "Seed": 1001
+      },
+      {
+        "Scenario": "burst_cluster",
+        "Seed": 999
+      },
+      {
+        "Scenario": "burst_cluster",
+        "Seed": 1000
+      },
+      {
+        "Scenario": "burst_cluster",
+        "Seed": 1001
+      }
+    ],
+    "Summary": {
+      "Makespan": 8909.19285520163,
+      "Tardiness": 1593.1131377595812,
+      "Release_Count": 25.444444444444443,
+      "Stability_Cost": 950.9898682879443,
+      "OBJ": 2241.038859049479,
+      "HOLD_Count": 136.55555555555554,
+      "PPO_Count": 5.888888888888889,
+      "Greedy_Count": 17.555555555555557
+    }
+  },
+  "Last": {
+    "Update": 300,
+    "Weight_Path": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\high_level\\CIIE0703_last.pth",
+    "Legacy_Weight_Path": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\high_level\\CIIE0703.pth"
+  }
+}

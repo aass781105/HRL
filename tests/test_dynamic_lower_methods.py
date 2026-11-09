@@ -169,7 +169,7 @@ class DynamicLowerMethodsTests(unittest.TestCase):
             wip_job_stats=stats,
             wip_op_count=stats["wip_op_count"],
         )
-        self.assertEqual(HL_GATE_STATE_DIM, 33)
+        self.assertEqual(HL_GATE_STATE_DIM, 34)
         self.assertEqual(len(state), HL_GATE_STATE_DIM)
         self.assertAlmostEqual(float(state[16]), 10.0)
         self.assertAlmostEqual(float(state[17]), math.log1p(3.0))
@@ -204,7 +204,7 @@ class DynamicLowerMethodsTests(unittest.TestCase):
 
         self.assertAlmostEqual(wip_tail["avg_machine_last_completion_time"], 25.0)
         self.assertAlmostEqual(wip_tail["avg_machine_tail_gap"], 15.0)
-        self.assertEqual(state.shape, (33,))
+        self.assertEqual(state.shape, (34,))
         self.assertAlmostEqual(float(state[2]), 10.0)
         self.assertAlmostEqual(float(state[26]), 25.0)
         self.assertAlmostEqual(float(state[27]), 15.0)

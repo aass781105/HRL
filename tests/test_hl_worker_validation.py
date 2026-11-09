@@ -27,7 +27,7 @@ from model.hl_validation_worker import ValidationWorkerEnv, capture_runtime, res
 
 
 class ToyEnv(gym.Env):
-    observation_space = gym.spaces.Box(-np.inf, np.inf, (33,), np.float32)
+    observation_space = gym.spaces.Box(-np.inf, np.inf, (34,), np.float32)
     action_space = gym.spaces.Discrete(3)
 
     def __init__(self, rank=0, scenario=None):
@@ -60,7 +60,7 @@ class ToyEnv(gym.Env):
         return self.observation(), {"action_mask": np.array([True, True, False])}
 
     def observation(self):
-        state = np.zeros(33, dtype=np.float32)
+        state = np.zeros(34, dtype=np.float32)
         state[:4] = [self.scenario_slot, self.instance_seed, self.step_index, self.rng.random()]
         return state
 
@@ -147,6 +147,8 @@ class SharedWorkerValidationTests(unittest.TestCase):
         ], **kwargs)
         model = ToyPolicy()
         try:
+            if logical_slots and logical_slots % worker_count:
+                envs.reset(options={"logical_env_offset": 0})
             options = {"logical_env_offset": worker_count} if logical_slots else None
             states, infos = envs.reset(options=options)
             before_states = states.copy()
@@ -194,6 +196,12 @@ class SharedWorkerValidationTests(unittest.TestCase):
     def test_spawn_reuses_process_ids_and_restores_training(self):
         self.check_workers(3, asynchronous=True, logical_slots=6)
 
+    def test_partial_logical_wave_restores_its_idle_worker_after_validation(self):
+        self.check_workers(11, logical_slots=21)
+
+    def test_partial_spawn_wave_restores_training_after_validation(self):
+        self.check_workers(3, asynchronous=True, logical_slots=5)
+
     def test_training_error_restores_original_env(self):
         config = configuration()
         env = worker_factory(0, config, 0)
@@ -212,7 +220,7 @@ class SharedWorkerValidationTests(unittest.TestCase):
         finally:
             env.close()
 
-    def test_same_training_weights_with_and_without_validation(self):
+    def _check_training_weights_with_and_without_validation(self, logical_slots=6, parallel=3):
         original_cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as directory:
             try:
@@ -221,7 +229,7 @@ class SharedWorkerValidationTests(unittest.TestCase):
                 for interval in (0, 1):
                     settings = {
                         **vars(configuration()), "device": "cpu", "hl_ppo_updates": 2,
-                        "hl_ppo_num_envs": 6, "hl_ppo_max_parallel_envs": 3,
+                        "hl_ppo_num_envs": logical_slots, "hl_ppo_max_parallel_envs": parallel,
                         "hl_ppo_use_async_envs": False, "hl_ppo_update_epochs": 1,
                         "hl_ppo_minibatch_size": 8, "hl_ppo_validate_every": interval,
                         "hl_ppo_same_problem_eval_every": 0, "hl_ppo_name": f"validation_test_{interval}",
@@ -268,6 +276,12 @@ class SharedWorkerValidationTests(unittest.TestCase):
                                                    np.mean([float(case[field]) for case in cases]))
             finally:
                 os.chdir(original_cwd)
+
+    def test_same_training_weights_with_and_without_validation(self):
+        self._check_training_weights_with_and_without_validation()
+
+    def test_partial_21_11_training_weights_unchanged_by_validation(self):
+        self._check_training_weights_with_and_without_validation(logical_slots=21, parallel=11)
 
 
 if __name__ == "__main__":

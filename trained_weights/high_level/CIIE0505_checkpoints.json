@@ -1,0 +1,91 @@
+{
+  "Model_Name": "CIIE0505",
+  "Renamed_From": "HLPPO_mch2_u300_n21_p11_e4_ep20_mb840_state34_tailcount_g5_mask_l1_ent010_0075",
+  "Selection_Criterion": "minimum mean validation OBJ; ties keep earlier update",
+  "Context": {
+    "Config_Path": "yaml_config\\CIIE0505.yml",
+    "Manual_State_Dim": 34,
+    "Manual_State_Schema": "state34_tail_negative_log_count_v1",
+    "Greedy_Buffer_Selection": "negative_tail_slack",
+    "Greedy_Max_Orders_Per_Release": 5,
+    "Validation_Every": 20,
+    "Validation_Scenarios": [
+      "baseline",
+      "urgent",
+      "burst_cluster"
+    ],
+    "Validation_Seeds": [
+      999,
+      1000,
+      1001
+    ],
+    "Validation_Greedy_Overrides": {
+      "greedy_variant": "greedy_relocation",
+      "greedy_swap_candidates": 0,
+      "greedy_relocation_candidates": 0,
+      "greedy_swap_passes": 0,
+      "greedy_relocation_passes": 0
+    },
+    "Objective_Stability_Coef": 0.5,
+    "Objective_Performance_Coef": 0.5
+  },
+  "Best_Validation": {
+    "Update": 300,
+    "OBJ": 3108.6878662109375,
+    "Weight_Path": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\high_level\\CIIE0505_best_val.pth",
+    "Case_Count": 9,
+    "Case_Plan": [
+      {
+        "Scenario": "baseline",
+        "Seed": 999
+      },
+      {
+        "Scenario": "baseline",
+        "Seed": 1000
+      },
+      {
+        "Scenario": "baseline",
+        "Seed": 1001
+      },
+      {
+        "Scenario": "urgent",
+        "Seed": 999
+      },
+      {
+        "Scenario": "urgent",
+        "Seed": 1000
+      },
+      {
+        "Scenario": "urgent",
+        "Seed": 1001
+      },
+      {
+        "Scenario": "burst_cluster",
+        "Seed": 999
+      },
+      {
+        "Scenario": "burst_cluster",
+        "Seed": 1000
+      },
+      {
+        "Scenario": "burst_cluster",
+        "Seed": 1001
+      }
+    ],
+    "Summary": {
+      "Makespan": 8817.334015565844,
+      "Tardiness": 751.7646834832364,
+      "Release_Count": 30.555555555555557,
+      "Stability_Cost": 1432.8263901939904,
+      "OBJ": 3108.6878662109375,
+      "HOLD_Count": 131.33333333333334,
+      "PPO_Count": 9.444444444444445,
+      "Greedy_Count": 19.22222222222222
+    }
+  },
+  "Last": {
+    "Update": 300,
+    "Weight_Path": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\high_level\\CIIE0505_last.pth",
+    "Legacy_Weight_Path": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\high_level\\CIIE0505.pth"
+  }
+}

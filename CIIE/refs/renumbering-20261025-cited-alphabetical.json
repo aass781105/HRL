@@ -1,0 +1,397 @@
+{
+  "count": 25,
+  "sort_rule": "First author family name, given name, subsequent authors, year, title",
+  "old_to_new": {
+    "27": 1,
+    "1": 2,
+    "2": 3,
+    "44": 4,
+    "26": 5,
+    "5": 6,
+    "7": 7,
+    "31": 8,
+    "8": 9,
+    "35": 10,
+    "38": 11,
+    "39": 12,
+    "10": 13,
+    "42": 14,
+    "14": 15,
+    "15": 16,
+    "17": 17,
+    "20": 18,
+    "21": 19,
+    "22": 20,
+    "30": 21,
+    "24": 22,
+    "23": 23,
+    "45": 24,
+    "29": 25
+  },
+  "entries": [
+    {
+      "key": "Akram2026",
+      "old_number": 27,
+      "new_number": 1,
+      "reference": "Akram, Kashif, Bhutta, Muhammad Usman, Butt, Shahid Ikramullah, Rizwan, Muhammad, Khan, Muhammad Salman, Khan, Mushtaq, and Khan, Alamzeb, “A novel multi-objective dynamic flexible job shop scheduling algorithm using reinforced learning based black widow spider algorithm,” PLOS One, 21(4), e0347108 (2026)."
+    },
+    {
+      "key": "An2023",
+      "old_number": 1,
+      "new_number": 2,
+      "reference": "An, Youjun, Chen, Xiaohui, Gao, Kaizhou, Li, Yinghe, and Zhang, Lin, “Multiobjective Flexible Job-Shop Rescheduling With New Job Insertion and Machine Preventive Maintenance,” IEEE Transactions on Cybernetics, 53(5), 3101–3113 (2023)."
+    },
+    {
+      "key": "Aytug2005",
+      "old_number": 2,
+      "new_number": 3,
+      "reference": "Aytug, Haldun, Lawley, Mark A., McKay, Kenneth, Mohan, Shantha, and Uzsoy, Reha, “Executing production schedules in the face of uncertainties: A review and some future directions,” European Journal of Operational Research, 161(1), 86–110 (2005)."
+    },
+    {
+      "key": "Caldeira2020_IBSA",
+      "old_number": 44,
+      "new_number": 4,
+      "reference": "Caldeira, Rylan H., Gnanavelbabu, A., and Vaidyanathan, T., “An effective backtracking search algorithm for multi-objective flexible job shop scheduling considering new job arrivals and energy consumption,” Computers & Industrial Engineering, 149, 106863 (2020)."
+    },
+    {
+      "key": "Didden2024",
+      "old_number": 26,
+      "new_number": 5,
+      "reference": "Didden, Jeroen B.H.C., Dang, Quang-Vinh, and Adan, Ivo J.B.F., “Enhancing stability and robustness in online machine shop scheduling: A multi-agent system and negotiation-based approach for handling machine downtime in industry 4.0,” European Journal of Operational Research, 316(2), 569–583 (2024)."
+    },
+    {
+      "key": "Dietterich2000",
+      "old_number": 5,
+      "new_number": 6,
+      "reference": "Dietterich, Thomas G., “Hierarchical Reinforcement Learning with the MAXQ Value Function Decomposition,” Journal of Artificial Intelligence Research, 13, 227–303 (2000)."
+    },
+    {
+      "key": "Gao2006",
+      "old_number": 7,
+      "new_number": 7,
+      "reference": "Gao, Jie, Gen, Mitsuo, and Sun, Linyan, “A Hybrid of Genetic Algorithm and Bottleneck Shifting for Flexible Job Shop Scheduling Problem,” Proceedings of the 8th annual conference on Genetic and evolutionary computation, 1157–1164 (2006)."
+    },
+    {
+      "key": "Gao2019_DJaya",
+      "old_number": 31,
+      "new_number": 8,
+      "reference": "Gao, Kaizhou, Yang, Fajun, Zhou, MengChu, Pan, Quanke, and Suganthan, Ponnuthurai Nagaratnam, “Flexible Job-Shop Rescheduling for New Job Insertion by Using Discrete Jaya Algorithm,” IEEE Transactions on Cybernetics, 49(5), 1944–1955 (2019)."
+    },
+    {
+      "key": "Lei2024",
+      "old_number": 8,
+      "new_number": 9,
+      "reference": "Lei, Kun, Guo, Peng, Wang, Yi, Zhang, Jian, Meng, Xiangyin, and Qian, Linmao, “Large-Scale Dynamic Scheduling for Flexible Job-Shop With Random Arrivals of New Jobs by Hierarchical Reinforcement Learning,” IEEE Transactions on Industrial Informatics, 20(1), 1007–1018 (2024)."
+    },
+    {
+      "key": "Luo2022_HMAPPO",
+      "old_number": 35,
+      "new_number": 10,
+      "reference": "Luo, Shu, Zhang, Linxuan, and Fan, Yushun, “Real-Time Scheduling for Dynamic Partial-No-Wait Multiobjective Flexible Job Shop by Deep Reinforcement Learning,” IEEE Transactions on Automation Science and Engineering, 19(4), 3020–3038 (2022)."
+    },
+    {
+      "key": "Ma2021_DPDP",
+      "old_number": 38,
+      "new_number": 11,
+      "reference": "Ma, Yi, Hao, Xiaotian, Hao, Jianye, Lu, Jiawen, Liu, Xing, Tong, Xialiang, Yuan, Mingxuan, Li, Zhigang, Tang, Jie, and Meng, Zhaopeng, “A Hierarchical Reinforcement Learning Based Optimization Framework for Large-scale Dynamic Pickup and Delivery Problems,” Advances in Neural Information Processing Systems, 34, 23609–23620 (2021)."
+    },
+    {
+      "key": "NovasHenning2010",
+      "old_number": 39,
+      "new_number": 12,
+      "reference": "Novas, Juan M., and Henning, Gabriela P., “Reactive scheduling framework based on domain knowledge and constraint programming,” Computers & Chemical Engineering, 34(12), 2129–2148 (2010)."
+    },
+    {
+      "key": "Ouelhadj2009",
+      "old_number": 10,
+      "new_number": 13,
+      "reference": "Ouelhadj, Djamila, and Petrovic, Sanja, “A survey of dynamic scheduling in manufacturing systems,” Journal of Scheduling, 12(4), 417–431 (2009)."
+    },
+    {
+      "key": "Qiao2020_Matchup",
+      "old_number": 42,
+      "new_number": 14,
+      "reference": "Qiao, Fei, Ma, YuMin, Zhou, MengChu, and Wu, QiDi, “A Novel Rescheduling Method for Dynamic Semiconductor Manufacturing Systems,” IEEE Transactions on Systems, Man, and Cybernetics: Systems, 50(5), 1679–1689 (2020)."
+    },
+    {
+      "key": "Schulman2017",
+      "old_number": 14,
+      "new_number": 15,
+      "reference": "Schulman, John, Wolski, Filip, Dhariwal, Prafulla, Radford, Alec, and Klimov, Oleg, “Proximal Policy Optimization Algorithms,” arXiv preprint arXiv:1707.06347 (2017)."
+    },
+    {
+      "key": "ShenYao2015",
+      "old_number": 15,
+      "new_number": 16,
+      "reference": "Shen, Xiao-Ning, and Yao, Xin, “Mathematical modeling and multi-objective evolutionary algorithms applied to dynamic flexible job shop scheduling problems,” Information Sciences, 298, 198–224 (2015)."
+    },
+    {
+      "key": "Song2022",
+      "old_number": 17,
+      "new_number": 17,
+      "reference": "Song, Wen, Chen, Xinyang, Li, Qiqiang, and Cao, Zhiguang, “Flexible Job-Shop Scheduling via Graph Neural Network and Deep Reinforcement Learning,” IEEE Transactions on Industrial Informatics, 19(2), 1600–1610 (2023)."
+    },
+    {
+      "key": "Tiacci2024",
+      "old_number": 20,
+      "new_number": 18,
+      "reference": "Tiacci, Lorenzo, and Rossi, Andrea, “A discrete event simulator to implement deep reinforcement learning for the dynamic flexible job shop scheduling problem,” Simulation Modelling Practice and Theory, 134, 102948 (2024)."
+    },
+    {
+      "key": "Vieira2003",
+      "old_number": 21,
+      "new_number": 19,
+      "reference": "Vieira, Guilherme E., Herrmann, Jeffrey W., and Lin, Edward, “Rescheduling Manufacturing Systems: A Framework of Strategies, Policies, and Methods,” Journal of Scheduling, 6(1), 39–62 (2003)."
+    },
+    {
+      "key": "Wang2024",
+      "old_number": 22,
+      "new_number": 20,
+      "reference": "Wang, Runqing, Wang, Gang, Sun, Jian, Deng, Fang, and Chen, Jie, “Flexible Job Shop Scheduling via Dual Attention Network-Based Reinforcement Learning,” IEEE Transactions on Neural Networks and Learning Systems, 35(3), 3091–3102 (2024)."
+    },
+    {
+      "key": "Wang2025_HMDTransport",
+      "old_number": 30,
+      "new_number": 21,
+      "reference": "Wang, Wenda, Zhang, Yi, Wang, Yong, Pan, Ge, and Feng, Yiping, “Hierarchical multi-agent deep reinforcement learning for dynamic flexible job-shop scheduling with transportation,” International Journal of Production Research, advance online publication, 1–28 (2025)."
+    },
+    {
+      "key": "Wu2025",
+      "old_number": 24,
+      "new_number": 22,
+      "reference": "Wu, Rui, Zheng, Jianxin, and Yin, Xiyan, “Dynamic Scheduling for Multi-Objective Flexible Job Shops with Machine Breakdown by Deep Reinforcement Learning,” Processes, 13(4), 1246 (2025)."
+    },
+    {
+      "key": "Wu2023",
+      "old_number": 23,
+      "new_number": 23,
+      "reference": "Wu, Zufa, Fan, Hongbo, Sun, Yimeng, and Peng, Manyu, “Efficient Multi-Objective Optimization on Dynamic Flexible Job Shop Scheduling Using Deep Reinforcement Learning Approach,” Processes, 11(7), 2018 (2023)."
+    },
+    {
+      "key": "Yang2026_HMAPPO_PM",
+      "old_number": 45,
+      "new_number": 24,
+      "reference": "Yang, Xin, Yang, Xiaoying, Du, Jinhao, and Pei, Zhijie, “HMA-PPO for integrated production and preventive maintenance scheduling in distributed flexible job shops with job arrivals,” Journal of Computational Design and Engineering, 13(9), 116–141 (2026)."
+    },
+    {
+      "key": "Zhang2026_HCMADRL",
+      "old_number": 29,
+      "new_number": 25,
+      "reference": "Zhang, Zi-Qi, Fang, Ming-Huang, Qian, Bin, Hu, Rong, and Chen, Wei, “A hierarchical collaborative multi-agent deep reinforcement learning framework for distributed flexible job shop scheduling problems considering energy efficiency and dynamic disruption in IIoTs,” Applied Soft Computing, 186, 113992 (2026)."
+    }
+  ],
+  "audit": [
+    {
+      "key": "An2023",
+      "old_number": 1,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Aytug2005",
+      "old_number": 2,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Dietterich2000",
+      "old_number": 5,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [
+        "Full given name verified on saved original paper first page: refs/fulltext/Dietterich2000.txt"
+      ],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Gao2006",
+      "old_number": 7,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [
+        "Cached Crossref title repeats twice; single title verified on refs/fulltext/Gao2006.txt first page"
+      ],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Lei2024",
+      "old_number": 8,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Ouelhadj2009",
+      "old_number": 10,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [
+        "Use volume 12 issue 4 publication year 2009, not online-first 2008; original reading evidence in refs/reading-manifest-25.json and refs/expanded/classical-reading.md"
+      ],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Schulman2017",
+      "old_number": 14,
+      "source": "Existing reference and saved original reading record",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": false
+    },
+    {
+      "key": "ShenYao2015",
+      "old_number": 15,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Song2022",
+      "old_number": 17,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Tiacci2024",
+      "old_number": 20,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Vieira2003",
+      "old_number": 21,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {
+        "authors": {
+          "before": "Vieira, Guilherme Ernani, Herrmann, Jeffrey W., and Lin, Edward",
+          "after": "Vieira, Guilherme E., Herrmann, Jeffrey W., and Lin, Edward"
+        }
+      },
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Wang2024",
+      "old_number": 22,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Wu2023",
+      "old_number": 23,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Wu2025",
+      "old_number": 24,
+      "source": "refs\\verified-metadata-25.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Didden2024",
+      "old_number": 26,
+      "source": "refs\\fulltext\\Didden2024_crossref.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Akram2026",
+      "old_number": 27,
+      "source": "refs\\fulltext\\Akram2026_crossref.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Zhang2026_HCMADRL",
+      "old_number": 29,
+      "source": "refs\\lei2024-forward-20261023\\HCMADRL_crossref.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Wang2025_HMDTransport",
+      "old_number": 30,
+      "source": "refs\\lei2024-forward-20261023\\HMD_Transport_crossref.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Gao2019_DJaya",
+      "old_number": 31,
+      "source": "refs\\q1-stability-candidates-20261023\\Gao2019_DJaya_crossref.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Luo2022_HMAPPO",
+      "old_number": 35,
+      "source": "refs\\hrl-reference-chain-20261023\\Luo2022_crossref.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Ma2021_DPDP",
+      "old_number": 38,
+      "source": "Existing reference and saved original reading record",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": false
+    },
+    {
+      "key": "NovasHenning2010",
+      "old_number": 39,
+      "source": "qa\\section22_methods_20261024\\NovasHenning2010_crossref.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Qiao2020_Matchup",
+      "old_number": 42,
+      "source": "qa\\section22_events_20261024\\Qiao2020_Matchup_crossref.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Caldeira2020_IBSA",
+      "old_number": 44,
+      "source": "qa\\section22_events_20261024\\Caldeira2020_IBSA_crossref.json",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": true
+    },
+    {
+      "key": "Yang2026_HMAPPO_PM",
+      "old_number": 45,
+      "source": "Existing reference and saved original reading record",
+      "changes": {},
+      "notes": [],
+      "metadata_has_author": false
+    }
+  ],
+  "external_batch_check": "Automatic approval review rejected sending the DOI list to public Crossref; no batch network request ran. Checks use saved original metadata and reading records; Wang2025 transport formal volume/issue could not be freshly rechecked."
+}

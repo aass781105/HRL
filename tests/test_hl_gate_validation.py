@@ -129,11 +129,11 @@ class ValidationTests(unittest.TestCase):
                 self.close = Mock()
 
             def reset(self, seed):
-                return np.zeros(33), {"action_mask": [True, True, False]}
+                return np.zeros(34), {"action_mask": [True, True, False]}
 
             def step(self, action):
                 self.actions.append(action)
-                return np.zeros(33), 0., len(self.actions) == 2, False, {
+                return np.zeros(34), 0., len(self.actions) == 2, False, {
                     "action_mask": [True, True, True], "release_count": 2}
 
         env = FakeEnv()

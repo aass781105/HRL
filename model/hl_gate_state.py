@@ -1,6 +1,7 @@
 import numpy as np
 
-HL_GATE_STATE_DIM = 33
+HL_GATE_STATE_DIM = 34
+HL_GATE_STATE_SCHEMA = "state34_tail_negative_log_count_v1"
 HL_LL_BUFFER_EMBED_DIM = 128
 # Index of the explicit episode-position flag in the manual state vector.
 HL_IS_LAST_STEP_INDEX = 25
@@ -18,6 +19,7 @@ def compute_buffer_slack_stats(buffer_jobs, due_dates=None, reference_time: floa
     jobs = list(buffer_jobs or [])
     empty = {
         "negative_slack_ratio": 0.0,
+        "negative_slack_count": 0,
         "min_slack": 0.0,
         "max_slack": 0.0,
         "avg_slack": 0.0,
@@ -53,6 +55,7 @@ def compute_buffer_slack_stats(buffer_jobs, due_dates=None, reference_time: floa
     values = np.asarray(slacks, dtype=float)
     return {
         "negative_slack_ratio": float(np.mean(values < 0.0)),
+        "negative_slack_count": int(np.count_nonzero(values < 0.0)),
         "min_slack": float(np.min(values)),
         "max_slack": float(np.max(values)),
         "avg_slack": float(np.mean(values)),
@@ -140,12 +143,25 @@ def compute_wip_machine_tail_stats(
 
 
 def compute_buffer_wip_tail_slack_stats(buffer_jobs, due_dates, wip_machine_tail_stats):
-    """Use the average clamped machine tail for observation slack in both paths."""
+    """Historical average-tail diagnostics, not the current policy definition."""
     return compute_buffer_slack_stats(
         buffer_jobs,
         due_dates,
         reference_time=wip_machine_tail_stats["avg_machine_last_completion_time"],
     )
+
+
+def earliest_machine_free_time(machine_free_time, t_now: float) -> float:
+    """Use every finite machine tail, never a reference before the current time."""
+    values = np.asarray(machine_free_time, dtype=float).reshape(-1)
+    finite = values[np.isfinite(values)]
+    return max(float(t_now), float(np.min(finite))) if finite.size else float(t_now)
+
+
+def compute_buffer_tail_slack_stats(buffer_jobs, machine_free_time, t_now: float):
+    """Aggregate all buffer jobs using the same metadata and tail as Greedy."""
+    reference = earliest_machine_free_time(machine_free_time, t_now)
+    return compute_buffer_slack_stats(buffer_jobs, reference_time=reference)
 
 
 def _buffer_machine_demand_stats(buffer_jobs, machine_free_time, t_now: float, n_machines: int):
@@ -219,7 +235,7 @@ def calculate_hl_gate_state(
     is_last_step: bool = False,
     buffer_jobs=None,
     arrival_history_stats: dict = None,
-    candidate_op1_slack: float = 0.0,
+    buffer_tail_slack_stats: dict = None,
 ) -> np.ndarray:
     """
     State vector for the high-level gate agent.
@@ -280,6 +296,9 @@ def calculate_hl_gate_state(
     o21, o22 = _buffer_machine_demand_stats(buffer_jobs, mft_abs, t_now, n_machines)
     o23 = float(1.0 if bool(is_last_step) else 0.0)
     history = arrival_history_stats or {}
+    tail = buffer_tail_slack_stats
+    if tail is None:
+        tail = compute_buffer_tail_slack_stats(buffer_jobs, mft_abs, t_now)
 
     return np.array(
         [
@@ -299,8 +318,9 @@ def calculate_hl_gate_state(
             float(history.get("arrival_mean_jobs", 0.0)),
             float(history.get("arrival_slack_mean", 0.0)) / time_scale,
             float(history.get("arrival_slack_std", 0.0)) / time_scale,
-            # Read-only Greedy OP1 insertion margin for the minimum-slack job.
-            float(candidate_op1_slack) / time_scale,
+            # All-buffer urgency at the earliest machine tail, not only five jobs.
+            float(np.log1p(tail.get("negative_slack_count", 0))),
+            float(tail.get("negative_slack_sum", 0.0)) / time_scale,
         ],
         dtype=np.float32,
     )

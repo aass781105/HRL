@@ -1,4 +1,4 @@
-"""Training and evaluation share 33 features including candidate OP1 slack."""
+"""Training and evaluation share 34 features with earliest-tail urgency."""
 
 import ast
 from contextlib import redirect_stdout
@@ -67,26 +67,36 @@ class TailStateAlignmentTests(unittest.TestCase):
                 "slack_q25", "neg_slack_sum", "total_work",
             })
 
-    def test_training_and_evaluation_share_33_feature_state_and_model(self):
+    def test_training_and_evaluation_share_34_feature_state_and_model(self):
         self.assertIs(training.calculate_hl_gate_state, evaluation.calculate_hl_gate_state)
         env = self.make_env()
         with patch.object(env.orch, "compute_idle_stats", return_value=(0.0, 0.0)), \
              patch.object(env.orch, "get_wip_job_stats", return_value={}):
             obs = env._observe()
-        self.assertEqual(HL_GATE_STATE_DIM, 33)
-        self.assertEqual(obs.shape, (33,))
+        self.assertEqual(HL_GATE_STATE_DIM, 34)
+        self.assertEqual(obs.shape, (34,))
         self.assertEqual(obs[HL_IS_LAST_STEP_INDEX], 1.0)
         self.assertAlmostEqual(float(obs[26]), (70.0 / 3.0) / 5.0, places=6)
         self.assertAlmostEqual(float(obs[27]), (40.0 / 3.0) / 5.0, places=6)
-        model = HLPPOGateNet(obs_dim=33, n_actions=3, hidden=16, num_layers=1)
+        model = HLPPOGateNet(obs_dim=34, n_actions=3, hidden=16, num_layers=1)
         logits, value = model(torch.from_numpy(obs).unsqueeze(0))
         self.assertEqual(tuple(logits.shape), (1, 3))
         self.assertTrue(torch.isfinite(logits).all())
         self.assertTrue(torch.isfinite(value).all())
 
-    def test_embedding_dimension_keeps_33_manual_features(self):
+    def test_embedding_dimension_keeps_34_manual_features(self):
         config = SimpleNamespace(hl_use_ll_buffer_embedding=True, hl_ll_buffer_embedding_dim=128)
-        self.assertEqual(get_hl_gate_state_dim(config), 161)
+        self.assertEqual(get_hl_gate_state_dim(config), 162)
+
+    def test_worker_observation_log_counts_all_strictly_negative_tail_jobs(self):
+        env = self.make_env(tails=(30., 40., 50.))
+        # Tail slacks are -15, 0, +15, while ordinary slacks are all positive.
+        with patch.object(env.orch, "compute_idle_stats", return_value=(0., 0.)), \
+             patch.object(env.orch, "get_wip_job_stats", return_value={}):
+            obs = env._observe()
+        self.assertEqual(float(obs[1]), 0.)
+        self.assertAlmostEqual(float(obs[32]), np.log1p(1), places=6)
+        self.assertEqual(float(obs[33]), 3.)
 
     def test_release_counters_do_not_affect_observation(self):
         env = self.make_env()
@@ -101,7 +111,7 @@ class TailStateAlignmentTests(unittest.TestCase):
         from train_hl_ppo_gate import is_last_step_from_obs
 
         self.assertEqual(HL_IS_LAST_STEP_INDEX, 25)
-        for dimension in (33, 161):
+        for dimension in (34, 162):
             obs = np.zeros((2, dimension), dtype=np.float32)
             obs[0, HL_IS_LAST_STEP_INDEX] = 1.0
             obs[1, 26:] = 100.0
@@ -130,7 +140,7 @@ class TailStateAlignmentTests(unittest.TestCase):
         np.testing.assert_array_equal(
             obs, calculate_hl_gate_state(buffer_stats={**stats, **extra}, **kwargs))
 
-    def test_evaluation_csv_exports_all_33_features_without_tail_slack_or_cadence(self):
+    def test_evaluation_csv_exports_all_34_features_without_op1_or_cadence(self):
         tree = ast.parse(inspect.getsource(evaluation.run_event_driven_until_nevents))
         assignments = {
             target.id: node.value
@@ -140,13 +150,16 @@ class TailStateAlignmentTests(unittest.TestCase):
         order = ast.literal_eval(assignments["obs_csv_order"])
         headers = ast.literal_eval(assignments["obs_headers"])
         observation_headers = headers[5:headers.index("Baseline_Step_TD")]
-        self.assertEqual(sorted(order), list(range(33)))
+        self.assertEqual(sorted(order), list(range(34)))
         self.assertEqual(len(observation_headers), len(order))
         self.assertFalse(any("Buffer_WIP_Tail" in key for key in observation_headers))
+        self.assertEqual(observation_headers[-2:], [
+            "Log_Buffer_Tail_NegSlack_Count", "Norm_Buffer_Tail_NegSlack_Sum"])
+        self.assertFalse(any("OP1" in key for key in observation_headers))
         self.assertNotIn("Log_Steps_Since_Last_Release", observation_headers)
         self.assertNotIn("Release_Rate_So_Far", observation_headers)
 
-    def test_main_evaluation_writes_matching_33_feature_csv_rows(self):
+    def test_main_evaluation_writes_matching_34_feature_csv_rows_without_op1_probe(self):
         from test_dynamic_lower_methods import MaskPolicy
 
         policy = MaskPolicy()
@@ -163,13 +176,14 @@ class TailStateAlignmentTests(unittest.TestCase):
             "hl_burst_size_low": 1, "hl_burst_size_high": 1,
             "hl_bottleneck_order_prob": 0.0, "ll_rollout_k": 1,
             "ll_eval_action_selection": "greedy", "fast_mode": True,
-            "greedy_buffer_selection": "min_slack", "greedy_max_orders_per_release": 1,
+            "greedy_buffer_selection": "negative_tail_slack", "greedy_max_orders_per_release": 5,
             "greedy_variant": "baseline", "greedy_swap_candidates": 0,
             "greedy_swap_passes": 0, "hl_release_log_all_steps": True,
         }
         with tempfile.TemporaryDirectory() as directory, \
              patch.dict(vars(evaluation.configs), settings), \
              patch("hrl_orchestrator.ll_ppo_initialize", return_value=SimpleNamespace(policy=policy)), \
+             patch.object(GlobalTimelineOrchestrator, "get_candidate_op1_slack", side_effect=AssertionError("No OP1 probe")), \
              patch.object(evaluation, "calculate_hl_gate_state", wraps=calculate_hl_gate_state) as calculate, \
              redirect_stdout(io.StringIO()):
             evaluation.run_event_driven_until_nevents(
@@ -183,16 +197,42 @@ class TailStateAlignmentTests(unittest.TestCase):
             self.assertTrue(all(len(row) == len(rows[0]) for row in rows[1:]))
             start = 5
             end = rows[0].index("Baseline_Step_TD")
-            self.assertEqual(end - start, 33)
+            self.assertEqual(end - start, 34)
             for row, call in zip(rows[1:3], calculate.call_args_list):
                 expected = calculate_hl_gate_state(*call.args, **call.kwargs)
                 # CSV groups WIP count features before urgency, unlike the model vector.
-                order = list(range(10)) + [14, 17, 12, 10, 11, 13, 15, 16] + list(range(18, 33))
+                order = list(range(10)) + [14, 17, 12, 10, 11, 13, 15, 16] + list(range(18, 34))
                 np.testing.assert_allclose(
                     np.asarray(row[start:end], dtype=float), expected[order], atol=1e-6)
                 self.assertAlmostEqual(
                     float(expected[28]), int(row[0]) * 8.5 / call.args[2], places=6)
                 self.assertEqual(expected[29], 1.0)
+
+            raw_path = next(Path(directory).rglob("*_raw_state.csv"))
+            with raw_path.open(newline="", encoding="utf-8") as handle:
+                raw_rows = list(csv.DictReader(handle))
+            for raw, call in zip(raw_rows[:2], calculate.call_args_list):
+                expected = calculate_hl_gate_state(*call.args, **call.kwargs)
+                tail_count = float(raw["Raw_Buffer_Tail_NegSlack_Count"])
+                self.assertTrue(tail_count.is_integer())
+                self.assertEqual(tail_count, call.kwargs["buffer_tail_slack_stats"]["negative_slack_count"])
+                self.assertAlmostEqual(np.log1p(float(raw["Raw_Buffer_Tail_NegSlack_Count"])),
+                                       float(expected[32]), places=6)
+                self.assertAlmostEqual(float(raw["Raw_Buffer_Tail_NegSlack_Sum"]) / call.args[5],
+                                       float(expected[33]), places=5)
+                self.assertNotIn("Raw_Candidate_OP1_Slack", raw)
+
+            release_path = next(Path(directory).rglob("*_release_log.csv"))
+            with release_path.open(newline="", encoding="utf-8") as handle:
+                release_rows = list(csv.DictReader(handle))
+            self.assertEqual(release_rows[0]["Record_Type"], "INIT")
+            self.assertEqual(int(release_rows[0]["Buffer_Tail_NegSlack_Count"]), 0)
+            self.assertEqual(float(release_rows[0]["Buffer_Tail_NegSlack_Sum"]), 0.)
+            self.assertEqual(release_rows[0]["Greedy_Available"], "0")
+            step_rows = [row for row in release_rows if row["Record_Type"] == "STEP"]
+            for row, call in zip(step_rows, calculate.call_args_list):
+                self.assertEqual(int(row["Buffer_Tail_NegSlack_Count"]),
+                                 call.kwargs["buffer_tail_slack_stats"]["negative_slack_count"])
 
             # Interval-two training still records every arrival, not just decisions.
             env = training.HLGateEnv(

@@ -26,6 +26,7 @@ from hl_gate_env import (
 )
 from model.hl_gate_state import (
     HL_GATE_STATE_DIM,
+    HL_GATE_STATE_SCHEMA,
     HL_IS_LAST_STEP_INDEX,
     HL_LL_BUFFER_EMBED_DIM,
     get_hl_gate_state_dim,
@@ -479,9 +480,13 @@ def collect_episode_batch_vectorized(
     model: HLPPOGateNet,
     device: torch.device,
     action_masks: np.ndarray = None,
+    active_env_count: int = None,
 ) -> List[Dict[str, np.ndarray]]:
     num_envs = int(states.shape[0])
-    completed = np.zeros(num_envs, dtype=np.bool_)
+    active_count = num_envs if active_env_count is None else int(active_env_count)
+    if not 1 <= active_count <= num_envs:
+        raise ValueError("active_env_count must be between one and the worker count")
+    completed = np.arange(num_envs) >= active_count
     ep_states = [[] for _ in range(num_envs)]
     ep_actions = [[] for _ in range(num_envs)]
     ep_action_masks = [[] for _ in range(num_envs)]
@@ -625,7 +630,7 @@ def collect_episode_batch_vectorized(
             curr_action_masks[done_mask] = reset_action_masks[done_mask]
 
     episodes: List[Dict[str, np.ndarray]] = []
-    for idx in range(num_envs):
+    for idx in range(active_count):
         rewards_arr = np.asarray(ep_rewards[idx], dtype=np.float32)
         actions_arr = np.asarray(ep_actions[idx], dtype=np.int64)
         episodes.append({
@@ -665,7 +670,7 @@ def collect_episode_batch_waves(
     action_masks: np.ndarray,
     logical_num_envs: int,
 ):
-    """Collect complete waves under one frozen policy, then prepare slot zero."""
+    """Collect every logical slot once, including a partial final wave."""
     num_parallel = int(states.shape[0])
     if parallel_env_count(logical_num_envs, num_parallel) != num_parallel:
         raise ValueError("Rollout states do not match the parallel environment count")
@@ -679,12 +684,16 @@ def collect_episode_batch_waves(
             action_masks = vector_action_masks_from_info(infos, num_parallel, get_hl_action_dim(configs))
             reset_s += time.perf_counter() - t_reset
         t_collect = time.perf_counter()
-        wave = collect_episode_batch_vectorized(envs, states, model, device, action_masks)
-        if len(wave) != num_parallel:
-            raise RuntimeError("Collector did not return one episode per parallel environment")
+        active_count = min(num_parallel, logical_num_envs - offset)
+        partial = {"active_env_count": active_count} if active_count < num_parallel else {}
+        wave = collect_episode_batch_vectorized(envs, states, model, device, action_masks, **partial)
+        if len(wave) != active_count:
+            raise RuntimeError("Collector did not return one episode per active logical environment")
         episodes.extend(wave)
         collect_s += time.perf_counter() - t_collect
 
+    if len(episodes) != logical_num_envs:
+        raise RuntimeError("Rollout waves did not cover every logical environment exactly once")
     t_reset = time.perf_counter()
     reset_options = {"logical_env_offset": 0} if logical_num_envs > num_parallel else None
     states, infos = envs.reset(options=reset_options)
@@ -1162,7 +1171,7 @@ def train_hl_ppo_gate():
     num_parallel_envs = parallel_env_count(
         num_envs, int(getattr(configs, "hl_ppo_max_parallel_envs", 0))
     )
-    rollout_waves = num_envs // num_parallel_envs
+    rollout_waves = (num_envs + num_parallel_envs - 1) // num_parallel_envs
     use_async_envs = bool(getattr(configs, "hl_ppo_use_async_envs", True))
     same_problem_eval_every = int(getattr(configs, "hl_ppo_same_problem_eval_every", 0))
     validate_every = int(getattr(configs, "hl_ppo_validate_every", 10))
@@ -1227,6 +1236,10 @@ def train_hl_ppo_gate():
     os.makedirs(plot_dir, exist_ok=True)
     checkpoints = HighLevelCheckpointWriter(high_level_weight_dir(), name, context={
         "Config_Path": str(getattr(configs, "config", "")),
+        "Manual_State_Dim": HL_GATE_STATE_DIM,
+        "Manual_State_Schema": HL_GATE_STATE_SCHEMA,
+        "Greedy_Buffer_Selection": str(getattr(configs, "greedy_buffer_selection", "negative_tail_slack")),
+        "Greedy_Max_Orders_Per_Release": int(getattr(configs, "greedy_max_orders_per_release", 5)),
         "Validation_Every": validate_every,
         "Validation_Scenarios": getattr(configs, "hl_ppo_validation_scenarios", None),
         "Validation_Seeds": getattr(configs, "hl_ppo_validation_seeds", None),

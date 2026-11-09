@@ -1,4 +1,4 @@
-"""Read-only, partial Greedy insertion as a shared high-level state feature."""
+"""Historical read-only OP1 diagnostics and replacement state compatibility."""
 
 import json
 from pathlib import Path
@@ -89,10 +89,11 @@ class CandidateOP1SlackTests(unittest.TestCase):
         kwargs = dict(buffer_size=0, machine_free_time=[0.], t_now=1., n_machines=1,
                       obs_buffer_cap=0, time_scale=5., weighted_idle=0., unweighted_idle=0.)
         before = calculate_hl_gate_state(**kwargs)
-        after = calculate_hl_gate_state(**kwargs, candidate_op1_slack=-25.)
-        self.assertEqual(after.shape, (33,))
+        after = calculate_hl_gate_state(**kwargs, buffer_tail_slack_stats={
+            "negative_slack_count": 2, "negative_slack_sum": 25.})
+        self.assertEqual(after.shape, (34,))
         np.testing.assert_array_equal(before[:32], after[:32])
-        self.assertEqual(after[32], -5.)
+        np.testing.assert_allclose(after[32:], [np.log1p(2), 5.], atol=1e-6)
 
     def test_saved_six_events_match_the_validated_signal(self):
         from analysis.check_op1_slack_signal import restore_job, work_estimate

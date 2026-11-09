@@ -92,11 +92,13 @@ class LogicalRolloutTests(unittest.TestCase):
     def tearDown(self):
         configs.hl_action_mode = self.mode
 
-    def test_parallel_limit_and_divisibility(self):
+    def test_parallel_limit_allows_partial_waves(self):
         self.assertEqual(parallel_env_count(30, 15), 15)
         self.assertEqual(parallel_env_count(15, 0), 15)
         self.assertEqual(parallel_env_count(2, 15), 2)
-        for count, limit in [(0, 15), (30, -1), (24, 15)]:
+        self.assertEqual(parallel_env_count(21, 11), 11)
+        self.assertEqual(parallel_env_count(24, 15), 15)
+        for count, limit in [(0, 15), (30, -1)]:
             with self.assertRaises(ValueError):
                 parallel_env_count(count, limit)
 
@@ -128,24 +130,70 @@ class LogicalRolloutTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             env.reset(options={"logical_env_offset": 30})
 
-    def _assert_matches_simultaneous_collection(self, asynchronous=False):
+    def test_unused_worker_does_not_reset_step_or_advance_a_real_slot(self):
+        env = counter_slot(2, 5)
+        env.reset(options={"logical_env_offset": 0})
+        counters, seeds = dict(env._episode_counters), dict(env._master_seeds)
+        with patch.object(env.env, "reset", wraps=env.env.reset) as reset, \
+             patch.object(env.env, "step", wraps=env.env.step) as step:
+            _, info = env.reset(options={"logical_env_offset": 3})
+            self.assertFalse(info["logical_env_active"])
+            self.assertEqual(info["logical_env_id"], -1)
+            np.testing.assert_array_equal(info["action_mask"], [True, False, False])
+            _, reward, done, truncated, _ = env.step(0)
+            self.assertEqual(reward, 0.)
+            self.assertFalse(done or truncated)
+            env.reset(options={"count_episode": False})
+            reset.assert_not_called()
+            step.assert_not_called()
+        self.assertEqual(env._episode_counters, counters)
+        self.assertEqual(env._master_seeds, seeds)
+        _, info = env.reset(options={"logical_env_offset": 0})
+        self.assertTrue(info["logical_env_active"])
+        self.assertEqual(info["logical_episode_index"], 1)
+        self.assertEqual(info["logical_env_id"], 2)
+
+    def test_partial_slots_keep_scenario_balance_and_change_problem_together(self):
+        workers = [counter_slot(rank, 21) for rank in range(11)]
+        try:
+            for episode_index in range(11):
+                ids, seeds, scenarios = [], [], []
+                for offset in (0, 11):
+                    for worker in workers:
+                        _, info = worker.reset(options={"logical_env_offset": offset})
+                        if not info["logical_env_active"]:
+                            continue
+                        slot = info["logical_env_id"]
+                        self.assertEqual(info["logical_episode_index"], episode_index)
+                        self.assertEqual(info["instance_seed"], 42 + slot * 100_000 + episode_index // 10)
+                        ids.append(slot)
+                        seeds.append(info["instance_seed"])
+                        scenarios.append(info["scenario"])
+                self.assertEqual(ids, list(range(21)))
+                self.assertEqual(len(set(seeds)), 21)
+                self.assertEqual([scenarios.count(i) for i in range(3)], [7, 7, 7])
+        finally:
+            for worker in workers:
+                worker.close()
+
+    def _assert_matches_simultaneous_collection(self, asynchronous=False, logical_num_envs=6, parallel=3):
         model = FixedPolicy()
         vector_cls = gym.vector.AsyncVectorEnv if asynchronous else gym.vector.SyncVectorEnv
         kwargs = {"autoreset_mode": gym.vector.AutoresetMode.DISABLED}
         if asynchronous:
             kwargs["context"] = "spawn"
-        workers = vector_cls([lambda rank=rank: counter_slot(rank, 6) for rank in range(3)], **kwargs)
-        direct = gym.vector.SyncVectorEnv([lambda rank=rank: CounterEnv(rank) for rank in range(6)], autoreset_mode=gym.vector.AutoresetMode.DISABLED)
+        workers = vector_cls([lambda rank=rank: counter_slot(rank, logical_num_envs) for rank in range(parallel)], **kwargs)
+        direct = gym.vector.SyncVectorEnv([lambda rank=rank: CounterEnv(rank) for rank in range(logical_num_envs)], autoreset_mode=gym.vector.AutoresetMode.DISABLED)
         try:
             states, infos = workers.reset(options={"logical_env_offset": 0})
-            masks = vector_action_masks_from_info(infos, 3, 3)
+            masks = vector_action_masks_from_info(infos, parallel, 3)
             before = {name: value.clone() for name, value in model.state_dict().items()}
             for update_index in range(11):
-                episodes, states, masks, _, _ = collect_episode_batch_waves(workers, states, model, torch.device("cpu"), masks, 6)
+                episodes, states, masks, _, _ = collect_episode_batch_waves(workers, states, model, torch.device("cpu"), masks, logical_num_envs)
                 direct_states, direct_infos = direct.reset()
-                direct_masks = vector_action_masks_from_info(direct_infos, 6, 3)
+                direct_masks = vector_action_masks_from_info(direct_infos, logical_num_envs, 3)
                 simultaneous = collect_episode_batch_vectorized(direct, direct_states, model, torch.device("cpu"), direct_masks)
-                self.assertEqual(len(episodes), 6)
+                self.assertEqual(len(episodes), logical_num_envs)
                 for slot, (actual, expected) in enumerate(zip(episodes, simultaneous)):
                     for field in ("states", "actions", "action_masks", "rewards", "logps", "values", "dones"):
                         np.testing.assert_array_equal(actual[field], expected[field])
@@ -159,7 +207,7 @@ class LogicalRolloutTests(unittest.TestCase):
             np.testing.assert_array_equal(ret, expected_ret)
             expected_mean_return = -float(np.mean([
                 (slot + 1) * ((slot + update_index // 10) % 3 + 1)
-                for slot in range(6)
+                for slot in range(logical_num_envs)
             ]))
             self.assertAlmostEqual(summary["episode_return"], expected_mean_return, places=5)
             for field in batched:
@@ -178,6 +226,18 @@ class LogicalRolloutTests(unittest.TestCase):
     def test_spawn_workers_keep_independent_slot_counters(self):
         self._assert_matches_simultaneous_collection(asynchronous=True)
 
+    def test_21_slots_in_11_workers_match_21_simultaneous_envs(self):
+        self._assert_matches_simultaneous_collection(logical_num_envs=21, parallel=11)
+
+    def test_partial_spawn_wave_matches_simultaneous_envs(self):
+        self._assert_matches_simultaneous_collection(asynchronous=True, logical_num_envs=5, parallel=3)
+
+    def test_21_slots_in_11_spawn_workers_match_simultaneous_envs(self):
+        self._assert_matches_simultaneous_collection(asynchronous=True, logical_num_envs=21, parallel=11)
+
+    def test_partial_third_wave_matches_simultaneous_envs(self):
+        self._assert_matches_simultaneous_collection(logical_num_envs=7, parallel=3)
+
     def test_single_wave_preserves_original_collection(self):
         envs = gym.vector.SyncVectorEnv([lambda: CounterEnv()], autoreset_mode=gym.vector.AutoresetMode.DISABLED)
         try:
@@ -190,7 +250,7 @@ class LogicalRolloutTests(unittest.TestCase):
         finally:
             envs.close()
 
-    def test_training_loop_merges_both_waves_before_each_update(self):
+    def _assert_training_loop_merges_waves(self, logical_num_envs=6, parallel=3):
         events = []
 
         def collect(*args, **kwargs):
@@ -198,13 +258,13 @@ class LogicalRolloutTests(unittest.TestCase):
             return collect_episode_batch_vectorized(*args, **kwargs)
 
         def update(**kwargs):
-            self.assertEqual(set(kwargs["batch"]["states"][:, 0]), set(range(6)))
+            self.assertEqual(set(kwargs["batch"]["states"][:, 0]), set(range(logical_num_envs)))
             events.append(("update", kwargs["entropy_coef"]))
             return update_ppo(**kwargs)
 
         settings = {
-            "device": "cpu", "hl_ppo_updates": 2, "hl_ppo_num_envs": 6,
-            "hl_ppo_max_parallel_envs": 3, "hl_ppo_use_async_envs": False,
+            "device": "cpu", "hl_ppo_updates": 2, "hl_ppo_num_envs": logical_num_envs,
+            "hl_ppo_max_parallel_envs": parallel, "hl_ppo_use_async_envs": False,
             "hl_ppo_minibatch_size": 8, "hl_ppo_update_epochs": 1,
             "hl_ppo_instance_episodes": 10, "hl_ppo_validate_every": 0,
             "hl_ppo_same_problem_eval_every": 0, "hl_ppo_name": "wave_test",
@@ -227,10 +287,10 @@ class LogicalRolloutTests(unittest.TestCase):
                     train_hl_ppo_gate()
                     self.assertEqual(updater.call_count, 2)
                     self.assertEqual(merge.call_count, 2)
-                    self.assertTrue(all(len(call.args[0]) == 6 for call in merge.call_args_list))
+                    self.assertTrue(all(len(call.args[0]) == logical_num_envs for call in merge.call_args_list))
                 self.assertEqual(events, [
-                    ("collect", 0), ("collect", 3), ("update", 0.0075),
-                    ("collect", 0), ("collect", 3), ("update", 0.002),
+                    ("collect", 0), ("collect", parallel), ("update", 0.0075),
+                    ("collect", 0), ("collect", parallel), ("update", 0.002),
                 ])
                 with Path("train_log_wave_test.csv").open(newline="") as handle:
                     rows = list(csv.DictReader(handle))
@@ -239,10 +299,16 @@ class LogicalRolloutTests(unittest.TestCase):
                 self.assertNotIn("App_Count", rows[0])
                 self.assertTrue(Path("wave_test.pth").is_file())
                 metadata = Path("time_wave_test.txt").read_text()
-                for line in ("hl_ppo_num_envs=6", "hl_ppo_max_parallel_envs=3", "hl_ppo_rollout_waves=2", "hl_ppo_instance_episodes=10"):
+                for line in (f"hl_ppo_num_envs={logical_num_envs}", f"hl_ppo_max_parallel_envs={parallel}", "hl_ppo_rollout_waves=2", "hl_ppo_instance_episodes=10"):
                     self.assertIn(line, metadata)
             finally:
                 os.chdir(original_cwd)
+
+    def test_training_loop_merges_both_waves_before_each_update(self):
+        self._assert_training_loop_merges_waves()
+
+    def test_training_loop_merges_11_and_10_before_each_update(self):
+        self._assert_training_loop_merges_waves(logical_num_envs=21, parallel=11)
 
 
 if __name__ == "__main__":

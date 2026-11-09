@@ -82,7 +82,7 @@ class CumulativeArrivalTests(unittest.TestCase):
             0, [0.0], 10.0, 1, 0, 5.0, 0.0, 0.0,
             arrival_history_stats={"arrival_event_rate": 0.2, "arrival_mean_jobs": 2.0,
                                    "arrival_slack_mean": -10.0, "arrival_slack_std": 15.0})
-        self.assertEqual(state.shape, (33,))
+        self.assertEqual(state.shape, (34,))
         np.testing.assert_array_equal(state[28:32], [1.0, 2.0, -2.0, 3.0])
         self.assertEqual(state[32], 0.0)
 

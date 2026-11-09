@@ -702,7 +702,7 @@ class HLGateEnv(gym.Env):
             is_last_step=is_last_step,
             buffer_jobs=self.orch.buffer,
             arrival_history_stats=self.arrival_history.snapshot(t_now),
-            candidate_op1_slack=self.orch.get_candidate_op1_slack(t_now),
+            buffer_tail_slack_stats=self.orch.get_buffer_tail_slack_stats(t_now),
         )
         if self.use_ll_buffer_embedding:
             obs = np.concatenate((obs, self._compute_ll_buffer_embedding()), axis=0).astype(np.float32)
@@ -912,6 +912,9 @@ class HLGateEnv(gym.Env):
             raise ValueError(
                 f"high-level action must be in [0, {action_dim - 1}]; got {action!r}"
             )
+        if (lower_method_for_action(executed_action) == "greedy_insertion"
+                and not self.get_action_mask()[executed_action]):
+            raise ValueError("Greedy is unavailable: no eligible buffer jobs under its selection rule")
         forced_last_release = bool(
             current_event_idx >= self.event_horizon and executed_action == HOLD_ACTION
         )

@@ -2,11 +2,12 @@
 
 ## Status
 
-This document records the current implemented snapshot and the user's agreed
-next revision. The next revision below is NOT implemented in this commit.
-Do not describe the current checkpoint as a 34-state or tail-negative-five model.
+Commit `8073f7a` records the state33 snapshot below. The agreed state34 revision
+has subsequently been implemented in source; its definition and new YAML are
+listed below. Existing trained state33 checkpoints are NOT state34 models.
+No formal state34 training or performance comparison has been run yet.
 
-## Implemented Since the Previous Snapshot
+## State33 Snapshot: Implemented Before This Revision
 
 - Removed six WIP-tail-slack observation features and two release-cadence
   features: release density and steps since the last release.
@@ -77,7 +78,19 @@ Historical methods differ in more than one design choice; these are full-method
 comparisons, not isolated ablations. Validation uses relocation 0x0 whereas
 formal testing uses 50x50. Parallel runtimes are not solver benchmarks.
 
-## Agreed Next Revision: Not Yet Implemented
+## Agreed Revision: Implemented in Source
+
+The new configuration is:
+
+`yaml_config/HLPPO_mch2_u200_n30_p15_state34_tailneg_g5_mask.yml`
+
+Its distinct weight prefix is:
+`HLPPO_mch2_u200_n30_p15_e3_ep20_mb1200_state34_tailneg_g5_mask_l1_ent010_0075`.
+The old YAML, weights, and cached results are preserved. Apart from the selector,
+maximum Greedy batch size, and output names, YAML values match the snapshot.
+See `HL_STATE_DEFINITION.md` for the current 34-coordinate observation and CSV
+schema. Existing OP1 helpers and explicit legacy selectors remain available for
+historical analyses, but the new policy paths do not compute OP1 probes.
 
 ### Shared Tail-Slack Definition
 

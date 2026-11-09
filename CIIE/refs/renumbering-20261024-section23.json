@@ -1,0 +1,244 @@
+{
+  "date": "2026-10-24",
+  "reason": "2.3 第一、二段各刪一篇並依使用者要求調整引用編號",
+  "removed": [
+    {
+      "old_number": 26,
+      "key": "Xu2025_DLIDQN",
+      "reference": "Xu, Hua, Zheng, Jianlu, Huang, Lingxiang, Tao, Juntai, and Zhang, Chenjie (2025). “Solving Dynamic Multi-Objective Flexible Job Shop Scheduling Problems Using a Dual-Level Integrated Deep Q-Network Approach.” Processes, 13(2), 386. doi:10.3390/pr13020386."
+    },
+    {
+      "old_number": 46,
+      "key": "Geng2025_HSTT",
+      "reference": "Geng, Yadian, and Zhao, Ning (2025). “A Tree neural network deep reinforcement learning for flexible job shop scheduling with transportation constraints.” Swarm and Evolutionary Computation, 98, 102102. doi:10.1016/j.swevo.2025.102102."
+    }
+  ],
+  "retained": [
+    {
+      "old_number": 1,
+      "new_number": 1,
+      "key": "An2023"
+    },
+    {
+      "old_number": 2,
+      "new_number": 2,
+      "key": "Aytug2005"
+    },
+    {
+      "old_number": 3,
+      "new_number": 3,
+      "key": "Burke2013"
+    },
+    {
+      "old_number": 4,
+      "new_number": 4,
+      "key": "Chang2022"
+    },
+    {
+      "old_number": 5,
+      "new_number": 5,
+      "key": "Dietterich2000"
+    },
+    {
+      "old_number": 6,
+      "new_number": 6,
+      "key": "Fuladi2024"
+    },
+    {
+      "old_number": 7,
+      "new_number": 7,
+      "key": "Gao2006"
+    },
+    {
+      "old_number": 8,
+      "new_number": 8,
+      "key": "Lei2024"
+    },
+    {
+      "old_number": 9,
+      "new_number": 9,
+      "key": "Oh2022"
+    },
+    {
+      "old_number": 10,
+      "new_number": 10,
+      "key": "Ouelhadj2009"
+    },
+    {
+      "old_number": 11,
+      "new_number": 11,
+      "key": "Park2021"
+    },
+    {
+      "old_number": 12,
+      "new_number": 12,
+      "key": "Pujawan2004"
+    },
+    {
+      "old_number": 13,
+      "new_number": 13,
+      "key": "Ren2024"
+    },
+    {
+      "old_number": 14,
+      "new_number": 14,
+      "key": "Schulman2017"
+    },
+    {
+      "old_number": 15,
+      "new_number": 15,
+      "key": "ShenYao2015"
+    },
+    {
+      "old_number": 16,
+      "new_number": 16,
+      "key": "Smit2025"
+    },
+    {
+      "old_number": 17,
+      "new_number": 17,
+      "key": "Song2022"
+    },
+    {
+      "old_number": 18,
+      "new_number": 18,
+      "key": "Sutton1999"
+    },
+    {
+      "old_number": 19,
+      "new_number": 19,
+      "key": "Tassel2021"
+    },
+    {
+      "old_number": 20,
+      "new_number": 20,
+      "key": "Tiacci2024"
+    },
+    {
+      "old_number": 21,
+      "new_number": 21,
+      "key": "Vieira2003"
+    },
+    {
+      "old_number": 22,
+      "new_number": 22,
+      "key": "Wang2024"
+    },
+    {
+      "old_number": 23,
+      "new_number": 23,
+      "key": "Wu2023"
+    },
+    {
+      "old_number": 24,
+      "new_number": 24,
+      "key": "Wu2025"
+    },
+    {
+      "old_number": 25,
+      "new_number": 25,
+      "key": "Zhang2020"
+    },
+    {
+      "old_number": 27,
+      "new_number": 26,
+      "key": "Didden2024"
+    },
+    {
+      "old_number": 28,
+      "new_number": 27,
+      "key": "Akram2026"
+    },
+    {
+      "old_number": 29,
+      "new_number": 28,
+      "key": "Pfeiffer2007"
+    },
+    {
+      "old_number": 30,
+      "new_number": 29,
+      "key": "Zhang2026_HCMADRL"
+    },
+    {
+      "old_number": 31,
+      "new_number": 30,
+      "key": "Wang2025_HMDTransport"
+    },
+    {
+      "old_number": 32,
+      "new_number": 31,
+      "key": "Gao2019_DJaya"
+    },
+    {
+      "old_number": 33,
+      "new_number": 32,
+      "key": "Akkan2015"
+    },
+    {
+      "old_number": 34,
+      "new_number": 33,
+      "key": "Sun2026_Scope"
+    },
+    {
+      "old_number": 35,
+      "new_number": 34,
+      "key": "Luo2021_THDQN"
+    },
+    {
+      "old_number": 36,
+      "new_number": 35,
+      "key": "Luo2022_HMAPPO"
+    },
+    {
+      "old_number": 37,
+      "new_number": 36,
+      "key": "Chang2022_HRL"
+    },
+    {
+      "old_number": 38,
+      "new_number": 37,
+      "key": "Huang2025_MDRL"
+    },
+    {
+      "old_number": 39,
+      "new_number": 38,
+      "key": "Ma2021_DPDP"
+    },
+    {
+      "old_number": 40,
+      "new_number": 39,
+      "key": "NovasHenning2010"
+    },
+    {
+      "old_number": 41,
+      "new_number": 40,
+      "key": "Wilouwou2025"
+    },
+    {
+      "old_number": 42,
+      "new_number": 41,
+      "key": "Hammami2025"
+    },
+    {
+      "old_number": 43,
+      "new_number": 42,
+      "key": "Qiao2020_Matchup"
+    },
+    {
+      "old_number": 44,
+      "new_number": 43,
+      "key": "Valledor2020_RIPG"
+    },
+    {
+      "old_number": 45,
+      "new_number": 44,
+      "key": "Caldeira2020_IBSA"
+    },
+    {
+      "old_number": 47,
+      "new_number": 45,
+      "key": "Yang2026_HMAPPO_PM"
+    }
+  ],
+  "historical_records": "閱讀與 QA 紀錄保留本輪以前編號，請依 key 與本表對照；原始全文及舊合併稿未修改。"
+}

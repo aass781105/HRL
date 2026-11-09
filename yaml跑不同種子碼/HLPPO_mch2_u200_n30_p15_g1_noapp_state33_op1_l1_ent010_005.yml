@@ -1,0 +1,116 @@
+# MCh2 mixed-scenario training with S50/P50 rewards, no buffer penalty, gamma 1.0.
+# Environments are balanced across baseline/urgent/burst_cluster.
+# Each logical environment switches instances every 10 completed episodes.
+# High-level actions: HOLD, referencePPO reschedule, and Greedy insertion.
+# Collect two waves of 15 distinct logical environments before each PPO update.
+# The upper-level observation has 33 features including arrival history and OP1 slack.
+
+hl_gate_policy: ppo
+hl_action_mode: lower_methods
+scheduler_type: PPO
+ll_ppo_model_path: trained_weights\lower_level\referencePPO.pth
+hl_ppo_model_path: trained_weights\high_level\HLPPO_mch2_u200_n30_p15_g1_noapp_state33_op1_l1_ent010_005.pth
+
+# Lower-level model shape/state contract. These values must match referencePPO.pth.
+fea_j_input_dim: 20
+fea_m_input_dim: 9
+fea_pair_input_dim: 8
+layer_fea_output_dim: [64, 64, 64]
+separate_actor_critic_encoder: false
+num_mlp_layers_actor: 3
+hidden_dim_actor: 512
+num_mlp_layers_critic: 3
+hidden_dim_critic: 256
+ll_stability_enable: false
+ll_stability_critic_summary: false
+
+n_m: 5
+low: 1
+high: 99
+event_horizon: 160
+interarrival_mean: 25
+arrival_mode: uniform
+interarrival_uniform_low: 45
+interarrival_uniform_high: 90
+init_jobs: 50
+burst_size: 1
+event_seed: 1
+fast_mode: true
+
+# Thirty deterministic logical slots remain balanced across all three scenarios.
+hl_env_scenario: mixed_base_urgent_burst
+hl_bottleneck_order_prob: 0.0
+hl_bottleneck_order_machine_count: 1
+
+# Concrete scenario presets override these values where appropriate.
+hl_due_date_urgent_prob: 0.3
+hl_due_date_k_urgent_low: 1.5
+hl_due_date_k_urgent_high: 3.0
+hl_due_date_k_normal_low: 8.0
+hl_due_date_k_normal_high: 12.0
+
+# Make a high-level training decision every two arrival events; evaluation uses every event.
+hl_gate_decision_interval: 2
+hl_gate_cadence: 5
+baseline_cadence: 1
+ll_eval_action_selection: greedy
+ll_rollout_k: 1
+
+# Greedy releases one minimum ordinary-slack job, regardless of sign.
+# The legacy swap keys remain zero: local search is disabled during training.
+greedy_buffer_selection: min_slack
+greedy_max_orders_per_release: 1
+greedy_variant: greedy_swap
+greedy_swap_candidates: 0
+greedy_swap_passes: 0
+greedy_swap_seed: 0
+greedy_swap_continue_on_stagnation: true
+hl_initial_release_prob: 0.5
+
+# Match the Baseline S50/P50 objective and reward coefficients.
+hl_obj_stability_coef: 0.5
+hl_obj_performance_coef: 0.5
+hl_td_credit_mode: step_only
+hl_td_signal_source: agent_only
+hl_td_reward_coef: 0.125
+hl_mk_reward_coef: 0.125
+hl_buffer_penalty_coef: 0.0
+
+hl_stability_reward_coef: 0.005
+
+# Refresh each logical slot every 10 episodes, independently of the two-wave collection.
+hl_ppo_name: HLPPO_mch2_u200_n30_p15_g1_noapp_state33_op1_l1_ent010_005
+hl_ppo_updates: 200
+hl_ppo_num_envs: 30
+hl_ppo_max_parallel_envs: 15
+hl_ppo_use_async_envs: true
+hl_ppo_train_seed: 42
+hl_ppo_lr: 0.00005
+hl_ppo_lr_decay: true
+hl_ppo_lr_end: 0.000025
+hl_ppo_gamma: 1.0
+hl_ppo_gae_lambda: 1.0
+hl_ppo_clip: 0.2
+hl_ppo_entropy_coef: 0.01
+hl_ppo_entropy_decay: true
+hl_ppo_entropy_end: 0.005
+hl_ppo_value_coef: 0.05
+hl_ppo_update_epochs: 3
+# Double the minibatch with the rollout batch to retain two minibatches per epoch.
+hl_ppo_minibatch_size: 1600
+hl_ppo_max_grad_norm: 1.0
+hl_ppo_validate_every: 0
+hl_ppo_instance_episodes: 10
+hl_ppo_same_problem_eval_every: 0
+
+hl_ppo_num_layers: 3
+hl_ppo_hidden_dim: 512
+hl_ppo_separate_trunks: true
+hl_ppo_actor_hidden_dim: 512
+hl_ppo_actor_num_layers: 3
+hl_ppo_critic_hidden_dim: 512
+hl_ppo_critic_num_layers: 3
+hl_ppo_value_num_layers: 1
+hl_ppo_use_residual: true
+hl_ppo_use_glu: false
+hl_ppo_pre_norm: false

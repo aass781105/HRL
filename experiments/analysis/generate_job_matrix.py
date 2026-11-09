@@ -132,9 +132,6 @@ def run_matrix_tracing_simulation():
                 w_dict,
                 wip_op_count=w_dict.get("wip_op_count", 0.0),
                 inter_arrival_scaled=inter_arrival_scaled,
-                steps_since_last_release=steps_since_last_release,
-                release_count_so_far=gate_release_count,
-                decision_steps_elapsed=max(0, i - 1),
                 is_last_step=bool(i >= max_events),
                 buffer_jobs=orch.buffer,
             )

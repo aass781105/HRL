@@ -783,9 +783,6 @@ def run_event_driven_ortools_cadence(
             w_dict,
             wip_op_count=raw_s[19],
             inter_arrival_scaled=(float(inter_arrival) / float(reward_scale)) if reward_scale > 0 else 0.0,
-            steps_since_last_release=steps_since_last_release,
-            release_count_so_far=release_count,
-            decision_steps_elapsed=max(0, int(stats["arrive"] - 1) // max(1, int(decision_interval))),
             is_last_step=is_last_step,
             buffer_jobs=orch.buffer,
         )

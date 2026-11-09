@@ -184,9 +184,9 @@ parser.add_argument('--hl_gate_policy', type=str, default='ppo',
 parser.add_argument('--hl_action_mode', type=str, default='ppo_anchor_methods',
                     choices=['lower_methods', 'ppo_anchor_methods'],
                     help='Upper action space: HOLD plus PPO/Greedy, or HOLD plus PPO anchor ratios 0/30/60/90.')
-parser.add_argument('--greedy_buffer_selection', type=str, default='min_slack',
+parser.add_argument('--greedy_buffer_selection', type=str, default='negative_tail_slack',
                     choices=['min_slack', 'negative_tail_slack', 'min_tail_slack'],
-                    help='Greedy ranks ordinary slack at the current time without a sign cutoff. Legacy min_tail_slack is an alias; negative_tail_slack retains historical filtering only when explicitly requested.')
+                    help='Greedy defaults to strictly negative slack at the earliest machine-free time, with at most five jobs. Other selectors are explicit historical comparison modes.')
 parser.add_argument('--greedy_max_orders_per_release', type=int, default=5,
                     choices=range(1, 6),
                     help='Maximum buffer jobs released by each Greedy action (1-5).')
@@ -310,7 +310,7 @@ parser.add_argument('--hl_ll_buffer_projection_dim', type=int, default=16, help=
 parser.add_argument('--hl_initial_release_prob', type=float, default=-1.0, help='Optional initial PPO gate release probability prior. Set <=0 to disable.')
 parser.add_argument('--hl_ppo_updates', type=int, default=200, help='Number of PPO gate updates')
 parser.add_argument('--hl_ppo_num_envs', type=int, default=4, help='Number of PPO gate training environments collected per update')
-parser.add_argument('--hl_ppo_max_parallel_envs', type=int, default=0, help='Maximum simultaneous PPO gate environments; 0 uses num_envs. Logical count must be divisible by the effective parallel count')
+parser.add_argument('--hl_ppo_max_parallel_envs', type=int, default=0, help='Maximum simultaneous PPO gate environments; 0 uses num_envs. A partial final wave leaves unused workers idle')
 parser.add_argument('--hl_ppo_use_async_envs', type=str2bool, default=True, help='Use AsyncVectorEnv for PPO gate collection; falls back to SyncVectorEnv on failure')
 
 

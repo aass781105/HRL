@@ -37,8 +37,9 @@ class State33ComparisonTests(unittest.TestCase):
         self.assertEqual(evaluation.sha256(path), before)
 
     def test_probe_does_not_change_default_solver(self):
+        # Pin the pre-OP1 reference; HEAD already includes the historical probe.
         reference = subprocess.run(
-            ["rtk", "proxy", "git", "show", "HEAD:greedy_insertion.py"],
+            ["rtk", "proxy", "git", "show", "8073f7a^:greedy_insertion.py"],
             cwd=evaluation.ROOT, capture_output=True, check=True,
         ).stdout
         current = (evaluation.ROOT / "greedy_insertion.py").read_bytes()

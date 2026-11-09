@@ -1,0 +1,1144 @@
+[
+  {
+    "key": "An2023",
+    "reference": "An, Y., Chen, X., Gao, K., Li, Y., & Zhang, L. (2023). Multiobjective Flexible Job-Shop Rescheduling With New Job Insertion and Machine Preventive Maintenance. IEEE Transactions on Cybernetics, 53(5), 3101–3113.",
+    "doi": "10.1109/tcyb.2022.3151855",
+    "source_group": "base",
+    "sort_author": "An",
+    "read_record": "refs/evidence-map.md",
+    "original_url": "https://www.researchgate.net/publication/359238776_Multiobjective_Flexible_Job-Shop_Rescheduling_With_New_Job_Insertion_and_Machine_Preventive_Maintenance",
+    "number": 1,
+    "authors": [
+      "An, Youjun",
+      "Chen, Xiaohui",
+      "Gao, Kaizhou",
+      "Li, Yinghe",
+      "Zhang, Lin"
+    ],
+    "author_details": [
+      {
+        "family": "An",
+        "given": "Youjun"
+      },
+      {
+        "family": "Chen",
+        "given": "Xiaohui"
+      },
+      {
+        "family": "Gao",
+        "given": "Kaizhou"
+      },
+      {
+        "family": "Li",
+        "given": "Yinghe"
+      },
+      {
+        "family": "Zhang",
+        "given": "Lin"
+      }
+    ],
+    "title": "Multiobjective Flexible Job-Shop Rescheduling With New Job Insertion and Machine Preventive Maintenance",
+    "year": 2023,
+    "venue": "IEEE Transactions on Cybernetics",
+    "volume": "53",
+    "issue": "5",
+    "pages": "3101–3113",
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 1,
+    "previous_number_20261026": 2,
+    "reference_before_template_format_20261027": "An, Youjun, Chen, Xiaohui, Gao, Kaizhou, Li, Yinghe, and Zhang, Lin, “Multiobjective Flexible Job-Shop Rescheduling With New Job Insertion and Machine Preventive Maintenance,” IEEE Transactions on Cybernetics, 53(5), 3101–3113 (2023).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Aytug2005",
+    "authors": [
+      "Aytug, Haldun",
+      "Lawley, Mark A.",
+      "McKay, Kenneth",
+      "Mohan, Shantha",
+      "Uzsoy, Reha"
+    ],
+    "year": 2005,
+    "title": "Executing production schedules in the face of uncertainties: A review and some future directions",
+    "venue": "European Journal of Operational Research",
+    "volume": "161",
+    "issue": "1",
+    "pages": "86–110",
+    "doi": "10.1016/j.ejor.2003.08.027",
+    "original_url": "https://cepac.cheme.cmu.edu/pasi2011/library/henning/Executing_production_schedules_in_the_face_of_uncertainties_a_REVIEW_and_some_future_directions.pdf",
+    "local_pdf": "refs/fulltext/Aytug2005.pdf",
+    "reference": "Aytug, H., Lawley, M. A., McKay, K., Mohan, S., & Uzsoy, R. (2005). Executing production schedules in the face of uncertainties: A review and some future directions. European Journal of Operational Research, 161(1), 86–110.",
+    "read_sections": [
+      "CMU保存原刊PDF，p.1原刊p.86與pp.4–6原刊pp.89–91：問題及排程用途",
+      "PDF pp.11–12原刊pp.96–97：Sec.4.3與4.3.1",
+      "PDF pp.15–16原刊pp.100–101：Sec.4.3.4",
+      "PDF pp.20–21原刊pp.105–106：Sec.6.1–6.3；未通讀其餘綜論分支"
+    ],
+    "claims": [
+      "生產排程除了安排加工，也供人員、工具與上下游活動預先協調，因此重排代價不能只以新排程的完工績效描述。",
+      "預測反應式排程須決定何時重排與採取何種修正；每次事件皆重排可能耗費計算並引起非必要變動。",
+      "重排模型可同時納入生產績效和變動代價，透過多目標方式表示取捨；具體重配置成本與系統條件有關。"
+    ],
+    "limitations": [
+      "綜述支持問題界定，不將其引用的原始模擬結果當作本文已重讀或重現的證據。",
+      "其討論涵蓋多種製造環境，不能將概括觀察提升為對所有FJSP成立的效能定理。",
+      "線上2003，正式卷期2005；依原刊書目採2005。"
+    ],
+    "proposed_citation_location": "1.1排程變動與資源協調；2.2介入頻率；2.3穩定性與績效共同量測",
+    "source_group": "classical",
+    "sort_author": "Aytug",
+    "read_record": "refs/expanded/classical-reading.md",
+    "bibliographic_url": "https://doi.org/10.1016/j.ejor.2003.08.027",
+    "number": 2,
+    "author_details": [
+      {
+        "family": "Aytug",
+        "given": "Haldun"
+      },
+      {
+        "family": "Lawley",
+        "given": "Mark A."
+      },
+      {
+        "family": "McKay",
+        "given": "Kenneth"
+      },
+      {
+        "family": "Mohan",
+        "given": "Shantha"
+      },
+      {
+        "family": "Uzsoy",
+        "given": "Reha"
+      }
+    ],
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 2,
+    "previous_number_20261026": 3,
+    "reference_before_template_format_20261027": "Aytug, Haldun, Lawley, Mark A., McKay, Kenneth, Mohan, Shantha, and Uzsoy, Reha, “Executing production schedules in the face of uncertainties: A review and some future directions,” European Journal of Operational Research, 161(1), 86–110 (2005).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Caldeira2020_IBSA",
+    "number": 3,
+    "usage_status": "cited",
+    "year": 2020,
+    "authors": [
+      "Caldeira, Rylan H.",
+      "Gnanavelbabu, A.",
+      "Vaidyanathan, T."
+    ],
+    "title": "An effective backtracking search algorithm for multi-objective flexible job shop scheduling considering new job arrivals and energy consumption",
+    "venue": "Computers & Industrial Engineering",
+    "volume": "149",
+    "issue": "",
+    "pages": "106863",
+    "doi": "10.1016/j.cie.2020.106863",
+    "original_url": "https://www.sciencedirect.com/science/article/pii/S0360835220305593",
+    "reference": "Caldeira, R. H., Gnanavelbabu, A., & Vaidyanathan, T. (2020). An effective backtracking search algorithm for multi-objective flexible job shop scheduling considering new job arrivals and energy consumption. Computers & Industrial Engineering, 149, 106863.",
+    "metadata_record": "qa/section22_events_20261024/Caldeira2020_IBSA_crossref.json",
+    "read_record": "refs/section22-repair-insertion-reading-20261024.md",
+    "read_sections": [
+      "Original publisher abstract, highlights, introduction and method overview; no detailed slack or instability formula inferred."
+    ],
+    "sort_author": "Caldeira",
+    "source_group": "section22_events_20261024",
+    "author_details": [
+      {
+        "family": "Caldeira",
+        "given": "Rylan H."
+      },
+      {
+        "family": "Gnanavelbabu",
+        "given": "A."
+      },
+      {
+        "family": "Vaidyanathan",
+        "given": "T."
+      }
+    ],
+    "bibliographic_check_source": "qa\\section22_events_20261024\\Caldeira2020_IBSA_crossref.json",
+    "previous_number_20261025": 44,
+    "previous_number_20261026": 4,
+    "reference_before_template_format_20261027": "Caldeira, Rylan H., Gnanavelbabu, A., and Vaidyanathan, T., “An effective backtracking search algorithm for multi-objective flexible job shop scheduling considering new job arrivals and energy consumption,” Computers & Industrial Engineering, 149, 106863 (2020).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Didden2024",
+    "number": 4,
+    "authors": [
+      "Didden, Jeroen B.H.C.",
+      "Dang, Quang-Vinh",
+      "Adan, Ivo J.B.F."
+    ],
+    "year": 2024,
+    "title": "Enhancing stability and robustness in online machine shop scheduling: A multi-agent system and negotiation-based approach for handling machine downtime in industry 4.0",
+    "venue": "European Journal of Operational Research",
+    "volume": "316",
+    "issue": "2",
+    "pages": "569–583",
+    "doi": "10.1016/j.ejor.2024.02.006",
+    "reference": "Didden, J. B. H. C., Dang, Q.-V., & Adan, I. J. B. F. (2024). Enhancing stability and robustness in online machine shop scheduling: A multi-agent system and negotiation-based approach for handling machine downtime in industry 4.0. European Journal of Operational Research, 316(2), 569–583.",
+    "local_pdf": "refs/fulltext/Didden2024.pdf",
+    "local_text": "refs/fulltext/Didden2024.txt",
+    "metadata_record": "refs/fulltext/Didden2024_crossref.json",
+    "read_record": "refs/section11-stability-reading-20261023.md",
+    "source_group": "intro_stability_additions_20261023",
+    "sort_author": "Didden",
+    "original_url": "https://research.tue.nl/en/publications/enhancing-stability-and-robustness-in-online-machine-shop-schedul/",
+    "pdf_url": "https://pure.tue.nl/ws/portalfiles/portal/324366787/1-s2.0-S0377221724000973-main.pdf",
+    "read_sections": [
+      "Abstract and introduction: method and stability criterion",
+      "Sections 3.1-3.2 and 4, PDF p.6 / journal p.573: online environment, release mechanism and work-center job swaps",
+      "Section 7.2, PDF pp.11-12 / journal pp.578-579: sensitivity and cases favoring complete rescheduling",
+      "Section 8, PDF p.14 / journal p.581: conclusions",
+      "Visual inspection of PDF pp.6 and 12"
+    ],
+    "claims": [
+      "Negotiation-based partial rescheduling exchanges jobs between machines in the same work center during downtime.",
+      "Stability is evaluated through the number of job switches between machines.",
+      "In some scenarios with more frequent breakdowns, complete rescheduling gives lower mean weighted tardiness than the studied partial repair method."
+    ],
+    "limitations": [
+      "The disturbance is machine downtime, not an arrival-only experiment; do not transfer its numerical results to the present study.",
+      "This is a comparison of specified methods and scenarios, not evidence that partial repair is universally worse.",
+      "Job-switch count is not the same as a combined time, sequence and machine deviation cost.",
+      "The base system also uses continuous rescheduling and a separate release agent; do not describe it as a purely static or non-learning method."
+    ],
+    "author_details": [
+      {
+        "family": "Didden",
+        "given": "Jeroen B.H.C."
+      },
+      {
+        "family": "Dang",
+        "given": "Quang-Vinh"
+      },
+      {
+        "family": "Adan",
+        "given": "Ivo J.B.F."
+      }
+    ],
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\fulltext\\Didden2024_crossref.json",
+    "previous_number_20261025": 26,
+    "previous_number_20261026": 5,
+    "reference_before_template_format_20261027": "Didden, Jeroen B.H.C., Dang, Quang-Vinh, and Adan, Ivo J.B.F., “Enhancing stability and robustness in online machine shop scheduling: A multi-agent system and negotiation-based approach for handling machine downtime in industry 4.0,” European Journal of Operational Research, 316(2), 569–583 (2024).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Dietterich2000",
+    "reference": "Dietterich, T. G. (2000). Hierarchical Reinforcement Learning with the MAXQ Value Function Decomposition. Journal of Artificial Intelligence Research, 13, 227–303.",
+    "doi": "10.1613/jair.639",
+    "source_group": "base",
+    "sort_author": "Dietterich",
+    "read_record": "refs/evidence-map.md",
+    "original_url": "https://aima.eecs.berkeley.edu/~russell/classes/cs294/f05/papers/dietterich-2000.pdf",
+    "number": 5,
+    "authors": [
+      "Dietterich, Thomas G."
+    ],
+    "author_details": [
+      {
+        "family": "Dietterich",
+        "given": "Thomas G."
+      }
+    ],
+    "title": "Hierarchical Reinforcement Learning with the MAXQ Value Function Decomposition",
+    "year": 2000,
+    "venue": "Journal of Artificial Intelligence Research",
+    "volume": "13",
+    "issue": "",
+    "pages": "227–303",
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 5,
+    "previous_number_20261026": 6,
+    "reference_before_template_format_20261027": "Dietterich, Thomas G., “Hierarchical Reinforcement Learning with the MAXQ Value Function Decomposition,” Journal of Artificial Intelligence Research, 13, 227–303 (2000).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Gao2006",
+    "reference": "Gao, J., Gen, M., & Sun, L. (2006). A Hybrid of Genetic Algorithm and Bottleneck Shifting for Flexible Job Shop Scheduling Problem. Proceedings of the 8th annual conference on Genetic and evolutionary computation, 1157–1164.",
+    "doi": "10.1145/1143997.1144181",
+    "source_group": "base",
+    "sort_author": "Gao",
+    "read_record": "refs/evidence-map.md",
+    "original_url": "https://www.cs.york.ac.uk/rts/docs/GECCO_2006/docs/p1157.pdf",
+    "number": 6,
+    "authors": [
+      "Gao, Jie",
+      "Gen, Mitsuo",
+      "Sun, Linyan"
+    ],
+    "author_details": [
+      {
+        "family": "Gao",
+        "given": "Jie"
+      },
+      {
+        "family": "Gen",
+        "given": "Mitsuo"
+      },
+      {
+        "family": "Sun",
+        "given": "Linyan"
+      }
+    ],
+    "title": "A Hybrid of Genetic Algorithm and Bottleneck Shifting for Flexible Job Shop Scheduling Problem",
+    "year": 2006,
+    "venue": "Proceedings of the 8th annual conference on Genetic and evolutionary computation",
+    "volume": "",
+    "issue": "",
+    "pages": "1157–1164",
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 7,
+    "previous_number_20261026": 7,
+    "reference_before_template_format_20261027": "Gao, Jie, Gen, Mitsuo, and Sun, Linyan, “A Hybrid of Genetic Algorithm and Bottleneck Shifting for Flexible Job Shop Scheduling Problem,” Proceedings of the 8th annual conference on Genetic and evolutionary computation, 1157–1164 (2006).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Gao2019_DJaya",
+    "number": 7,
+    "usage_status": "cited",
+    "authors": [
+      "Gao, Kaizhou",
+      "Yang, Fajun",
+      "Zhou, MengChu",
+      "Pan, Quanke",
+      "Suganthan, Ponnuthurai Nagaratnam"
+    ],
+    "year": 2019,
+    "title": "Flexible Job-Shop Rescheduling for New Job Insertion by Using Discrete Jaya Algorithm",
+    "venue": "IEEE Transactions on Cybernetics",
+    "doi": "10.1109/tcyb.2018.2817240",
+    "reference": "Gao, K., Yang, F., Zhou, M., Pan, Q., & Suganthan, P. N. (2019). Flexible Job-Shop Rescheduling for New Job Insertion by Using Discrete Jaya Algorithm. IEEE Transactions on Cybernetics, 49(5), 1944–1955.",
+    "original_url": "https://dr.ntu.edu.sg/server/api/core/bitstreams/83428271-3668-42de-b5f0-fe5bb9190bef/content",
+    "metadata_record": "refs/q1-stability-candidates-20261023/Gao2019_DJaya_crossref.json",
+    "read_record": "refs/literature-sections22-23-reading-20261024.md",
+    "source_group": "literature_revision_20261024",
+    "sort_author": "Gao",
+    "read_sections": [
+      "Original PDF Sections II.B-II.C, abstract and method overview"
+    ],
+    "claims": [
+      "Machine-reassignment percentage is optimized jointly with one production-performance metric in each bi-objective problem."
+    ],
+    "limitations": [
+      "Only the verified claim is used; no universal performance or novelty claim is inferred."
+    ],
+    "volume": "49",
+    "issue": "5",
+    "pages": "1944–1955",
+    "local_pdf": "refs/fulltext/Gao2019_DJaya.pdf",
+    "local_text": "refs/fulltext/Gao2019_DJaya.txt",
+    "author_details": [
+      {
+        "family": "Gao",
+        "given": "Kaizhou"
+      },
+      {
+        "family": "Yang",
+        "given": "Fajun"
+      },
+      {
+        "family": "Zhou",
+        "given": "MengChu"
+      },
+      {
+        "family": "Pan",
+        "given": "Quanke"
+      },
+      {
+        "family": "Suganthan",
+        "given": "Ponnuthurai Nagaratnam"
+      }
+    ],
+    "bibliographic_check_source": "refs\\q1-stability-candidates-20261023\\Gao2019_DJaya_crossref.json",
+    "previous_number_20261025": 31,
+    "previous_number_20261026": 8,
+    "reference_before_template_format_20261027": "Gao, Kaizhou, Yang, Fajun, Zhou, MengChu, Pan, Quanke, and Suganthan, Ponnuthurai Nagaratnam, “Flexible Job-Shop Rescheduling for New Job Insertion by Using Discrete Jaya Algorithm,” IEEE Transactions on Cybernetics, 49(5), 1944–1955 (2019).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Lei2024",
+    "reference": "Lei, K., Guo, P., Wang, Y., Zhang, J., Meng, X., & Qian, L. (2024). Large-Scale Dynamic Scheduling for Flexible Job-Shop With Random Arrivals of New Jobs by Hierarchical Reinforcement Learning. IEEE Transactions on Industrial Informatics, 20(1), 1007–1018.",
+    "doi": "10.1109/tii.2023.3272661",
+    "source_group": "base",
+    "sort_author": "Lei",
+    "read_record": "refs/evidence-map.md",
+    "original_url": "https://www.scribd.com/document/751477259/Large-Scale-Dynamic-Scheduling-for-Flexible-Job-Shop-With-Random-Arrivals-of-New",
+    "number": 8,
+    "authors": [
+      "Lei, Kun",
+      "Guo, Peng",
+      "Wang, Yi",
+      "Zhang, Jian",
+      "Meng, Xiangyin",
+      "Qian, Linmao"
+    ],
+    "author_details": [
+      {
+        "family": "Lei",
+        "given": "Kun"
+      },
+      {
+        "family": "Guo",
+        "given": "Peng"
+      },
+      {
+        "family": "Wang",
+        "given": "Yi"
+      },
+      {
+        "family": "Zhang",
+        "given": "Jian"
+      },
+      {
+        "family": "Meng",
+        "given": "Xiangyin"
+      },
+      {
+        "family": "Qian",
+        "given": "Linmao"
+      }
+    ],
+    "title": "Large-Scale Dynamic Scheduling for Flexible Job-Shop With Random Arrivals of New Jobs by Hierarchical Reinforcement Learning",
+    "year": 2024,
+    "venue": "IEEE Transactions on Industrial Informatics",
+    "volume": "20",
+    "issue": "1",
+    "pages": "1007–1018",
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 8,
+    "previous_number_20261026": 9,
+    "reference_before_template_format_20261027": "Lei, Kun, Guo, Peng, Wang, Yi, Zhang, Jian, Meng, Xiangyin, and Qian, Linmao, “Large-Scale Dynamic Scheduling for Flexible Job-Shop With Random Arrivals of New Jobs by Hierarchical Reinforcement Learning,” IEEE Transactions on Industrial Informatics, 20(1), 1007–1018 (2024).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Ma2021_DPDP",
+    "number": 9,
+    "usage_status": "cited",
+    "year": 2021,
+    "authors": [
+      "Ma, Yi",
+      "Hao, Xiaotian",
+      "Hao, Jianye",
+      "Lu, Jiawen",
+      "Liu, Xing",
+      "Tong, Xialiang",
+      "Yuan, Mingxuan",
+      "Li, Zhigang",
+      "Tang, Jie",
+      "Meng, Zhaopeng"
+    ],
+    "title": "A Hierarchical Reinforcement Learning Based Optimization Framework for Large-scale Dynamic Pickup and Delivery Problems",
+    "venue": "Advances in Neural Information Processing Systems",
+    "volume": "34",
+    "pages": "23609–23620",
+    "reference": "Ma, Y., Hao, X., Hao, J., Lu, J., Liu, X., Tong, X., Yuan, M., Li, Z., Tang, J., & Meng, Z. (2021). A Hierarchical Reinforcement Learning Based Optimization Framework for Large-scale Dynamic Pickup and Delivery Problems. Advances in Neural Information Processing Systems, 34, 23609–23620.",
+    "original_url": "https://papers.nips.cc/paper_files/paper/2021/hash/c6a01432c8138d46ba39957a8250e027-Abstract.html",
+    "pdf_url": "https://proceedings.neurips.cc/paper/2021/file/c6a01432c8138d46ba39957a8250e027-Paper.pdf",
+    "local_pdf": "refs/hrl-reference-chain-20261023/Ma2021_DPDP.pdf",
+    "local_text": "refs/hrl-reference-chain-20261023/Ma2021_DPDP.txt",
+    "read_record": "refs/literature-sections22-23-reading-20261024.md",
+    "source_group": "literature_revision_20261024",
+    "sort_author": "Ma",
+    "read_sections": [
+      "Original NeurIPS PDF Sections 2-3, especially binary release action in Section 3.2.2 and lower-level improvement operators in Section 3.3"
+    ],
+    "claims": [
+      "Upper-level caching/releasing controls the formation of static pickup-and-delivery subproblems; lower-level learned operator selection improves routing."
+    ],
+    "limitations": [
+      "Logistics pickup-and-delivery, not manufacturing FJSP; cited only for the timing-versus-execution decomposition."
+    ],
+    "author_details": [
+      {
+        "family": "Ma",
+        "given": "Yi"
+      },
+      {
+        "family": "Hao",
+        "given": "Xiaotian"
+      },
+      {
+        "family": "Hao",
+        "given": "Jianye"
+      },
+      {
+        "family": "Lu",
+        "given": "Jiawen"
+      },
+      {
+        "family": "Liu",
+        "given": "Xing"
+      },
+      {
+        "family": "Tong",
+        "given": "Xialiang"
+      },
+      {
+        "family": "Yuan",
+        "given": "Mingxuan"
+      },
+      {
+        "family": "Li",
+        "given": "Zhigang"
+      },
+      {
+        "family": "Tang",
+        "given": "Jie"
+      },
+      {
+        "family": "Meng",
+        "given": "Zhaopeng"
+      }
+    ],
+    "issue": "",
+    "bibliographic_check_source": "Existing reference and saved original reading record",
+    "previous_number_20261025": 38,
+    "previous_number_20261026": 11,
+    "reference_before_template_format_20261027": "Ma, Yi, Hao, Xiaotian, Hao, Jianye, Lu, Jiawen, Liu, Xing, Tong, Xialiang, Yuan, Mingxuan, Li, Zhigang, Tang, Jie, and Meng, Zhaopeng, “A Hierarchical Reinforcement Learning Based Optimization Framework for Large-scale Dynamic Pickup and Delivery Problems,” Advances in Neural Information Processing Systems, 34, 23609–23620 (2021).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Ouelhadj2009",
+    "authors": [
+      "Ouelhadj, Djamila",
+      "Petrovic, Sanja"
+    ],
+    "year": 2009,
+    "title": "A survey of dynamic scheduling in manufacturing systems",
+    "venue": "Journal of Scheduling",
+    "volume": "12",
+    "issue": "4",
+    "pages": "417–431",
+    "doi": "10.1007/s10951-008-0090-8",
+    "original_url": "https://www.researchgate.net/publication/220366488_A_Survey_of_Dynamic_Scheduling_in_Manufacturing_Systems",
+    "local_pdf": null,
+    "reference": "Ouelhadj, D., & Petrovic, S. (2009). A survey of dynamic scheduling in manufacturing systems. Journal of Scheduling, 12(4), 417–431.",
+    "read_sections": [
+      "作者上傳原刊全文：Sec.1–3（原刊pp.417–420）",
+      "Sec.4.1修復方法定義",
+      "Sec.6 Conclusion；未通讀Sec.4其餘方法與Sec.5比較"
+    ],
+    "claims": [
+      "該綜述區分資源相關與工單相關動態事件，並整理完全反應式、預測反應式與穩健主動式排程。",
+      "重排程包含何時介入及如何修改兩項決策；更新範圍可由局部修復至完整重建。",
+      "週期、事件及混合政策在反應速度、計算需求與排程連續性之間具有不同取捨。"
+    ],
+    "limitations": [
+      "綜述的分類可直接引用，不能把它轉述的其他研究成果當作已讀那些原文。",
+      "全文由共同作者Sanja Petrovic於2014-06-25上傳；閱讀HTML原文轉錄，未下載PDF。",
+      "2008為線上年，採2009卷期年；其robustness術語較廣，不以此覆蓋本文穩定性／穩健性定義。"
+    ],
+    "proposed_citation_location": "1.1動態環境動機；2.2與Vieira共同界定介入時點和修改範圍",
+    "source_group": "classical",
+    "sort_author": "Ouelhadj",
+    "read_record": "refs/expanded/classical-reading.md",
+    "bibliographic_url": "https://doi.org/10.1007/s10951-008-0090-8",
+    "number": 10,
+    "author_details": [
+      {
+        "family": "Ouelhadj",
+        "given": "Djamila"
+      },
+      {
+        "family": "Petrovic",
+        "given": "Sanja"
+      }
+    ],
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 10,
+    "previous_number_20261026": 13,
+    "reference_before_template_format_20261027": "Ouelhadj, Djamila, and Petrovic, Sanja, “A survey of dynamic scheduling in manufacturing systems,” Journal of Scheduling, 12(4), 417–431 (2009).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Qiao2020_Matchup",
+    "number": 11,
+    "usage_status": "cited",
+    "year": 2020,
+    "authors": [
+      "Qiao, Fei",
+      "Ma, YuMin",
+      "Zhou, MengChu",
+      "Wu, QiDi"
+    ],
+    "title": "A Novel Rescheduling Method for Dynamic Semiconductor Manufacturing Systems",
+    "venue": "IEEE Transactions on Systems, Man, and Cybernetics: Systems",
+    "volume": "50",
+    "issue": "5",
+    "pages": "1679–1689",
+    "doi": "10.1109/TSMC.2017.2782009",
+    "original_url": "https://digitalcommons.njit.edu/fac_pubs/5325/",
+    "reference": "Qiao, F., Ma, Y., Zhou, M., & Wu, Q. (2020). A Novel Rescheduling Method for Dynamic Semiconductor Manufacturing Systems. IEEE Transactions on Systems, Man, and Cybernetics: Systems, 50(5), 1679–1689.",
+    "metadata_record": "qa/section22_events_20261024/Qiao2020_Matchup_crossref.json",
+    "read_record": "refs/section22-repair-insertion-reading-20261024.md",
+    "read_sections": [
+      "Author institution original abstract and formal publication details; full methods not obtained."
+    ],
+    "sort_author": "Qiao",
+    "source_group": "section22_events_20261024",
+    "author_details": [
+      {
+        "family": "Qiao",
+        "given": "Fei"
+      },
+      {
+        "family": "Ma",
+        "given": "YuMin"
+      },
+      {
+        "family": "Zhou",
+        "given": "MengChu"
+      },
+      {
+        "family": "Wu",
+        "given": "QiDi"
+      }
+    ],
+    "bibliographic_check_source": "qa\\section22_events_20261024\\Qiao2020_Matchup_crossref.json",
+    "previous_number_20261025": 42,
+    "previous_number_20261026": 14,
+    "reference_before_template_format_20261027": "Qiao, Fei, Ma, YuMin, Zhou, MengChu, and Wu, QiDi, “A Novel Rescheduling Method for Dynamic Semiconductor Manufacturing Systems,” IEEE Transactions on Systems, Man, and Cybernetics: Systems, 50(5), 1679–1689 (2020).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Schulman2017",
+    "reference": "Schulman, J., Wolski, F., Dhariwal, P., Radford, A., & Klimov, O. (2017). Proximal Policy Optimization Algorithms. arXiv preprint arXiv:1707.06347.",
+    "doi": null,
+    "source_group": "base",
+    "sort_author": "Schulman",
+    "read_record": "refs/evidence-map.md",
+    "original_url": "https://arxiv.org/pdf/1707.06347",
+    "number": 12,
+    "authors": [
+      "Schulman, John",
+      "Wolski, Filip",
+      "Dhariwal, Prafulla",
+      "Radford, Alec",
+      "Klimov, Oleg"
+    ],
+    "author_details": [
+      {
+        "family": "Schulman",
+        "given": "John"
+      },
+      {
+        "family": "Wolski",
+        "given": "Filip"
+      },
+      {
+        "family": "Dhariwal",
+        "given": "Prafulla"
+      },
+      {
+        "family": "Radford",
+        "given": "Alec"
+      },
+      {
+        "family": "Klimov",
+        "given": "Oleg"
+      }
+    ],
+    "title": "Proximal Policy Optimization Algorithms",
+    "year": 2017,
+    "venue": "arXiv preprint arXiv:1707.06347",
+    "volume": "",
+    "issue": "",
+    "pages": "",
+    "usage_status": "cited",
+    "bibliographic_check_source": "Existing reference and saved original reading record",
+    "previous_number_20261025": 14,
+    "previous_number_20261026": 15,
+    "reference_before_template_format_20261027": "Schulman, John, Wolski, Filip, Dhariwal, Prafulla, Radford, Alec, and Klimov, Oleg, “Proximal Policy Optimization Algorithms,” arXiv preprint arXiv:1707.06347 (2017).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "ShenYao2015",
+    "authors": [
+      "Shen, Xiao-Ning",
+      "Yao, Xin"
+    ],
+    "year": 2015,
+    "title": "Mathematical modeling and multi-objective evolutionary algorithms applied to dynamic flexible job shop scheduling problems",
+    "venue": "Information Sciences",
+    "volume": "298",
+    "issue": "",
+    "pages": "198–224",
+    "doi": "10.1016/j.ins.2014.11.036",
+    "original_url": "https://pure-oai.bham.ac.uk/ws/portalfiles/portal/18592638/Shen_Yao_Mathematical_modelling_multi_objective_evolutionary_algorithms_Information_Sciences_2014.pdf",
+    "local_pdf": "refs/fulltext/ShenYao2015.pdf",
+    "reference": "Shen, X.-N., & Yao, X. (2015). Mathematical modeling and multi-objective evolutionary algorithms applied to dynamic flexible job shop scheduling problems. Information Sciences, 298, 198–224.",
+    "read_sections": [
+      "Birmingham作者接受稿46頁，PDF pp.8–15：Sec.3問題、式(1)–(14)、Sec.4.1與4.2總體方法",
+      "PDF pp.19–20：Sec.4.2.3–4.2.4，狀態更新及種群初始化",
+      "PDF pp.22–24：Sec.4.3偏好選解，式(15)–(16)，及5.1部分模擬設定",
+      "PDF pp.38–39：Sec.6結論；未完整閱讀或重現Sec.5所有實驗"
+    ],
+    "claims": [
+      "該研究在動態FJSP同時最佳化makespan、加權遲交、最大機台負荷及穩定性，效率與穩定性共同建模已有前例。",
+      "穩定性式(5)區別開始時間提前、開始時間延後與完成時間延後，且給提前較高懲罰。",
+      "ε-MOEA利用事件相關排程修復、前次排程資訊及啟發式規則建立初始種群，並由多目標候選解選擇執行排程。",
+      "其介入規則使用關鍵事件觸發，另在資源皆閒置且累積一般工單超過門檻時重排；並非每張一般工單到達即重排。"
+    ],
+    "limitations": [
+      "題名與原清單的review不同，採已核實方法論文書目。",
+      "包含機台故障與修復，與本文僅新工單到達的範圍不同。",
+      "其穩定性式不含本文機台改派與工序對反轉計數；其遲交為加權版本，不等同本文TD。",
+      "既有三種修復用於種群初始化，不能誤稱為本文由PPO選擇三種排程修改模式。",
+      "不可再宣稱首次聯合效率與穩定性，或首次延後一般工單處理。"
+    ],
+    "proposed_citation_location": "2.2動態FJSP非學習方法；2.3穩定性目標；2.5與Lei共同限定研究差異",
+    "source_group": "classical",
+    "sort_author": "Shen",
+    "read_record": "refs/expanded/classical-reading.md",
+    "bibliographic_url": "https://doi.org/10.1016/j.ins.2014.11.036",
+    "number": 13,
+    "author_details": [
+      {
+        "family": "Shen",
+        "given": "Xiao-Ning"
+      },
+      {
+        "family": "Yao",
+        "given": "Xin"
+      }
+    ],
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 15,
+    "previous_number_20261026": 16,
+    "reference_before_template_format_20261027": "Shen, Xiao-Ning, and Yao, Xin, “Mathematical modeling and multi-objective evolutionary algorithms applied to dynamic flexible job shop scheduling problems,” Information Sciences, 298, 198–224 (2015).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Song2022",
+    "reference": "Song, W., Chen, X., Li, Q., & Cao, Z. (2023). Flexible Job-Shop Scheduling via Graph Neural Network and Deep Reinforcement Learning. IEEE Transactions on Industrial Informatics, 19(2), 1600–1610.",
+    "doi": "10.1109/tii.2022.3189725",
+    "source_group": "base",
+    "sort_author": "Song",
+    "read_record": "refs/evidence-map.md",
+    "original_url": "https://datadriving.github.io/pdf/2022-TII-songwen.pdf",
+    "number": 14,
+    "authors": [
+      "Song, Wen",
+      "Chen, Xinyang",
+      "Li, Qiqiang",
+      "Cao, Zhiguang"
+    ],
+    "author_details": [
+      {
+        "family": "Song",
+        "given": "Wen"
+      },
+      {
+        "family": "Chen",
+        "given": "Xinyang"
+      },
+      {
+        "family": "Li",
+        "given": "Qiqiang"
+      },
+      {
+        "family": "Cao",
+        "given": "Zhiguang"
+      }
+    ],
+    "title": "Flexible Job-Shop Scheduling via Graph Neural Network and Deep Reinforcement Learning",
+    "year": 2023,
+    "venue": "IEEE Transactions on Industrial Informatics",
+    "volume": "19",
+    "issue": "2",
+    "pages": "1600–1610",
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 17,
+    "previous_number_20261026": 17,
+    "reference_before_template_format_20261027": "Song, Wen, Chen, Xinyang, Li, Qiqiang, and Cao, Zhiguang, “Flexible Job-Shop Scheduling via Graph Neural Network and Deep Reinforcement Learning,” IEEE Transactions on Industrial Informatics, 19(2), 1600–1610 (2023).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Vieira2003",
+    "reference": "Vieira, G. E., Herrmann, J. W., & Lin, E. (2003). Rescheduling Manufacturing Systems: A Framework of Strategies, Policies, and Methods. Journal of Scheduling, 6(1), 39–62.",
+    "doi": "10.1023/a:1022235519958",
+    "source_group": "base",
+    "sort_author": "Vieira",
+    "read_record": "refs/evidence-map.md",
+    "original_url": "https://isr.umd.edu/Labs/CIM/projects/jos-rescheduling.pdf",
+    "number": 15,
+    "authors": [
+      "Vieira, Guilherme E.",
+      "Herrmann, Jeffrey W.",
+      "Lin, Edward"
+    ],
+    "author_details": [
+      {
+        "family": "Vieira",
+        "given": "Guilherme E."
+      },
+      {
+        "family": "Herrmann",
+        "given": "Jeffrey W."
+      },
+      {
+        "family": "Lin",
+        "given": "Edward"
+      }
+    ],
+    "title": "Rescheduling Manufacturing Systems: A Framework of Strategies, Policies, and Methods",
+    "year": 2003,
+    "venue": "Journal of Scheduling",
+    "volume": "6",
+    "issue": "1",
+    "pages": "39–62",
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 21,
+    "previous_number_20261026": 19,
+    "reference_before_template_format_20261027": "Vieira, Guilherme E., Herrmann, Jeffrey W., and Lin, Edward, “Rescheduling Manufacturing Systems: A Framework of Strategies, Policies, and Methods,” Journal of Scheduling, 6(1), 39–62 (2003).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Wang2024",
+    "authors": [
+      "Wang, Runqing",
+      "Wang, Gang",
+      "Sun, Jian",
+      "Deng, Fang",
+      "Chen, Jie"
+    ],
+    "year": 2024,
+    "title": "Flexible Job Shop Scheduling via Dual Attention Network-Based Reinforcement Learning",
+    "venue": "IEEE Transactions on Neural Networks and Learning Systems",
+    "volume": "35",
+    "issue": "3",
+    "pages": "3091–3102",
+    "doi": "10.1109/TNNLS.2023.3306421",
+    "original_url": "https://arxiv.org/pdf/2305.05119",
+    "local_pdf": "refs/fulltext/Wang2024.pdf",
+    "reference": "Wang, R., Wang, G., Sun, J., Deng, F., & Chen, J. (2024). Flexible Job Shop Scheduling via Dual Attention Network-Based Reinforcement Learning. IEEE Transactions on Neural Networks and Learning Systems, 35(3), 3091–3102.",
+    "read_sections": "作者arXiv原文PDF共11頁；已讀p.1與pp.3–7（完整§II–III方法及§IV.A–C開頭）、p.10（§IV.E、完整§V結論、附錄特徵定義大部）。未逐表讀全部效能表，不引用未查表之百分比。正式年2024由Crossref核對。",
+    "claims": [
+      "§II.A，PDF p.3：標準FJSP假設所有工件於Ts=0到達，需同時決定可行機台及開始時間，以最大完工時間最小化為目標。",
+      "§III.A，PDF pp.4–5：選擇當前可開始加工的工序–機台配對；state保留與後續決策相關的工序與機台，並隨排程進展移除已不相關實體。",
+      "§III.B，PDF pp.5–6：DANIEL用工序注意力處理同工件前後序關係，以機台注意力明確表示機台對共同可加工工序的競爭。",
+      "§III.C–D，PDF p.6：actor將工序、機台、全局及配對特徵結合為配對分數，透過PPO訓練；目標是直接建構排程，非高層選擇重排自由度。",
+      "§III.A及§V，PDF pp.5、10：差分makespan下界獎勵在γ=1時與最終makespan一致；新工件插入等動態不確定性在結論列為未來研究。"
+    ],
+    "limitations": [
+      "不能因決策隨生產時間推進而稱其已驗證動態到達；原文明確所有工件同時到達。",
+      "僅makespan與靜態FJSP，未證明tardiness、穩定性、HOLD或四模式Gate的效果。",
+      "表徵中刪除已完成工序的合理性建立在該文目標與問題上；本文若需計算對舊排程的偏離，仍須保留相關基準資料。",
+      "arXiv2023稿與正式2024卷期並存；參考文獻用正式年2024，閱讀頁碼用本地11頁作者稿。"
+    ],
+    "proposed_citation_location": "2.1及2.4：FJSP工序–機台聯合動作，Song2023之後的雙重注意力表示；2.5：區分靜態下層排程與動態模式控制。",
+    "source_group": "learning",
+    "sort_author": "Wang",
+    "read_record": "refs/expanded/learning-reading.md",
+    "bibliographic_url": "https://doi.org/10.1109/TNNLS.2023.3306421",
+    "number": 16,
+    "author_details": [
+      {
+        "family": "Wang",
+        "given": "Runqing"
+      },
+      {
+        "family": "Wang",
+        "given": "Gang"
+      },
+      {
+        "family": "Sun",
+        "given": "Jian"
+      },
+      {
+        "family": "Deng",
+        "given": "Fang"
+      },
+      {
+        "family": "Chen",
+        "given": "Jie"
+      }
+    ],
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 22,
+    "previous_number_20261026": 20,
+    "reference_before_template_format_20261027": "Wang, Runqing, Wang, Gang, Sun, Jian, Deng, Fang, and Chen, Jie, “Flexible Job Shop Scheduling via Dual Attention Network-Based Reinforcement Learning,” IEEE Transactions on Neural Networks and Learning Systems, 35(3), 3091–3102 (2024).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Wang2025_HMDTransport",
+    "number": 17,
+    "usage_status": "cited",
+    "authors": [
+      "Wang, Wenda",
+      "Zhang, Yi",
+      "Wang, Yong",
+      "Pan, Ge",
+      "Feng, Yiping"
+    ],
+    "year": 2025,
+    "title": "Hierarchical multi-agent deep reinforcement learning for dynamic flexible job-shop scheduling with transportation",
+    "venue": "International Journal of Production Research",
+    "pages": "1–28",
+    "publication_status": "Online publication; formal volume and issue not verified",
+    "doi": "10.1080/00207543.2025.2511239",
+    "reference": "Wang, W., Zhang, Y., Wang, Y., Pan, G., & Feng, Y. (2025). Hierarchical multi-agent deep reinforcement learning for dynamic flexible job-shop scheduling with transportation. International Journal of Production Research, advance online publication, 1–28.",
+    "original_url": "https://www.tandfonline.com/doi/full/10.1080/00207543.2025.2511239",
+    "metadata_record": "refs/lei2024-forward-20261023/HMD_Transport_crossref.json",
+    "read_record": "refs/lei2024-forward-reading-20261023.md",
+    "source_group": "intro_hrl_additions_20261023",
+    "sort_author": "Wang",
+    "access_status": "Publisher original abstract and official repository description; full method PDF not read",
+    "read_sections": [
+      "Publisher abstract defining high-level job selection, middle-level machine selection and low-level transport-robot selection"
+    ],
+    "claims": [
+      "A three-level hierarchy coordinates job selection, machine assignment and transport-robot selection."
+    ],
+    "limitations": [
+      "Do not infer job-release decisions, stability objectives or all disruption types from the abstract.",
+      "No unverified formal volume or issue is supplied."
+    ],
+    "author_details": [
+      {
+        "family": "Wang",
+        "given": "Wenda"
+      },
+      {
+        "family": "Zhang",
+        "given": "Yi"
+      },
+      {
+        "family": "Wang",
+        "given": "Yong"
+      },
+      {
+        "family": "Pan",
+        "given": "Ge"
+      },
+      {
+        "family": "Feng",
+        "given": "Yiping"
+      }
+    ],
+    "volume": "",
+    "issue": "",
+    "bibliographic_check_source": "refs\\lei2024-forward-20261023\\HMD_Transport_crossref.json",
+    "previous_number_20261025": 30,
+    "previous_number_20261026": 21,
+    "reference_before_template_format_20261027": "Wang, Wenda, Zhang, Yi, Wang, Yong, Pan, Ge, and Feng, Yiping, “Hierarchical multi-agent deep reinforcement learning for dynamic flexible job-shop scheduling with transportation,” International Journal of Production Research, advance online publication, 1–28 (2025).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Wu2025",
+    "authors": [
+      "Wu, Rui",
+      "Zheng, Jianxin",
+      "Yin, Xiyan"
+    ],
+    "year": 2025,
+    "title": "Dynamic Scheduling for Multi-Objective Flexible Job Shops with Machine Breakdown by Deep Reinforcement Learning",
+    "venue": "Processes",
+    "volume": "13",
+    "issue": "4",
+    "pages": "1246",
+    "doi": "10.3390/pr13041246",
+    "original_url": "https://mdpi-res.com/d_attachment/processes/processes-13-01246/article_deploy/processes-13-01246.pdf",
+    "local_pdf": "refs/fulltext/Breakdown2025.pdf",
+    "reference": "Wu, R., Zheng, J., & Yin, X. (2025). Dynamic Scheduling for Multi-Objective Flexible Job Shops with Machine Breakdown by Deep Reinforcement Learning. Processes, 13(4), 1246.",
+    "read_sections": [
+      "Sec.2.1 / PDF p.4: Problem Description與故障中斷規則",
+      "Sec.2.2 / p.5: Eqs.(1)–(3)，TD及machine offset",
+      "Sec.3 / pp.7–8: IDDQN-II及階層結構",
+      "Sec.3.2–3.4 / pp.10–13: 分離工單／機台動作、稠密及稀疏reward、Pareto權重",
+      "Sec.4.3: 實務案例問題與比較範圍",
+      "Sec.5 / pp.20–21: Conclusions and Future Work"
+    ],
+    "claims": [
+      "針對機台故障重排，以總遲交與相對原排程的換機工序數為雙目標，已有DRL結合穩定性取捨。",
+      "已完成工序不受影響，正常機台加工中工序繼續；故障機台中斷工序須重新加工。",
+      "階層IDDQN-II分離工單規則與機台規則選擇，並以自適應權重產生Pareto解。",
+      "回饋結合中間狀態的稠密訊號與完整排程相對最佳解的稀疏訊號，非本文release checkpoint差分。"
+    ],
+    "limitations": [
+      "故障為動態來源，作者在結論明言未納入急單插入等事件。",
+      "machine offset為相對初始指派的換機計數，與本文逐release累加MC及另計ASD/Flip不同。",
+      "結論首段出現makespan字樣，與Sec.2.2式(1)的TD及主要正文不一致；本稿只依正式問題公式說明TD，不沿用此結論表述。",
+      "不得宣稱本文首次把DRL與穩定性結合。"
+    ],
+    "proposed_citation_location": "1.2研究動機與邊界；2.3穩定性先行研究；2.5模式選擇差異",
+    "dynamic_source": "機台故障；本研究沒有回合中急單插入",
+    "rescheduling_trigger": "機台故障且該機正在加工或仍有待處理工作時",
+    "old_operation_boundary": "完成者固定；正常機台running繼續；故障running中止重做；後續排程可調整",
+    "stability_evaluation": "有machine offset（機台指派改變數）；非本文ASD/Flip/逐release MC累計",
+    "source_group": "dynamic",
+    "sort_author": "Wu",
+    "read_record": "refs/expanded/dynamic-reading.md",
+    "bibliographic_url": "https://doi.org/10.3390/pr13041246",
+    "number": 18,
+    "author_details": [
+      {
+        "family": "Wu",
+        "given": "Rui"
+      },
+      {
+        "family": "Zheng",
+        "given": "Jianxin"
+      },
+      {
+        "family": "Yin",
+        "given": "Xiyan"
+      }
+    ],
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 24,
+    "previous_number_20261026": 22,
+    "reference_before_template_format_20261027": "Wu, Rui, Zheng, Jianxin, and Yin, Xiyan, “Dynamic Scheduling for Multi-Objective Flexible Job Shops with Machine Breakdown by Deep Reinforcement Learning,” Processes, 13(4), 1246 (2025).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Wu2023",
+    "authors": [
+      "Wu, Zufa",
+      "Fan, Hongbo",
+      "Sun, Yimeng",
+      "Peng, Manyu"
+    ],
+    "year": 2023,
+    "title": "Efficient Multi-Objective Optimization on Dynamic Flexible Job Shop Scheduling Using Deep Reinforcement Learning Approach",
+    "venue": "Processes",
+    "volume": "11",
+    "issue": "7",
+    "pages": "2018",
+    "doi": "10.3390/pr11072018",
+    "original_url": "https://mdpi-res.com/d_attachment/processes/processes-11-02018/article_deploy/processes-11-02018.pdf",
+    "local_pdf": "refs/fulltext/Wu2023.pdf",
+    "reference": "Wu, Z., Fan, H., Sun, Y., & Peng, M. (2023). Efficient Multi-Objective Optimization on Dynamic Flexible Job Shop Scheduling Using Deep Reinforcement Learning Approach. Processes, 11(7), 2018.",
+    "read_sections": [
+      "Sec.2 / PDF pp.6–7: Problem Formulation，Eqs.(1)–(6)",
+      "Sec.3.2: Model Architecture",
+      "Sec.3.5 / pp.16–17: Goal Formations and Reward Functions，Table2與Algorithm11",
+      "Sec.4.1 / p.18: Instance Generations",
+      "Sec.5 / pp.24–25: Conclusions and Future Research Potentials"
+    ],
+    "claims": [
+      "處理新工單陸續到達的DFJSP，並以makespan及總遲交為目標。",
+      "高層DDQN在六種目標回饋形式中選擇，下層DDQN再從七種複合派工規則選擇。",
+      "高層輸出的是目標／回饋方向，與本文選擇是否釋放及舊排程可修改範圍不同。",
+      "模型要求加工不可中斷、工序遵循先後及到達時間限制；實驗以隨機到達間隔產生新增工單。"
+    ],
+    "limitations": [
+      "所讀模型未列ASD、順序反轉或換機成本，不能稱其兼顧本文排程穩定性。",
+      "重排點在文中以序列指派t表達；沒有本文決策快照、locked/future範圍或完整DES時鐘的同等操作化細節。",
+      "作者承認有限派工規則集合限制解的品質，不宣稱全域最優。",
+      "與Wu2025不是同一第一作者；完整姓名及引用年份不可混淆。"
+    ],
+    "proposed_citation_location": "2.5 高層選目標與高層選修改模式之區別；2.4多目標回饋",
+    "dynamic_source": "初始工單以外的新工單隨機到達，實驗採Poisson到達／指數間隔",
+    "rescheduling_trigger": "序列派工／重排決策點；不主張已證明與本文arrival-only事件時鐘相同",
+    "old_operation_boundary": "執行中加工不可中斷；既有future換機／改序權限沒有本文式明確分類",
+    "stability_evaluation": "沒有本文擾動分項",
+    "source_group": "dynamic",
+    "sort_author": "Wu",
+    "read_record": "refs/expanded/dynamic-reading.md",
+    "bibliographic_url": "https://doi.org/10.3390/pr11072018",
+    "number": 19,
+    "author_details": [
+      {
+        "family": "Wu",
+        "given": "Zufa"
+      },
+      {
+        "family": "Fan",
+        "given": "Hongbo"
+      },
+      {
+        "family": "Sun",
+        "given": "Yimeng"
+      },
+      {
+        "family": "Peng",
+        "given": "Manyu"
+      }
+    ],
+    "usage_status": "cited",
+    "bibliographic_check_source": "refs\\verified-metadata-25.json",
+    "previous_number_20261025": 23,
+    "previous_number_20261026": 23,
+    "reference_before_template_format_20261027": "Wu, Zufa, Fan, Hongbo, Sun, Yimeng, and Peng, Manyu, “Efficient Multi-Objective Optimization on Dynamic Flexible Job Shop Scheduling Using Deep Reinforcement Learning Approach,” Processes, 11(7), 2018 (2023).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  },
+  {
+    "key": "Zhang2026_HCMADRL",
+    "number": 20,
+    "usage_status": "cited",
+    "authors": [
+      "Zhang, Zi-Qi",
+      "Fang, Ming-Huang",
+      "Qian, Bin",
+      "Hu, Rong",
+      "Chen, Wei"
+    ],
+    "year": 2026,
+    "title": "A hierarchical collaborative multi-agent deep reinforcement learning framework for distributed flexible job shop scheduling problems considering energy efficiency and dynamic disruption in IIoTs",
+    "venue": "Applied Soft Computing",
+    "volume": "186",
+    "pages": "113992",
+    "doi": "10.1016/j.asoc.2025.113992",
+    "reference": "Zhang, Z.-Q., Fang, M.-H., Qian, B., Hu, R., & Chen, W. (2026). A hierarchical collaborative multi-agent deep reinforcement learning framework for distributed flexible job shop scheduling problems considering energy efficiency and dynamic disruption in IIoTs. Applied Soft Computing, 186, 113992.",
+    "original_url": "https://www.sciencedirect.com/science/article/pii/S1568494625013055",
+    "metadata_record": "refs/lei2024-forward-20261023/HCMADRL_crossref.json",
+    "read_record": "refs/lei2024-forward-reading-20261023.md",
+    "source_group": "intro_hrl_additions_20261023",
+    "sort_author": "Zhang",
+    "access_status": "Publisher original abstract, introduction contributions and method overview excerpts; complete PDF not obtained",
+    "read_sections": [
+      "Publisher abstract and contribution statements defining assigning and scheduling agents"
+    ],
+    "claims": [
+      "Hierarchical collaborative agents coordinate dynamic factory assignment and scheduling within factories."
+    ],
+    "limitations": [
+      "Do not infer a binary job-release action or absence of stability consideration from the abstract.",
+      "Formal issue year is 2026; the DOI contains 2025."
+    ],
+    "author_details": [
+      {
+        "family": "Zhang",
+        "given": "Zi-Qi"
+      },
+      {
+        "family": "Fang",
+        "given": "Ming-Huang"
+      },
+      {
+        "family": "Qian",
+        "given": "Bin"
+      },
+      {
+        "family": "Hu",
+        "given": "Rong"
+      },
+      {
+        "family": "Chen",
+        "given": "Wei"
+      }
+    ],
+    "issue": "",
+    "bibliographic_check_source": "refs\\lei2024-forward-20261023\\HCMADRL_crossref.json",
+    "previous_number_20261025": 29,
+    "previous_number_20261026": 25,
+    "reference_before_template_format_20261027": "Zhang, Zi-Qi, Fang, Ming-Huang, Qian, Bin, Hu, Rong, and Chen, Wei, “A hierarchical collaborative multi-agent deep reinforcement learning framework for distributed flexible job shop scheduling problems considering energy efficiency and dynamic disruption in IIoTs,” Applied Soft Computing, 186, 113992 (2026).",
+    "reference_format": "2025 reference template: author initials, year first, numbered order preserved"
+  }
+]

@@ -1,126 +1,119 @@
 # 3 研究方法
 
-本章說明本研究的階層式排程架構，由高層決定待排工單的釋放與排程模式，再由對應的下層策略產生排程。為釐清各決策的適用範圍，先界定工單與工序的狀態、可調整邊界及評估指標，再說明事件流程、策略設計與驗證方式。
+## 3.1 問題定義
 
-## 3.1 問題定義、排程邊界與評估指標
+本研究考慮一般工單與急單隨機到達的動態彈性零工式生產排程問題。新工單先進入緩衝區（Buffer），構成尚未納入排程的待排工單集合 $B_{t}$。已納入排程的工序分為鎖定集合 $L_{t}$ 與未來工序集合 $F_{t}$：前者包含已完成或正在加工的工序，其機台與起訖時間不得變更；後者包含尚未開始加工、可依所選模式調整的工序。新排或重排工序不得早於當前時間 $t$ 開始加工，並須滿足工序前置順序、可行機台及同一機台加工區間不重疊等限制。
 
-本研究考慮一般工單與交期較緊迫的急單隨機到達的動態彈性零工式生產排程問題，並以 d_j 表示工單 j 到達時已知的交期。工單到達後進入緩衝區（Buffer），此時緩衝區內的所有工單均尚未納入排程，構成待排工單集合 B_t。已納入排程的工序則依執行狀態分為兩類：已完成或正在加工的工序構成鎖定集合 L_t，後續排程調整不得變更其加工機台與起訖時間；尚未開始加工、可依所選排程模式調整的工序構成未來工序集合 F_t。釋放 B_t 中的工單時會將其工序納入排程並歸入 F_t。F_t 中的工序開始加工後則轉入 L_t。新納入排程或重新排定的工序，其開工時間不得早於當前時間 t，並須遵守工單內的前置順序與可行機台限制；同一機台上的加工區間不得重疊。
-
-生產績效以最大完工時間與總遲交時間衡量。令 J 為單次模擬中所有工單的集合，C_j 為工單 j 的最終實際完工時間。以模擬起點為時間零點，兩項指標定義為：
+令 $J$ 為單次模擬的所有工單集合，$d_{j}$ 與 $C_{j}$ 分別為工單 $j$ 到達時已知的交期及最終實際完工時間，以模擬起點為時間零點，將最大完工時間與總遲交時間分別記為 $C_{\max}$ 與 $\mathrm{TD}$，並依式（1）與式（2）計算。以 $k$ 表示上層決策事件序號，並以每次調整前的既有排程為比較基準。如圖1所示，$\mathrm{ASD}_{k}$ 為開始加工時間變動的絕對值總和，$\mathrm{MC}_{k}$ 為機台改派工序數，$\mathrm{Flip}_{k}$ 為前後仍在同一機台加工、但相對順序反轉的工序配對數。單次與累積穩定性成本（Stability Cost, SC）分別記為 $\mathrm{SC}_{k}$ 與 $\mathrm{SC}_{\mathrm{sum}}$，依式（3）與式（4）計算。整體加權目標記為 $\mathrm{OBJ}$，依式（5）以穩定性權重 $w_{s}$ 與生產績效權重 $w_{p}$ 加權，兩者皆非負且總和為 1。各項指標與整體目標定義如下：
 
 $$
-C_{\max}=\max_{j\in J}C_j,\qquad \mathrm{TD}=\sum_{j\in J}\max\{0,C_j-d_j\}.
+C_{\max} = \max_{j\in J}C_{j},\tag{1}
 $$
 
-最大完工時間反映全部工單完成所需的時間，總遲交時間則反映工單超過交期的累計程度。兩者均於所有工單完成後計算，包含曾於緩衝區等待的工單，以納入釋放決策對最終績效的影響。
-
-排程穩定性衡量每次排程調整對既有工序的影響。令 q 為將 Buffer 中工單納入排程的決策序號，並以該次調整前 F_t 中工序的原排程為比較基準。ASD_q 為這些工序開始時間變動的絕對值總和，MC_q 為更換加工機台的工序數；Flip_q 為調整前後仍在同一台機台加工、但相對順序反轉的工序配對數。單次穩定性成本（Stability Cost, SC）記為 SC_q，累積成本記為 SC_sum，定義為：
-
 $$
-\mathrm{SC}_q=0.001\mathrm{ASD}_q+0.1\mathrm{Flip}_q+\mathrm{MC}_q,\qquad \mathrm{SC}_{\mathrm{sum}}=\sum_q \mathrm{SC}_q.
+\mathrm{TD} = \sum_{j\in J} \max \{0,C_{j}-d_{j}\}\tag{2}
 $$
 
-各次調整的成本逐次累加，形成模擬期間的累積穩定性成本，用以衡量既有工序在開始時間、加工機台與相對順序上的變動。
-
-本研究以最大完工時間、總遲交時間與累積穩定性成本評估生產績效及排程穩定性，並沿用下列加權目標作為整體評估依據：
+$$
+\mathrm{SC}_{k} = 0.001\mathrm{ASD}_{k}+ 0.1\mathrm{Flip}_{k} + 2\mathrm{MC}_{k},\tag{3}
+$$
 
 $$
-\mathrm{OBJ}=0.5C_{\max}+0.5\mathrm{TD}+\mathrm{SC}_{\mathrm{sum}}.
+\mathrm{SC}_{\mathrm{sum}} = \sum_{k} \mathrm{SC}_{k}\tag{4}
 $$
+
+$$
+\mathrm{OBJ} = w_{s}\mathrm{SC}_{\mathrm{sum}} + w_{p}\left(0.5C_{\max} + 0.5\mathrm{TD}\right)\tag{5}
+$$
+
+![圖1. 工序集合與排程穩定性指標示意圖](assets/figure1-vertical-compact-20261027.png)
+
+圖1. 工序集合與排程穩定性指標示意圖
 
 ## 3.2 整體研究架構與事件流程
 
-每個工單到達事件觸發一次高層決策，且同一事件可包含一筆或多筆新工單。事件觸發時，系統以新工單加入後的 $B_t$、現行排程對應的 $L_t$ 與 $F_t$，以及機台占用情形與交期資訊，形成決策狀態。高層策略以動作遮罩排除不可用的排程模式；例如 Buffer 中沒有符合受限插入條件的工單時，該動作不可選。高層策略選擇暫緩釋放（HOLD）、完整重排（PPO_RESCHEDULE）、尾端追加（PPO_APPEND）或受限插入（GREEDY_INSERTION）。HOLD 使工單留在 Buffer，既有排程持續執行；選擇釋放時，系統依所選模式的固定規則納入 Buffer 工單，未選取者仍留在 Buffer。
+本研究透過離散事件模擬追蹤新工單到達與生產狀態。本研究採用事件驅動的階層式強化學習排程架構，如圖2所示。新工單到達時，系統更新緩衝區與既有排程的執行狀態，並將相關資訊整合為狀態向量 $\mathbf{s}_{k}$，觸發第 $k$ 次上層決策。上層代理人依其策略選擇工單釋放時機與排程調整模式，下層則負責執行對應的排程作業。
 
-釋放時，系統根據當前排程快照，將本次納入的工單與可調整工序轉換為靜態排程子問題，並依所選模式設定既有工序的固定範圍。下層策略求得可行排程後，將結果併回現行排程；環境再依更新後的排程執行，直到下一到達事件重新形成決策狀態。到達期間結束時，若仍有待排工單，則以安全尾端追加將剩餘 Buffer 納入排程，再持續模擬至所有工單完成。
+下層依上層所選動作執行對應策略：暫緩釋放時，待排工單留在緩衝區，既有排程持續執行；完整重排時，透過強化學習重新安排未來工序與本次納入工單的工序；受限插入時，則採用貪婪插入演算法，在保留既有工序機台與相對順序的條件下，將選取的待排工單插入現行排程。系統依決策後的排程結果計算獎勵 $r_{k}$，回饋上層代理人，並持續執行至下一到達事件，形成狀態觀察、上層決策、排程更新與獎勵回饋的事件循環。到達期間結束後，系統完成剩餘工單的排程與加工，直至所有工單完成。
+
+![圖2. 事件驅動階層式強化學習排程架構圖](assets/figure2-reward-tight-20261027.png)
+
+圖2. 事件驅動階層式強化學習排程架構圖
 
 ## 3.3 上層策略
 
-上層策略採用近端策略最佳化（PPO）[14]，根據 Buffer 工單的數量與交期壓力、在製工單（WIP）的剩餘工作量與預期遲交情形、機台負載與可用時間，以及近期到達間隔與釋放紀錄，判斷是否釋放工單及選擇排程模式。
+上層代理人（Upper-level Agent）採用近端策略最佳化（Proximal Policy Optimization, PPO）[12]，其決策流程如圖2所示。令 $\mathbf{s}_{k}$ 為第 $k$ 次上層決策事件的狀態向量，由34項特徵組成。其中，緩衝區資訊（Buffer info）涵蓋待排工單集合 $B_{t}$ 的數量、寬裕時間分布、遲交風險與預估加工需求。現行排程資訊（Schedule info）則包含未來工序集合 $F_{t}$ 及其所屬工單尚未開始加工的工作量、寬裕時間、已過交期比例與預估遲交情形，以及各機台距離排程尾端的時間、負載差異與閒置情形。此外，狀態特徵亦包含工單到達間隔、到達頻率、每次到達的平均工單數，以及到達時寬裕時間的平均值與標準差。
 
-沿用第 3.1 節的納入排程序號 $q$，令 $D_q$ 為第 $q$ 次調整後的總遲交量估計：已完成工單使用實際完工時間，已排程但未完工工單使用預測完工時間，仍在 Buffer 的工單暫不計入。以 $D_0$ 表示初始排程的對應值，相鄰檢查點的遲交獎勵為：
+上層代理人以 $\mathbf{s}_{k}$ 為輸入，從動作集合 $\mathcal{A}=\left\{a_{0},a_{1},a_{2}\right\}$ 中選擇 $a_k$，各動作分別對應一種下層策略。其中，$a_{0}$ 為暫緩釋放策略，待排工單留在緩衝區，既有排程持續執行；$a_{1}$ 為完整重排策略，重新安排未來工序與本次納入工單的工序；$a_{2}$ 為受限插入策略，在保留既有工序機台與相對順序的條件下，將選取的待排工單插入既有排程。
 
-$$
-r_{\mathrm{td},q}=-\lambda_{\mathrm{td}}(D_q-D_{q-1})/\tau.
-$$
+動作執行後，系統依排程結果計算獎勵 $r_k$ 並回饋上層代理人。各獎勵分項先以未加權形式定義。令 $\mathrm{TD}_k$ 與 $C_{\max,k}$ 分別為第 $k$ 次上層決策後，依現行排程計算的總遲交時間與最大完工時間。初始排程的對應值記為 $\mathrm{TD}_0$ 與 $C_{\max,0}$。兩項獎勵依相鄰上層決策事件後的現行排程指標差分計算，分別定義於式（6）與式（7）。
 
-其中，$\tau$ 為固定時間尺度，$\lambda_{\mathrm{td}}$ 為遲交獎勵權重。另令 $\mathrm{MK}_q$ 為第 $q$ 次調整後依現行排程估計的最大完工時間，$\mathrm{MK}_0$ 為初始排程的對應值；回合終端使用所有工單的最終實際最大完工時間。其獎勵以相鄰檢查點的變化計算，權重為 $\lambda_{\mathrm{mk}}$：
+排程穩定性獎勵則採用式（3）定義的單次穩定性成本 $\mathrm{SC}_{k}$，衡量該次排程調整對既有工序的影響，依式（8）計算。總獎勵 $r_{k}$ 依式（9）將三項獎勵加權相加，其中 $\lambda_{\mathrm{TD}}$、$\lambda_{C_{\max}}$ 與 $\lambda_{\mathrm{SC}}$ 分別為總遲交時間、最大完工時間及排程穩定性的獎勵權重。各項計算式如下：
 
 $$
-r_{\mathrm{mk},q}=-\lambda_{\mathrm{mk}}(\mathrm{MK}_q-\mathrm{MK}_{q-1})/\tau.
+r_{\mathrm{TD},k}=-\left(\mathrm{TD}_k-\mathrm{TD}_{k-1}\right).\tag{6}
 $$
 
-穩定性獎勵使用第 3.1 節的單次成本 $\mathrm{SC}_q$，其權重為 $\lambda_{\mathrm{stab}}$：
-
 $$
-r_{\mathrm{stab},q}=-\lambda_{\mathrm{stab}}\mathrm{SC}_q.
+r_{C_{\max},k}=-\left(C_{\max,k}-C_{\max,k-1}\right).\tag{7}
 $$
 
-另以 $k$ 編號每次上層決策事件，$t_k$ 為事件時間，$B_k^+$ 為動作後仍在 Buffer 的工單集合。令 $\mathrm{slack}_j(t)$ 表示工單 $j$ 的交期扣除時間 $t$ 與估計剩餘工時後的寬裕時間。Buffer 等待壓力按事件計算，$\lambda_{\mathrm{buf}}$ 為其權重：
-
 $$
-r_{\mathrm{buf},k}=-\lambda_{\mathrm{buf}}\sum_{j\in B_k^+}\max\{0,-\mathrm{slack}_j(t_k)\}/\tau.
+r_{\mathrm{SC},k}=-\mathrm{SC}_{k}.\tag{8}
 $$
 
-一般事件中，若納入排程並形成第 $q$ 個檢查點，該事件 $k$ 記入 $r_{\mathrm{td},q}$、$r_{\mathrm{mk},q}$ 與 $r_{\mathrm{stab},q}$；選擇 HOLD 時不建立檢查點，這三項獎勵為零，下次納入排程時再與前一檢查點比較。回合終端若仍有 Buffer，安全尾端追加所形成檢查點的遲交、最大完工時間與穩定性獎勵歸入最後一次上層決策。每次上層決策的總獎勵為 $r_k=r_{\mathrm{td},k}+r_{\mathrm{mk},k}+r_{\mathrm{stab},k}+r_{\mathrm{buf},k}$。此獎勵另含 Buffer 等待壓力，且各項回饋的計算時點與權重不同於第 3.1 節的最終評估目標。兩個學習型下層策略完成預訓練並固定參數後，上層 PPO 的訓練流程如演算法 1 所示。
-
-**Algorithm 1. Upper-Level PPO Training Procedure**
-
-```text
-Input: Training scenarios; pretrained, frozen policies for full rescheduling
-       and tail appending; rule-based constrained insertion method
-Output: Trained upper-level policy πθ
-Initialize policy πθ and value network Vφ
-for each PPO update do
-    Clear the trajectory buffer
-    for each training episode do
-        Reset the environment and obtain the initial observation
-        for each job-arrival event k do
-            Obtain observation s_k and valid-action mask m_k
-            Sample action a_k from the masked policy πθ
-            if a_k is a release action then
-                Construct a static scheduling subproblem from the current
-                snapshot under the selected mode
-                Solve it with the corresponding lower-level method and
-                merge the solution into the dynamic schedule
-            else
-                Keep the current schedule and leave pending jobs in Buffer
-            end if
-            if the arrival horizon ends and Buffer is nonempty then
-                Append the remaining jobs safely to the schedule
-            end if
-            Compute the TD, MK, stability, and Buffer components of r_k
-            Advance the simulation to the next event
-            Store the observation, mask, action, log probability, value
-            estimate, reward, and terminal flag
-        end for
-    end for
-    Compute advantages and returns using generalized advantage estimation (GAE)
-    Update πθ and Vφ over multiple minibatch epochs using the PPO clipped
-    objective, value loss, and entropy bonus
-end for
-```
+$$
+\begin{aligned}
+r_{k}= & \lambda_{\mathrm{TD}}r_{\mathrm{TD},k}+\lambda_{C_{\max}}r_{C_{\max},k} \\
+ & +\lambda_{\mathrm{SC}}r_{\mathrm{SC},k}.
+\end{aligned}\tag{9}
+$$
 
 ## 3.4 下層策略
 
-完整重排以 F_t 與本次納入排程的 Buffer 工單為輸入，保留 L_t，重新安排可調整工序的機台與順序。完整重排與尾端追加兩個學習型策略均採用 PPO，主要參考 Wang 等人[22]的狀態、動作與獎勵設計，以工序—機台配對作為動作；為處理交期需求，另加入交期與遲交相關資訊，並以多層感知器（MLP）取代原架構中的圖神經網路。排程建構時透過遮罩排除不可行機台、前置工序尚未排定及策略不允許修改的工序，再依當前時間、前置工序完成時間與機台占用情形安排工序。
+下層策略包含暫緩釋放、完整重排與受限插入，依上層所選動作執行。暫緩釋放時，待排工單留在緩衝區，既有排程持續執行。完整重排透過 PPO 重新安排未來工序與新納入工單的工序，允許調整既有工序的機台、順序與開始加工時間。受限插入則透過位置評估安排新工序，保留既有工序的機台與相對順序。
 
-尾端追加固定所有舊工序的機台、相對順序與開始時間，新工序只能接在所選機台既有尾端之後。追加過程逐步更新機台尾端及工單前置完成時間，故同一機台的新工作不會越過舊工作。受限插入則固定舊工序的機台與相對順序，允許新工序插入其間，使尚未開始的舊工序延後；解碼以舊開始時間作為下界，避免將舊工序提前。兩者對原排程的承諾程度因而不同。
+圖3示意受限插入對既有排程的影響。新工序 $J_{5}O_{1}$ 插入機台 $M_{1}$ 上的 $J_{1}O_{1}$ 與 $J_{2}O_{1}$ 之間，使 $J_{2}O_{1}$ 延後；其後續工序 $J_{2}O_{2}$ 須等待前一道工序完成，亦隨之延後。由於既有工序的機台與相對順序保持不變，既有排程的變動僅反映於開始加工時間偏移，不會產生機台改派或工序順序翻轉。相較於完整重排，受限插入限制了可變動的範圍，較能維持既有排程安排的延續性。
 
-| 下層策略         | 舊工序機台／順序 | 舊工序開始時間 | 新工序位置         |
-| ---------------- | ---------------- | -------------- | ------------------ |
-| PPO_RESCHEDULE   | 可更動／可更動   | 不早於當前時間 | 與未來工序共同安排 |
-| PPO_APPEND       | 固定／固定       | 固定           | 嚴格接於機台尾端   |
-| GREEDY_INSERTION | 固定／固定       | 可延後         | 合法機台佇列位置   |
+![圖3. 受限插入前後之排程調整示意](assets/figure3-word-20261024.png)
 
-因此，尾端追加不會改變既有工序的開始時間、機台或相對順序；受限插入可能延後既有工序，但不應造成機台改派或相對順序反轉。這些性質作為下層策略的穩定性檢查條件。
+圖3. 受限插入前後之排程調整示意
 
-插入策略分別依最早交期與最小寬裕時間排列新工單，同值時依交期及工單編號判定；工單內依工序先後搜尋可行機台及插入位置。候選以工單前置邊與機台順序邊建立有向圖，具有循環或要求移動鎖定工序者直接捨棄，其餘以拓樸順序解碼最早可行開始時間。評分時，尚未插入的新工序先以安全追加補成完整排程，再計算 $0.5C_{\max}+0.5\mathrm{TD}$；每一步保留最低評分位置，平手依機台編號及位置索引決定。兩種工單順序的完整解再以相同準則擇優，穩定性係數不加入此內部評分。此搜尋僅改變新工序位置，故舊工序不換機亦不反轉順序。
+受限插入以最早的機台完成時間計算待排工單的寬裕時間，依寬裕時間由小到大選取小於零的工單，每次最多納入五張，若無符合條件的工單，則透過動作遮罩排除受限插入，未選取的工單仍留在緩衝區。對所選工單，系統依工序前置順序評估插入位置，選取預估最大完工時間 $\widehat{C}_{\max}$ 與預估總遲交時間 $\widehat{\mathrm{TD}}$ 加總最小的安排，再進行局部改善，流程如演算法1所示。
 
-完整重排與尾端追加分別以快照子問題預訓練，訓練回合以產出完整可行排程為終點，非終端步的獎勵為零，終端獎勵為 $-(0.5C_{\max}+0.5\mathrm{TD})/\tau$。兩種策略分開訓練，以維持各自動作定義的一致性；受限插入採固定搜尋規則，不參與策略訓練。網路與訓練設定由驗證資料決定，測試期間保持固定。
+**Algorithm 1. Constrained Greedy Insertion**
 
-若下層策略超出共同運算預算、未完成排程或違反可行性限制，則回復至決策前狀態，依交期及工單編號排序 Buffer 工單，逐工序安排至可行機台中最早完成的尾端位置；若候選位置同分，取機台編號較小者。此備援程序在每道工序至少有一台可行機台且加工時間有限時可產生可行排程，並記錄原選策略、實際執行策略與失敗原因。
+```text
+Input: Current schedule and buffer B_t
+ 1  Compute slack for each job in B_t using the earliest completion time among machine schedules
+ 2  Select up to 5 eligible jobs with slack < 0, in ascending order of slack
+ 3  Sort selected jobs by d_j and job ID
+ 4  for each selected job j do
+ 5      for each O_{j,i} in precedence order do
+ 6          Evaluate feasible insertions and propagate delays
+ 7          Estimate TD_hat for unfinished jobs using shortest remaining work
+ 8          Apply the insertion minimizing C_max_hat+TD_hat
+ 9      end for
+10  end for
+11  for up to 50 rounds do
+12      Sample up to 50 relocation candidates
+13      Apply the best feasible relocation only if C_max_hat+TD_hat decreases
+14  end for
+15  Return updated schedule
+```
 
-方法驗證使用相同的初始排程、工單到達序列、交期及配對亂數種子，涵蓋一般、急單與群聚到達情境。比較對象包括固定間隔納入排程、僅於終端納入 Buffer 工單、到達時固定採用單一排程策略，以及固定下層策略搭配二元暫緩／納入決策，藉此檢視釋放時機與排程模式選擇的作用；另透過移除穩定性獎勵、調整遲交獎勵時點及刪減狀態特徵進行消融分析。
+完整重排的下層代理人採用 PPO，其排程決策架構參考 Wang 等人[16]。該研究以最小化最大完工時間為目標，本研究則在其決策架構的基礎上納入總遲交時間，並配合此目標調整狀態特徵與獎勵設計。
 
-訓練、驗證與測試使用不同的到達序列；各方法以多個訓練種子訓練，並共用測試序列。除最大完工時間、總遲交時間、加權目標與穩定性分項外，亦記錄 Buffer 等待、動作比例、可行率、備援率及運算時間。比較採配對差值與信賴區間，並檢查獎勵權重、事件密度與運算預算的敏感度；跨方法計算成本則分列下層預訓練、高層訓練與測試推論時間[16]。若比較需逐實例訓練的方法，該訓練時間亦納入相應實例的運算成本，避免與預訓練後直接推論混為一談[19]。每次排程決策採相同運算上限，並另報整回合累計運算量。
+令 $s_{\ell}$ 為下層第 $\ell$ 步排程建構的狀態。原研究以工序、機台及工序—機台配對三類特徵描述加工時間、剩餘工作量、等待時間與機台可用情形。本研究在此基礎上，於工序特徵中加入距交期的剩餘時間、寬裕時間、已過交期情形、目前已排定工序的遲交程度，以及寬裕時間的排序與相對差距。機台特徵補充可安排候選工單中負寬裕時間的比例，以及整體寬裕時間的平均值與標準差。配對特徵則加入候選工序完成後超過所屬工單交期的時間，使下層代理人能辨識工單急迫程度及不同配對的遲交風險。
+
+動作 $a_{\ell}$ 表示將工單 $j$ 的第 $i$ 道工序 $O_{j,i}$ 指派至機台 $M_{m}$，沿用原研究的工序—機台配對方式。
+
+獎勵 $r_{\ell}$ 於每道工序排定後計算，在原有的最大完工時間預估值變化獎勵中，加入所選工單的預估遲交增量懲罰，以兼顧最大完工時間與總遲交時間。
+
+網路架構方面，本研究以多層感知器（Multilayer Perceptron, MLP）取代 Wang 等人[16]用於擷取工序與機台關係的雙重注意力圖神經網路（Graph Neural Network, GNN），分別編碼工序與機台特徵，再將編碼表示與工序—機台配對特徵串接，作為後續決策網路的輸入。
+
+下層 PPO 以隨機產生的靜態 FJSP 案例預訓練，其狀態、動作與獎勵的互動關係如圖4所示。訓練期間以固定驗證集評估策略，並依最大完工時間與總遲交時間的等權加總選取模型。完成預訓練後固定模型參數，供上層代理人訓練及完整重排時使用。
+
+![圖4. 下層 PPO 訓練架構](assets/figure4-tight-20261024.png)
+
+圖4. 下層 PPO 訓練架構

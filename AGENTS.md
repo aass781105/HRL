@@ -166,3 +166,27 @@ Use Astra or Sol where judgment and difficult reasoning matter.
 Use Luna workers where the problem has already been made concrete.
 When Luna or Terra itself is the primary model, behave like normal daily Codex
 unless the user explicitly requests delegation.
+
+## 10. Word document editing
+
+Before editing a Word document under `CIIE`, read and follow
+[`CIIE/WORD_EDITING_RULES.md`](CIIE/WORD_EDITING_RULES.md).
+For small edits, use the user-approved local verification workflow in that file.
+Keep verification proportional to the requested change, enforce its 30-second
+no-progress limit, and clean up only helpers started for the current task.
+
+## 11. CIIE manuscript writing
+
+Before drafting or revising CIIE manuscript prose in Markdown or Word, read and
+follow [`CIIE/WRITING_RULES.md`](CIIE/WRITING_RULES.md).
+Establish the narrative flow before drafting and preserve it during local edits.
+Use the latest user-supplied draft as the revision baseline. Preserve unaffected
+wording and paragraph order, and limit edits to the requested scope. Before each
+edit, check it against the user's request, narrative flow, and retained decisions.
+Before inserting, replacing, or moving each sentence, check its purpose,
+semantic duplication, section placement, narrative order, logical relationships,
+citation support, and appropriate level of detail. Revise or omit sentences that
+do not pass; do not defer this check until after writing or user review.
+Read back the edited file before
+reporting completion. Apply this alongside the Word editing rules when editing
+Word documents.

@@ -280,23 +280,26 @@ class GlobalTimelineOrchestrator:
 
     def tail_slack_reference_time(self, t_now: Optional[float] = None) -> float:
         """Return the earliest machine-free time used for tail-slack estimates."""
+        from model.hl_gate_state import earliest_machine_free_time
+
         reference_now = self.t if t_now is None else float(t_now)
-        machine_free = np.asarray(self.machine_free_time, dtype=float).reshape(-1)
-        finite = machine_free[np.isfinite(machine_free)]
-        if not finite.size:
-            return reference_now
-        return max(reference_now, float(np.min(finite)))
+        return earliest_machine_free_time(self.machine_free_time, reference_now)
+
+    def get_buffer_tail_slack_stats(self, t_now: Optional[float] = None) -> Dict:
+        from model.hl_gate_state import compute_buffer_tail_slack_stats
+
+        now = self.t if t_now is None else float(t_now)
+        return compute_buffer_tail_slack_stats(self.buffer, self.machine_free_time, now)
 
     def greedy_buffer_candidates(self, t_now: Optional[float] = None):
-        """Select the smallest ordinary-slack jobs, regardless of sign.
+        """Select up to five strictly negative earliest-tail-slack buffer jobs.
 
-        Ties retain buffer order. The configured release limit is unchanged.
-        Old selector names remain supported for explicit historical replays;
-        min_tail_slack is an alias because a common time shift preserves rank.
+        Ties retain buffer order. Explicit old selectors remain available for
+        historical solver comparisons, not the current training configuration.
         """
         from model.hl_gate_state import compute_buffer_slack_stats
 
-        selection = getattr(configs, "greedy_buffer_selection", "min_slack")
+        selection = getattr(configs, "greedy_buffer_selection", "negative_tail_slack")
         if selection not in {"min_slack", "negative_tail_slack", "min_tail_slack"}:
             raise ValueError(f"Unknown greedy_buffer_selection: {selection}")
         limit = getattr(configs, "greedy_max_orders_per_release", GREEDY_MAX_ORDERS_PER_RELEASE)
@@ -324,7 +327,7 @@ class GlobalTimelineOrchestrator:
         ][:limit]
 
     def get_candidate_op1_slack(self, t_now: Optional[float] = None) -> float:
-        """Ordinary-slack candidate's margin after a read-only OP1 probe."""
+        """Historical diagnostic probe only; never used by policy observations."""
         from greedy_insertion import greedy_op1_start
         from model.hl_gate_state import compute_buffer_slack_stats
 
