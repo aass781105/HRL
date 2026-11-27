@@ -527,7 +527,8 @@ def _greedy_relocation_search(
 def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
                         score_mode="objective", job_order="due",
                         relocation_candidates=0, relocation_passes=0, relocation_seed=0,
-                        relocation_continue_on_stagnation=False, probe_first_operation=False):
+                        relocation_continue_on_stagnation=False, probe_first_operation=False,
+                        reinsert_job_id=None):
     """Insert all ``new_jobs`` and return the complete schedule as row dicts.
 
     Existing rows are copied.  Rows with ``start < t_now`` are locked exactly;
@@ -565,7 +566,14 @@ def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
     eligible_by_key: dict[tuple[int, int], tuple[int, ...]] = {}
     duration_by_key: dict[tuple[int, int], tuple[float, ...]] = {}
     min_duration_by_key: dict[tuple[int, int], float] = {}
+    reinsert_keys = set()
+    if reinsert_job_id is not None:
+        reinsert_keys = {
+            key for key, row in old_by_key.items()
+            if key[0] == reinsert_job_id and float(row["start"]) >= t_now
+        }
     old_keys = set(old_by_key)
+    old_keys.difference_update(reinsert_keys)
     for job in jobs.values():
         jid = int(getattr(job, "job_id"))
         specs = _operations(job)
@@ -582,13 +590,13 @@ def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
             )
             row = old_by_key.get(key)
             is_old = key in old_keys
-            due = _number(row.get("due") if row else None,
-                          _job_value(job, ("due", "due_date", "deadline"), inf))
+            due = _job_value(job, ("due_date", "due", "deadline"),
+                             _number(row.get("due") if row else None, inf))
             arrival = max(_job_value(job, ("t_arrive", "arrival", "arrival_time", "release_time"), 0.0),
                           _number(_meta(job).get("ready_at"), 0.0))
             if not isfinite(arrival):
                 raise ValueError("arrival time must be finite")
-            if row:
+            if is_old:
                 machine = int(row["machine"])
                 begin = _number(row.get("start"), 0.0)
                 finish = _number(row.get("end"), begin + _number(row.get("duration"), 0.0))
@@ -602,14 +610,14 @@ def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
                                 machine, begin, finish, row)
             else:
                 ops[key] = _Op(key, jid, int(key[1]), spec, due,
-                                max(t_now, arrival), False)
+                                max(t_now, arrival), False, template=row or {})
             sequence.append(key)
         job_sequences[jid] = sequence
 
     expected_old = set(key for jid in old_ids for key in job_sequences[jid])
-    if expected_old != old_keys:
-        missing = sorted(expected_old - old_keys)
-        extra = sorted(old_keys - expected_old)
+    if expected_old != old_by_key.keys():
+        missing = sorted(expected_old - old_by_key.keys())
+        extra = sorted(old_by_key.keys() - expected_old)
         raise ValueError(f"old schedule/job mismatch: missing={missing}, extra={extra}")
 
     job_prev: dict[tuple[int, int], tuple[int, int] | None] = {}
@@ -629,6 +637,8 @@ def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
                                                float(item["end"]),
                                                int(item["job"]), int(item["op"]))):
         key = _row_key(row)
+        if key in reinsert_keys:
+            continue
         machine = int(row["machine"])
         if key not in ops:
             raise ValueError(f"row {key} is not represented by old_jobs")
@@ -653,7 +663,7 @@ def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
         return (due, jid)
 
     new_ids = sorted(
-        (int(getattr(job, "job_id")) for job in new_jobs),
+        new_ids_input + ([reinsert_job_id] if reinsert_keys else []),
         key=new_job_key,
     )
     base_evaluation, reason = _evaluate(
@@ -673,6 +683,8 @@ def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
 
     for jid in new_ids:
         for key in job_sequences[jid]:
+            if key in active:
+                continue
             candidates = []
             previous = job_prev[key]
             queue_positions = [
@@ -777,6 +789,8 @@ def _greedy_insert_core(old_rows, old_jobs, new_jobs, t_now, n_machines, *,
                        machine=evaluation["machine"][key],
                        start=evaluation["start"][key], end=evaluation["end"][key])
             row["duration"] = row["end"] - row["start"]
+            if key in reinsert_keys:
+                row["due"] = op.due
             if not op.old:
                 row.setdefault("due", op.due)
                 row.setdefault("phase", "new")
@@ -810,10 +824,37 @@ def _schedule_metrics(rows, jobs):
         jid = int(getattr(job, "job_id"))
         if jid not in completion:
             continue
-        due = _job_value(job, ("due", "due_date", "deadline"), inf)
+        due = _job_value(job, ("due_date", "due", "deadline"), inf)
         td += max(0.0, completion[jid] - due)
     mk = max((float(row["end"]) for row in rows), default=0.0)
     return td, mk
+
+
+def greedy_repair_due_date_job(before, base, jobs, jid, t_now, n_machines, objective_weights):
+    """Reinsert one changed job's unstarted suffix if the release OBJ improves."""
+    from stability_metrics import compute_dynamic_stability_counts
+
+    candidate = _greedy_insert_core(
+        base, jobs, (), t_now, n_machines,
+        reinsert_job_id=jid,
+    )
+    # Improvements caused only by retiming other jobs do not clear this job's tag.
+    base_target = {_row_key(row): (row["machine"], row["start"], row["end"])
+                   for row in base if int(row["job"]) == jid}
+    if not any(base_target[_row_key(row)] != (row["machine"], row["start"], row["end"])
+               for row in candidate if int(row["job"]) == jid):
+        return base, False
+
+    def score(rows):
+        td, mk = _schedule_metrics(rows, jobs)
+        counts = compute_dynamic_stability_counts(before, rows, t_now)
+        costs = (mk, td, counts["abs_start_time_deviation"],
+                 counts["pair_flip_count"], counts["machine_change_count"])
+        return sum(weight * cost for weight, cost in zip(objective_weights, costs))
+
+    if score(candidate) < score(base) - 1e-8:
+        return candidate, True
+    return base, False
 
 
 def _repair_tardiest_job(

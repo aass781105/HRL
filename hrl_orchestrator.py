@@ -297,14 +297,21 @@ class GlobalTimelineOrchestrator:
         Ties retain buffer order. Explicit old selectors remain available for
         historical solver comparisons, not the current training configuration.
         """
+        return self._greedy_ranked_buffer_candidates(t_now)[:self._greedy_release_limit()]
+
+    @staticmethod
+    def _greedy_release_limit():
+        limit = getattr(configs, "greedy_max_orders_per_release", GREEDY_MAX_ORDERS_PER_RELEASE)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= GREEDY_MAX_ORDERS_PER_RELEASE:
+            raise ValueError("greedy_max_orders_per_release must be an integer from 1 to 5")
+        return limit
+
+    def _greedy_ranked_buffer_candidates(self, t_now):
         from model.hl_gate_state import compute_buffer_slack_stats
 
         selection = getattr(configs, "greedy_buffer_selection", "negative_tail_slack")
         if selection not in {"min_slack", "negative_tail_slack", "min_tail_slack"}:
             raise ValueError(f"Unknown greedy_buffer_selection: {selection}")
-        limit = getattr(configs, "greedy_max_orders_per_release", GREEDY_MAX_ORDERS_PER_RELEASE)
-        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= GREEDY_MAX_ORDERS_PER_RELEASE:
-            raise ValueError("greedy_max_orders_per_release must be an integer from 1 to 5")
         reference = self.t if t_now is None else float(t_now)
         if selection == "negative_tail_slack":
             reference = self.tail_slack_reference_time(t_now)
@@ -324,7 +331,67 @@ class GlobalTimelineOrchestrator:
             job
             for slack, job in ranked
             if selection != "negative_tail_slack" or slack < GREEDY_TAIL_SLACK_THRESHOLD
-        ][:limit]
+        ]
+
+    def greedy_due_date_candidates(self, t_now, pending_job_ids):
+        """Reserve one priority slot; rank scheduled repairs by projected TD."""
+        limit = self._greedy_release_limit()
+        ranked = self._greedy_ranked_buffer_candidates(t_now)
+        candidate = self._greedy_due_date_repair_candidate(t_now, pending_job_ids)
+        repair_id = int(candidate[0].job_id) if candidate is not None else None
+        return ranked[:limit - int(repair_id is not None)], repair_id
+
+    def _greedy_due_date_repair_candidate(self, t_now, pending_job_ids):
+        """Find the projected-tardiest movable tagged job; recent changes win ties."""
+        pending_job_ids = tuple(pending_job_ids)
+        if not pending_job_ids:
+            return None
+        pending = set(pending_job_ids)
+        rows_by_job = {}
+        for row in self._last_full_rows:
+            jid = int(row["job"])
+            if jid in pending:
+                rows_by_job.setdefault(jid, []).append(row)
+        candidates = {}
+        for job in self._last_jobs_snapshot:
+            jid = int(job.job_id)
+            rows = rows_by_job.get(jid, ())
+            if any(float(row["start"]) >= t_now for row in rows):
+                td = max(float(row["end"]) for row in rows) - float(job.meta["due_date"])
+                if td > 0.0:
+                    candidates[jid] = job, td, rows
+        return max(
+            (candidates[jid] for jid in pending_job_ids if jid in candidates),
+            key=lambda candidate: candidate[1],
+            default=None,
+        )
+
+    def greedy_due_date_repair_state(self, t_now, pending_job_ids):
+        """Describe the same repair target as dispatch, without running insertion."""
+        candidate = self._greedy_due_date_repair_candidate(t_now, pending_job_ids)
+        if candidate is None:
+            return 0.0, 0.0, 0.0
+        job, td, rows = candidate
+        slack = self._optimistic_processing_slack(job, rows, t_now)
+        scheduled_work = sum(float(row["end"]) - float(row["start"]) for row in rows
+                             if float(row["start"]) >= t_now)
+        return td, slack, scheduled_work
+
+    def _optimistic_processing_slack(self, job, rows, t_now):
+        """Keep started operations fixed, then ignore queues and use fastest eligible times."""
+        ready = max(float(t_now), float(job.meta.get("t_arrive", 0.0)),
+                    float(job.meta.get("ready_at", 0.0)))
+        offset = int(job.meta.get("op_offset", 0))
+        shortest_work = 0.0
+        for row in rows:
+            start, end = float(row["start"]), float(row["end"])
+            if start < t_now:
+                ready = max(ready, end)
+                continue
+            op = job.operations[int(row["op"]) - offset]
+            durations = (op.proc_time_on(machine) for machine in range(self.M))
+            shortest_work += min(duration for duration in durations if duration > 0.0)
+        return float(job.meta["due_date"]) - (ready + shortest_work)
 
     def get_candidate_op1_slack(self, t_now: Optional[float] = None) -> float:
         """Historical diagnostic probe only; never used by policy observations."""
@@ -567,13 +634,14 @@ class GlobalTimelineOrchestrator:
     def event_release_and_reschedule(self, t_e: float, event_id: Optional[int] = None,
                                      *, lower_method: Optional[str] = None,
                                      select_buffer: bool = True,
-                                     ppo_anchor_ratio: Optional[float] = None) -> Dict:
+                                     ppo_anchor_ratio: Optional[float] = None,
+                                     greedy_pending_job_ids=()) -> Dict:
         """Solve a dynamic snapshot; all input and output times are absolute.
 
         Explicit PPO modes require a loaded PPO scheduler. The legacy default
         continues to support the configured heuristic scheduler as well.
-        Greedy always selects at most five buffer orders under the configured
-        tail-slack selection rule; ``select_buffer=False`` cannot bypass it.
+        Greedy processes at most five jobs, including any selected due-date
+        repair. ``select_buffer=False`` cannot bypass the selection rule.
         """
         method = "legacy" if lower_method is None else lower_method
         if method not in {"legacy", "ppo_reschedule", "greedy_insertion"}:
@@ -598,8 +666,12 @@ class GlobalTimelineOrchestrator:
         before = copy.deepcopy(self._last_full_rows)
         try:
             selected = list(self.buffer)
+            repair_job_id = None
             if method == "greedy_insertion":
-                selected = self.greedy_buffer_candidates(t_e)
+                if greedy_pending_job_ids:
+                    selected, repair_job_id = self.greedy_due_date_candidates(t_e, greedy_pending_job_ids)
+                else:
+                    selected = self.greedy_buffer_candidates(t_e)
             selected_ids = {int(job.job_id) for job in selected}
             retained = [job for job in self.buffer if int(job.job_id) not in selected_ids]
             self.buffer = list(selected)
@@ -618,6 +690,7 @@ class GlobalTimelineOrchestrator:
                     event_id,
                     method,
                     ppo_anchor_ratio=resolved_ppo_anchor_ratio,
+                    greedy_repair_job_id=repair_job_id,
                 )
             from lower_schedule_validation import validate_schedule
             fixed_before = None
@@ -643,6 +716,7 @@ class GlobalTimelineOrchestrator:
                 float(t_e),
                 method,
                 fixed_before=fixed_before,
+                greedy_repaired_job_ids=result.get("repaired_job_ids", ()),
             )
             self.buffer.extend(retained)
             result["released_job_ids"] = [int(job.job_id) for job in selected]
@@ -856,6 +930,7 @@ class GlobalTimelineOrchestrator:
         method,
         *,
         ppo_anchor_ratio: float = 0.0,
+        greedy_repair_job_id=None,
     ):
         self.t = float(t_e)
         self.current_event_id = event_id
@@ -894,7 +969,8 @@ class GlobalTimelineOrchestrator:
         for row in rows_for_machine_state:
             m = int(row["machine"])
             self.machine_free_time[m] = max(self.machine_free_time[m], float(row["end"]))
-        if not new_jobs:
+        repaired_job_ids = []
+        if not new_jobs and greedy_repair_job_id is None:
             self.last_batch_manifest = None
             self.last_batch_rows = []
             self._committed_jobs = []
@@ -921,7 +997,7 @@ class GlobalTimelineOrchestrator:
             )
             self.machine_free_time = env.true_mch_free_time[best_k].astype(float).copy()
         else:
-            from greedy_insertion import greedy_insert
+            from greedy_insertion import greedy_insert, greedy_repair_due_date_job
             import time
             active_ids = {int(j.job_id) for j in old_jobs}
             active_rows = [r for r in self._last_full_rows if int(r["job"]) in active_ids]
@@ -967,7 +1043,27 @@ class GlobalTimelineOrchestrator:
                     configs, "greedy_relocation_continue_on_stagnation",
                     getattr(configs, "greedy_swap_continue_on_stagnation", True)
                 ),
-            )
+            ) if new_jobs else active_rows
+            if greedy_repair_job_id is not None:
+                from stability_metrics import get_objective_component_weights
+
+                planned, accepted = greedy_repair_due_date_job(
+                    active_rows, planned, old_jobs + new_jobs, greedy_repair_job_id,
+                    self.t, self.M, get_objective_component_weights(configs),
+                )
+                if accepted:
+                    repaired_job_ids.append(greedy_repair_job_id)
+                    self.last_batch_manifest["repaired_job_ids"] = repaired_job_ids.copy()
+                elif not new_jobs:
+                    self._release_count -= 1
+                    self.last_batch_manifest = None
+                    self.last_batch_rows = []
+                    self._committed_jobs = []
+                    self._last_batch_timings = {"t_greedy": time.perf_counter() - started}
+                    self.tick_without_release(self.t)
+                    self._prune_finished_jobs()
+                    return {"event": "tick", "t": self.t,
+                            "attempted_repair_job_ids": [greedy_repair_job_id]}
             self._last_batch_timings = {"t_greedy": time.perf_counter() - started}
             self._last_full_rows = sorted(history + planned, key=lambda r: (r["job"], r["op"]))
             rows = [dict(r) for r in planned if float(r["start"]) >= self.t]
@@ -989,6 +1085,10 @@ class GlobalTimelineOrchestrator:
         return {"event": "batch_finalized", "t": self.t, "rows": rows,
                 "jobs_count": len(self._committed_jobs),
                 "operations_count": len(rows), "K": K,
+                "repaired_job_ids": repaired_job_ids,
+                "attempted_repair_job_ids": (
+                    [greedy_repair_job_id] if greedy_repair_job_id is not None else []
+                ),
                 "sub_makespan": float(self.machine_free_time.max()), "sub_tardiness": float(td)}
 
     def tick_without_release(self, t_e: float) -> Dict:
@@ -1053,6 +1153,13 @@ class GlobalTimelineOrchestrator:
         already started, while buffer jobs and completed jobs are excluded.
         All WIP work and slack values use the future rows for that job.
         """
+        from model.hl_gate_state import HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY
+
+        optimistic_slack_stats = (
+            {HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY: 0.0}
+            if getattr(configs, "hl_use_wip_optimistic_negative_slack_state", False) else {}
+        )
+
         def row_work(row):
             duration = row.get("duration")
             if duration is None:
@@ -1075,6 +1182,7 @@ class GlobalTimelineOrchestrator:
                 "wip_job_slack_std": 0.0,
                 "wip_job_count": 0,
                 "wip_op_count": len(future_rows),
+                **optimistic_slack_stats,
             }
         
         job_rows = {}
@@ -1096,6 +1204,10 @@ class GlobalTimelineOrchestrator:
             p_finish = max(float(r["end"]) for r in rows)
             due = float(js.meta.get("due_date", 0.0))
             p_td += max(0.0, p_finish - due)
+            if optimistic_slack_stats:
+                optimistic_slack_stats[HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY] += max(
+                    0.0, -self._optimistic_processing_slack(js, rows, t_now)
+                )
             
             # Slack based on current time + remaining work
             slacks.append(due - (t_now + rem_w))
@@ -1114,6 +1226,7 @@ class GlobalTimelineOrchestrator:
                 "wip_job_slack_std": 0.0,
                 "wip_job_count": 0,
                 "wip_op_count": len(future_rows),
+                **optimistic_slack_stats,
             }
         return {
             "wip_job_min_slack": min(slacks),
@@ -1124,6 +1237,7 @@ class GlobalTimelineOrchestrator:
             "wip_job_slack_std": float(np.std(slacks)),
             "wip_job_count": n_wip_jobs,
             "wip_op_count": len(future_rows),
+            **optimistic_slack_stats,
         }
 
     def get_final_kpi_stats(self, all_due: Dict[int, float]) -> Dict[str, float]:

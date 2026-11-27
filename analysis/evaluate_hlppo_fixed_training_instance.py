@@ -44,6 +44,7 @@ def import_project(config_path: Path):
         compute_buffer_slack_stats,
         compute_wip_machine_tail_stats,
         get_hl_gate_state_dim,
+        get_hl_manual_state_dim,
     )
     from model.hl_ppo_gate_model import HLPPOGateNet
     from params import configs
@@ -59,6 +60,7 @@ def import_project(config_path: Path):
         "compute_buffer_slack_stats": compute_buffer_slack_stats,
         "compute_wip_machine_tail_stats": compute_wip_machine_tail_stats,
         "get_hl_gate_state_dim": get_hl_gate_state_dim,
+        "get_hl_manual_state_dim": get_hl_manual_state_dim,
         "HLPPOGateNet": HLPPOGateNet,
         "configs": configs,
     }
@@ -81,7 +83,7 @@ def make_model(api, weights_path: Path, device):
         use_residual=bool(getattr(cfg, "hl_ppo_use_residual", False)),
         use_glu=bool(getattr(cfg, "hl_ppo_use_glu", False)),
         pre_norm=bool(getattr(cfg, "hl_ppo_pre_norm", False)),
-        manual_obs_dim=api["HL_GATE_STATE_DIM"],
+        manual_obs_dim=api["get_hl_manual_state_dim"](cfg),
         ll_embed_raw_dim=int(getattr(cfg, "hl_ll_buffer_embedding_dim", 16))
         if bool(getattr(cfg, "hl_use_ll_buffer_embedding", False))
         else 0,

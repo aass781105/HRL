@@ -4,7 +4,7 @@ import math
 
 def validate_schedule(rows, jobs, n_machines, before=(), t_now=0.0,
                       method="ppo_reschedule", tolerance=1e-5,
-                      fixed_before=None):
+                      fixed_before=None, greedy_repaired_job_ids=()):
     by_key, by_job = {}, {}
     machines = [[] for _ in range(n_machines)]
     for row in rows:
@@ -31,6 +31,11 @@ def validate_schedule(rows, jobs, n_machines, before=(), t_now=0.0,
             if float(first["end"]) > float(second["start"]) + tolerance:
                 raise ValueError("Job precedence violation in returned schedule")
     previous = {(int(r["job"]), int(r["op"])): r for r in before}
+    repaired = set(greedy_repaired_job_ids)
+    backbone = {
+        key for key, row in previous.items()
+        if key[0] not in repaired or float(row["start"]) < t_now
+    }
     expected = set(previous)
     for job in jobs:
         offset = int(job.meta.get("op_offset", 0))
@@ -60,15 +65,16 @@ def validate_schedule(rows, jobs, n_machines, before=(), t_now=0.0,
                 raise ValueError(f"Fixed operation changed: {key}")
         elif float(row["start"]) < t_now - tolerance:
             raise ValueError(f"New plan starts before release time: {key}")
-        if old is not None and method == "greedy_insertion":
+        if key in backbone and method == "greedy_insertion":
             if int(row["machine"]) != int(old["machine"]):
                 raise ValueError(f"Greedy changed the old backbone: {key}")
     if method == "greedy_insertion":
         for m in range(n_machines):
             old_order = [(int(r["job"]), int(r["op"])) for r in sorted(
-                (r for r in before if int(r["machine"]) == m), key=lambda r: float(r["start"]))]
+                (r for r in before if int(r["machine"]) == m
+                 and (int(r["job"]), int(r["op"])) in backbone), key=lambda r: float(r["start"]))]
             new_order = [(int(r["job"]), int(r["op"])) for r in sorted(
-                (r for r in rows if int(r["machine"]) == m and (int(r["job"]), int(r["op"])) in previous),
+                (r for r in rows if int(r["machine"]) == m and (int(r["job"]), int(r["op"])) in backbone),
                 key=lambda r: float(r["start"]))]
             if old_order != new_order:
                 raise ValueError("Greedy changed old machine order")

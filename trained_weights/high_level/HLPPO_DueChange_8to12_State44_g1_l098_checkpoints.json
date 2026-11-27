@@ -1,0 +1,90 @@
+{
+  "Model_Name": "HLPPO_DueChange_8to12_State44_g1_l098",
+  "Selection_Criterion": "minimum mean validation OBJ; ties keep earlier update",
+  "Context": {
+    "Config_Path": "yaml_config\\HLPPO_DueChange_8to12_State44_g1_l098.yml",
+    "Manual_State_Dim": 44,
+    "Manual_State_Schema": "state44_wip_optimistic_negative_slack_due_date_greedy_candidate_v1",
+    "Greedy_Buffer_Selection": "negative_tail_slack",
+    "Greedy_Max_Orders_Per_Release": 5,
+    "Validation_Every": 20,
+    "Validation_Scenarios": [
+      "baseline",
+      "urgent",
+      "burst_cluster"
+    ],
+    "Validation_Seeds": [
+      999,
+      1000,
+      1001
+    ],
+    "Validation_Greedy_Overrides": {
+      "greedy_variant": "greedy_relocation",
+      "greedy_swap_candidates": 0,
+      "greedy_relocation_candidates": 0,
+      "greedy_swap_passes": 0,
+      "greedy_relocation_passes": 0
+    },
+    "Objective_Stability_Coef": 0.5,
+    "Objective_Performance_Coef": 0.5
+  },
+  "Best_Validation": {
+    "Update": 280,
+    "OBJ": 3152.62890625,
+    "Weight_Path": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\high_level\\HLPPO_DueChange_8to12_State44_g1_l098_best_val.pth",
+    "Case_Count": 9,
+    "Case_Plan": [
+      {
+        "Scenario": "baseline",
+        "Seed": 999
+      },
+      {
+        "Scenario": "baseline",
+        "Seed": 1000
+      },
+      {
+        "Scenario": "baseline",
+        "Seed": 1001
+      },
+      {
+        "Scenario": "urgent",
+        "Seed": 999
+      },
+      {
+        "Scenario": "urgent",
+        "Seed": 1000
+      },
+      {
+        "Scenario": "urgent",
+        "Seed": 1001
+      },
+      {
+        "Scenario": "burst_cluster",
+        "Seed": 999
+      },
+      {
+        "Scenario": "burst_cluster",
+        "Seed": 1000
+      },
+      {
+        "Scenario": "burst_cluster",
+        "Seed": 1001
+      }
+    ],
+    "Summary": {
+      "Makespan": 8924.857109471464,
+      "Tardiness": 1205.0065891575587,
+      "Release_Count": 34.666666666666664,
+      "Stability_Cost": 1240.3259449484399,
+      "OBJ": 3152.62890625,
+      "HOLD_Count": 167.22222222222223,
+      "PPO_Count": 8.222222222222221,
+      "Greedy_Count": 24.555555555555557
+    }
+  },
+  "Last": {
+    "Update": 300,
+    "Weight_Path": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\high_level\\HLPPO_DueChange_8to12_State44_g1_l098_last.pth",
+    "Legacy_Weight_Path": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\high_level\\HLPPO_DueChange_8to12_State44_g1_l098.pth"
+  }
+}

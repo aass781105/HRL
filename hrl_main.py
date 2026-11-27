@@ -18,11 +18,15 @@ import torch
 from model.hl_gate_state import (
     CumulativeArrivalStats,
     HL_GATE_STATE_DIM,
+    HL_DUE_DATE_GREEDY_STATE_DIM,
+    HL_DUE_DATE_MEMORY_STATE_DIM,
     HL_LL_BUFFER_EMBED_DIM,
+    HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY,
     calculate_hl_gate_state,
     compute_buffer_slack_stats,
     compute_wip_machine_tail_stats,
     get_hl_gate_state_dim,
+    get_hl_manual_state_dim,
 )
 from model.hl_ppo_gate_model import HLPPOGateNet
 from hl_gate_env import (
@@ -100,6 +104,9 @@ def run_event_driven_until_nevents(
     aggregate_prior: Optional[Dict[str, List[float]]] = None,
     reschedule_observer: Optional[Callable[[Dict[str, object]], None]] = None,
 ):
+    if getattr(configs, "hl_due_date_change_count", 0):
+        raise ValueError("For due-date experiments use analysis/evaluate_hl_due_date.py; "
+                         "this entry point only simulates arrivals")
     t_sim_start = time.perf_counter()
     # [FAST MODE] Skip heavy I/O tasks if enabled
     FAST_MODE = getattr(configs, "fast_mode", True) or (not write_outputs)
@@ -260,7 +267,7 @@ def run_event_driven_until_nevents(
             use_residual=bool(getattr(configs, "hl_ppo_use_residual", False)),
             use_glu=bool(getattr(configs, "hl_ppo_use_glu", False)),
             pre_norm=bool(getattr(configs, "hl_ppo_pre_norm", False)),
-            manual_obs_dim=HL_GATE_STATE_DIM,
+            manual_obs_dim=get_hl_manual_state_dim(configs),
             ll_embed_raw_dim=int(getattr(configs, "hl_ll_buffer_embedding_dim", HL_LL_BUFFER_EMBED_DIM)) if bool(getattr(configs, "hl_use_ll_buffer_embedding", False)) else 0,
             ll_embed_proj_dim=int(getattr(configs, "hl_ll_buffer_projection_dim", 16)),
             initial_release_prob=float(getattr(configs, "hl_initial_release_prob", -1.0)),
@@ -367,6 +374,17 @@ def run_event_driven_until_nevents(
         18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
         28, 29, 30, 31, 32, 33,
     ]
+    include_wip_td_gap = bool(getattr(configs, "hl_use_wip_td_gap_state", False))
+    wip_columns = []
+    if getattr(configs, "hl_use_wip_optimistic_negative_slack_state", False):
+        wip_columns.append("Norm_WIP_Optimistic_NegSlack_Sum")
+        if include_wip_td_gap:
+            wip_columns.append("Norm_WIP_TD_Gap")
+    if wip_columns:
+        insert_at = obs_headers.index("Clipped_WIP_Job_Planned_TD_Ratio")
+        obs_headers[insert_at:insert_at] = wip_columns
+        obs_csv_order[:] = [i + len(wip_columns) if i >= 14 else i for i in obs_csv_order]
+        obs_csv_order[insert_at - 5:insert_at - 5] = range(14, 14 + len(wip_columns))
     release_step_headers = [
         "Record_Type", "Event_ID", "Time", "Decision_Event",
         "Action_Requested", "Action_Executed", "Action_Str", "Lower_Method",
@@ -486,7 +504,7 @@ def run_event_driven_until_nevents(
         base_final = base_orch.get_final_kpi_stats(base_all_due)
         return float(base_final["tardiness"]), float(base_final["makespan"]), int(base_release_count), [float(x) for x in base_event_td]
 
-    def get_raw_state_info(orchestrator, t_now):
+    def get_raw_state_info(orchestrator, t_now, wip=None):
         b_stats = compute_buffer_slack_stats(
             orchestrator.buffer,
             all_job_due_dates,
@@ -496,7 +514,8 @@ def run_event_driven_until_nevents(
         wip_tail = compute_wip_machine_tail_stats(mft, t_now, configs.n_m)
         b_tail_stats = orchestrator.get_buffer_tail_slack_stats(t_now)
         history = arrival_history.snapshot(t_now)
-        wip = orchestrator.get_wip_job_stats(t_now)
+        if wip is None:
+            wip = orchestrator.get_wip_job_stats(t_now)
         rem = np.maximum(0.0, mft - t_now)
         mx_l = np.max(rem)
         w_idle = orchestrator.compute_weighted_idle(t_now, float(mx_l)) if mx_l>0 else 0.0
@@ -793,7 +812,8 @@ def run_event_driven_until_nevents(
         is_last_step = bool(stats["arrive"] >= int(max_events))
         K = EVAL_DECISION_INTERVAL
         
-        raw_s = get_raw_state_info(orch, t_now)
+        wip_job_stats = orch.get_wip_job_stats(t_now)
+        raw_s = get_raw_state_info(orch, t_now, wip_job_stats)
         b_extra = get_buffer_extra_state_stats(orch, t_now)
         b_dict = {
             "buffer_neg_slack_ratio": raw_s[7],
@@ -839,6 +859,13 @@ def run_event_driven_until_nevents(
                 "negative_slack_count": raw_s[20],
                 "negative_slack_sum": raw_s[21],
             },
+            due_date_td_increase=0.0 if getattr(configs, "hl_use_due_date_td_increase_state", False) else None,
+            due_date_memory_state=(0.0,) * HL_DUE_DATE_MEMORY_STATE_DIM
+            if getattr(configs, "hl_use_due_date_memory_state", False) else None,
+            due_date_greedy_candidate_state=(0.0,) * HL_DUE_DATE_GREEDY_STATE_DIM
+            if getattr(configs, "hl_use_due_date_greedy_candidate_state", False) else None,
+            wip_optimistic_negative_slack_sum=wip_job_stats.get(HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY),
+            include_wip_td_gap=include_wip_td_gap,
         )
         if bool(getattr(configs, "hl_use_ll_buffer_embedding", False)):
             obs = np.concatenate(

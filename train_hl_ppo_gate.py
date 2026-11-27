@@ -27,13 +27,16 @@ from hl_gate_env import (
 from model.hl_gate_state import (
     HL_GATE_STATE_DIM,
     HL_GATE_STATE_SCHEMA,
-    HL_IS_LAST_STEP_INDEX,
+    get_hl_is_last_step_index,
     HL_LL_BUFFER_EMBED_DIM,
     get_hl_gate_state_dim,
+    get_hl_manual_state_dim,
+    get_hl_manual_state_schema,
 )
 from model.hl_ppo_gate_model import HLPPOGateNet
 from model.hl_logical_env import LogicalSlotEnv, parallel_env_count
 from model.hl_checkpointing import HighLevelCheckpointWriter
+from model.hl_training_resume import TrainingResume, capture_rng, restore_rng
 from model.hl_validation_worker import ValidationWorkerEnv, capture_runtime, restore_runtime
 from params import configs
 from common_utils import high_level_log_dir, high_level_plot_dir, high_level_weight_dir
@@ -266,7 +269,7 @@ def is_release_action(action: np.ndarray) -> np.ndarray:
 
 def is_last_step_from_obs(obs):
     """Read Is_Last_Step without confusing it with a later appended feature."""
-    last_index = HL_IS_LAST_STEP_INDEX
+    last_index = get_hl_is_last_step_index(configs)
     if isinstance(obs, torch.Tensor):
         index = last_index if obs.shape[-1] > last_index else -1
         return obs[..., index] >= 0.5
@@ -275,13 +278,13 @@ def is_last_step_from_obs(obs):
     return values[..., index] >= 0.5
 
 
-def make_env(rank: int, logical_num_envs: int = None, train_seed: int = None):
+def make_env(rank: int, logical_num_envs: int = None, train_seed: int = None, start_episode: int = 0):
     enable_validation = int(getattr(configs, "hl_ppo_validate_every", 0)) > 0
 
     def _thunk():
         env = build_env(scenario_slot=int(rank))
         if logical_num_envs is not None:
-            env = LogicalSlotEnv(env, rank, logical_num_envs, train_seed)
+            env = LogicalSlotEnv(env, rank, logical_num_envs, train_seed, start_episode=start_episode)
         if enable_validation:
             env = ValidationWorkerEnv(env, rank, build_env, validation_case_metrics, configs)
         return env
@@ -425,6 +428,8 @@ def collect_episode(
         "episode_mk": float(info.get("episode_makespan", 0.0)),
         "episode_td": float(info.get("episode_tardiness", 0.0)),
         "episode_rel": int(info.get("release_count", 0)),
+        "due_date_events_planned": int(info.get("due_date_events_planned", 0)),
+        "due_date_events_applied": int(info.get("due_date_events_applied", 0)),
         "hold_count": int(np.count_nonzero(actions_arr == HOLD_ACTION)),
         "lower_method_counts": lower_method_counts,
         "reward_buffer": float(ep_buf),
@@ -510,6 +515,7 @@ def collect_episode_batch_vectorized(
     episode_mk = np.zeros(num_envs, dtype=np.float32)
     episode_td = np.zeros(num_envs, dtype=np.float32)
     episode_rel = np.zeros(num_envs, dtype=np.int64)
+    due_event_counts = np.zeros((num_envs, 2), dtype=np.int64)
     lower_methods = configured_lower_methods()
     ep_lower_method_counts = np.zeros((num_envs, len(lower_methods)), dtype=np.int64)
 
@@ -614,6 +620,10 @@ def collect_episode_batch_vectorized(
                 episode_mk[idx] = float(get_info_value(infos, "episode_makespan", idx, 0.0))
                 episode_td[idx] = float(get_info_value(infos, "episode_tardiness", idx, 0.0))
                 episode_rel[idx] = int(get_info_value(infos, "release_count", idx, 0))
+                due_event_counts[idx] = [
+                    get_info_value(infos, "due_date_events_planned", idx, 0),
+                    get_info_value(infos, "due_date_events_applied", idx, 0),
+                ]
 
         curr_states = np.asarray(next_states, dtype=np.float32).copy()
         if np.any(done_mask) and not np.all(completed):
@@ -649,6 +659,8 @@ def collect_episode_batch_vectorized(
             "episode_mk": float(episode_mk[idx]),
             "episode_td": float(episode_td[idx]),
             "episode_rel": int(episode_rel[idx]),
+            "due_date_events_planned": int(due_event_counts[idx, 0]),
+            "due_date_events_applied": int(due_event_counts[idx, 1]),
             "hold_count": int(np.count_nonzero(actions_arr == HOLD_ACTION)),
             "lower_method_counts": ep_lower_method_counts[idx].copy(),
             "reward_buffer": float(ep_buf[idx]),
@@ -951,6 +963,10 @@ def validation_case_metrics(env, seed, counts, info):
         ),
         "OBJ": compute_training_objective(kpi["makespan"], kpi["tardiness"], stability),
         "Release_Count": int(info.get("release_count", 0)),
+        **({
+            "Due_Events_Planned": int(info["due_date_events_planned"]),
+            "Due_Events_Applied": int(info["due_date_events_applied"]),
+        } if "due_date_events_planned" in info else {}),
         **{f"{name}_Count": int(count) for name, count in zip(get_hl_action_names(configs), counts)},
     }
 
@@ -1147,7 +1163,7 @@ def train_hl_ppo_gate():
         use_residual=bool(getattr(configs, "hl_ppo_use_residual", False)),
         use_glu=bool(getattr(configs, "hl_ppo_use_glu", False)),
         pre_norm=bool(getattr(configs, "hl_ppo_pre_norm", False)),
-        manual_obs_dim=HL_GATE_STATE_DIM,
+        manual_obs_dim=get_hl_manual_state_dim(configs),
         ll_embed_raw_dim=int(getattr(configs, "hl_ll_buffer_embedding_dim", HL_LL_BUFFER_EMBED_DIM)) if bool(getattr(configs, "hl_use_ll_buffer_embedding", False)) else 0,
         ll_embed_proj_dim=int(getattr(configs, "hl_ll_buffer_projection_dim", 16)),
         initial_release_prob=float(getattr(configs, "hl_initial_release_prob", -1.0)),
@@ -1182,14 +1198,52 @@ def train_hl_ppo_gate():
         int(getattr(configs, "hl_ppo_instance_episodes", 10)),
     )
     optimizer = Adam(model.parameters(), lr=lr_start)
+    name = str(getattr(configs, "hl_ppo_name", "hl_ppo_latest"))
+    resume_dir = getattr(configs, "hl_ppo_resume_dir", "")
+    checkpoint_every = int(getattr(configs, "hl_ppo_checkpoint_every", 10))
+    stop_after = int(getattr(configs, "hl_ppo_stop_after_update", 0))
+    if stop_after < 0 or stop_after > updates or (stop_after and not resume_dir):
+        raise ValueError("stop_after_update requires a resume directory and an update within the training budget")
+    resume = None
+    saved = None
+    completed_updates = 0
+    elapsed_previous = 0.0
+    if resume_dir:
+        if checkpoint_every <= 0:
+            raise ValueError("A positive checkpoint interval is required for resumable training")
+        if (str(configs.scheduler_type).upper() != "PPO" or int(configs.ll_rollout_k) != 1
+                or str(configs.ll_eval_action_selection).lower() != "greedy" or not configs.ll_ppo_model_path):
+            raise ValueError("Resumable training requires fixed lower-level PPO weights and greedy single-path inference")
+        resume = TrainingResume(resume_dir, name, configs)
+        saved = resume.load_latest()
+        if saved is not None:
+            completed_updates = int(saved["update"])
+            if not 1 <= completed_updates <= updates:
+                raise ValueError("Invalid completed update in the resume checkpoint")
+            if stop_after and stop_after <= completed_updates:
+                raise ValueError("stop_after_update must be greater than the checkpoint's completed update")
+            model.load_state_dict(saved["model"])
+            optimizer.load_state_dict(saved["optimizer"])
+            elapsed_previous = float(saved["elapsed"])
+            use_async_envs = bool(saved["use_async_envs"])
+            print(f"[RESUME] Update {completed_updates:04d} restored; next is {completed_updates + 1:04d}, total={updates}", flush=True)
+        else:
+            print(f"[RESUME] New run; checkpoint every {checkpoint_every} updates in {resume.root}", flush=True)
+
+    use_logical_slots = rollout_waves > 1 or resume is not None
     env_fns = [
-        make_env(i, num_envs, seed) if rollout_waves > 1 else make_env(i)
+        make_env(i, num_envs, seed, start_episode=completed_updates) if use_logical_slots else make_env(i)
         for i in range(num_parallel_envs)
     ]
     seed_stride = 100_000
     seeds = [int(seed + env_idx * seed_stride) for env_idx in range(num_parallel_envs)]
-    reset_kwargs = {"options": {"logical_env_offset": 0}} if rollout_waves > 1 else {"seed": seeds}
+    reset_kwargs = {"options": {"logical_env_offset": 0}} if use_logical_slots else {"seed": seeds}
     print(f"[INIT] {num_envs} logical envs/update; {num_parallel_envs} parallel workers; {rollout_waves} rollout wave(s)")
+    if getattr(configs, "hl_due_date_change_count", 0):
+        print(f"[INIT] Due-date events: {configs.hl_due_date_change_count} "
+              f"({configs.hl_due_date_advance_count} advance / {configs.hl_due_date_delay_count} delay), "
+              f"percentages={configs.hl_due_date_change_percentages}; "
+              f"normal due range={configs.hl_due_date_k_normal_low:g}..{configs.hl_due_date_k_normal_high:g}")
     vector_kwargs = {"autoreset_mode": gym.vector.AutoresetMode.DISABLED}
     if use_async_envs:
         try:
@@ -1206,6 +1260,8 @@ def train_hl_ppo_gate():
                 envs.close()
             except Exception:
                 pass
+            if saved is not None:
+                raise
             print("[INIT] AsyncVectorEnv failed; falling back to SyncVectorEnv.")
             t_env_create = time.perf_counter()
             envs = gym.vector.SyncVectorEnv(env_fns, **vector_kwargs)
@@ -1229,15 +1285,15 @@ def train_hl_ppo_gate():
         reset_infos, num_parallel_envs, get_hl_action_dim(configs)
     )
 
-    name = str(getattr(configs, "hl_ppo_name", "hl_ppo_latest"))
-    log_dir = high_level_log_dir()
-    plot_dir = high_level_plot_dir()
+    log_dir = high_level_log_dir() if resume is None else str(resume.root / "logs")
+    plot_dir = high_level_plot_dir() if resume is None else str(resume.root / "plots")
+    weight_dir = high_level_weight_dir() if resume is None else str(resume.root / "weights")
     os.makedirs(log_dir, exist_ok=True)
     os.makedirs(plot_dir, exist_ok=True)
-    checkpoints = HighLevelCheckpointWriter(high_level_weight_dir(), name, context={
+    checkpoints = HighLevelCheckpointWriter(weight_dir, name, context={
         "Config_Path": str(getattr(configs, "config", "")),
-        "Manual_State_Dim": HL_GATE_STATE_DIM,
-        "Manual_State_Schema": HL_GATE_STATE_SCHEMA,
+        "Manual_State_Dim": get_hl_manual_state_dim(configs),
+        "Manual_State_Schema": get_hl_manual_state_schema(configs),
         "Greedy_Buffer_Selection": str(getattr(configs, "greedy_buffer_selection", "negative_tail_slack")),
         "Greedy_Max_Orders_Per_Release": int(getattr(configs, "greedy_max_orders_per_release", 5)),
         "Validation_Every": validate_every,
@@ -1268,8 +1324,35 @@ def train_hl_ppo_gate():
     validation_cases = []
     val_action_counts = []
 
-    pbar = tqdm(total=updates, desc="PPO Gate Updates")
-    for update_idx in range(1, updates + 1):
+    def write_validation_cases():
+        if validation_cases:
+            with open(os.path.join(log_dir, f"val_case_log_{name}.csv"), "w", newline="", encoding="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=list(validation_cases[0]))
+                writer.writeheader()
+                writer.writerows(validation_cases)
+
+    if resume is not None:
+        # Keep references to the lists used by the existing CSV and plot writers.
+        histories = {key: value for key, value in locals().copy().items()
+                     if isinstance(value, list) and (key.startswith(("history_", "val_")) or key == "validation_cases")}
+    if saved is not None:
+        if histories.keys() != saved["histories"].keys():
+            raise ValueError("Unexpected history format in resume checkpoint")
+        # The collector has already counted all previous episodes. Rebuild the
+        # first wave at the next episode index, not at the preceding instance.
+        if not (np.allclose(states, saved["next_states"].numpy(), rtol=1e-5, atol=1e-6)
+                and np.array_equal(action_masks, saved["next_masks"].numpy())):
+            raise RuntimeError("Could not reproduce the next rollout's starting state and action mask")
+        for key, series in histories.items():
+            series[:] = saved["histories"][key]
+        checkpoints.restore_resume_state(saved["selection"])
+        write_validation_cases()
+        envs.call("restore_rollout_rng", saved["worker_rng"])
+        restore_rng(saved["rng"])
+        del saved
+
+    pbar = tqdm(total=updates, initial=completed_updates, desc="PPO Gate Updates")
+    for update_idx in range(completed_updates + 1, updates + 1):
         lr_now = current_lr(update_idx, updates, lr_start, lr_end, lr_decay)
         entropy_now = current_entropy(update_idx, updates, entropy_start, entropy_end, entropy_decay)
         for group in optimizer.param_groups:
@@ -1379,11 +1462,7 @@ def train_hl_ppo_gate():
             val_sc.append(validation["Stability_Cost"])
             val_action_counts.append([validation[f"{action}_Count"] for action in action_names])
             validation_cases.extend({"Update": update_idx, **case} for case in cases)
-            case_log_path = os.path.join(log_dir, f"val_case_log_{name}.csv")
-            with open(case_log_path, "w", newline="", encoding="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=list(validation_cases[0]))
-                writer.writeheader()
-                writer.writerows(validation_cases)
+            write_validation_cases()
             history_val_mk[-1] = float(vmk)
             history_val_td[-1] = float(vtd)
             history_val_rel[-1] = float(vrel)
@@ -1437,12 +1516,31 @@ def train_hl_ppo_gate():
         if abs(history_flush[-1]) > 1e-12:
             insert_idx = len(line_parts) - 1
             line_parts.insert(insert_idx, f"RMK={history_flush[-1]:7.2f}")
+        if getattr(configs, "hl_due_date_change_count", 0):
+            applied = float(np.mean([episode["due_date_events_applied"] for episode in episodes]))
+            planned = int(configs.hl_due_date_change_count)
+            line_parts.insert(-1, f"Due={applied:.1f}/{planned}")
         tqdm.write(" | ".join(line_parts))
         if same_problem_eval_every > 0:
             tqdm.write(
                 f"           GTD={history_gtd[-1]:8.1f} | GMK={history_gmk[-1]:7.1f} | GRel={history_grel[-1]:4d}"
             )
         pbar.update(1)
+        pause = update_idx == stop_after and update_idx < updates
+        if resume is not None and (update_idx % checkpoint_every == 0 or update_idx == updates or pause):
+            path = resume.save(
+                update_idx, model=model.state_dict(), optimizer=optimizer.state_dict(),
+                histories=histories, selection=checkpoints.resume_state(),
+                worker_rng=envs.call("rollout_rng_state"), rng=capture_rng(),
+                next_states=torch.tensor(states), next_masks=torch.tensor(action_masks),
+                use_async_envs=use_async_envs, elapsed=elapsed_previous + time.time() - start_ts,
+            )
+            tqdm.write(f"[RESUME] Saved update {update_idx:04d}: {path}")
+        if pause:
+            pbar.close()
+            envs.close()
+            print(f"[RESUME] Paused after update {update_idx:04d}; rerun without --hl_ppo_stop_after_update.", flush=True)
+            return
 
     pbar.close()
     envs.close()
@@ -1552,7 +1650,7 @@ def train_hl_ppo_gate():
         objective_share_array,
     )
 
-    elapsed = max(0.0, time.time() - start_ts)
+    elapsed = max(0.0, elapsed_previous + time.time() - start_ts)
     with open(os.path.join(log_dir, f"time_{name}.txt"), "w", encoding="utf-8") as f:
         f.write(f"hl_ppo_name={name}\n")
         f.write(f"config_path={getattr(configs, 'config', '')}\n")
@@ -1581,7 +1679,7 @@ def train_hl_ppo_gate():
             f.write(f"{key}={getattr(configs, key, None)}\n")
         f.write("hl_ppo_validation_backend=shared_training_workers\n")
 
-    train_time_path = os.path.abspath("train_time.txt")
+    train_time_path = os.path.join(log_dir, "train_time.txt") if resume else os.path.abspath("train_time.txt")
     with open(train_time_path, "a", encoding="utf-8") as f:
         f.write("\n")
         f.write("========== HL PPO Gate Training ==========\n")

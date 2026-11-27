@@ -2,6 +2,7 @@ import math
 import copy
 import json
 import os
+from collections import deque
 import numpy as np
 from typing import Optional, Tuple, Dict
 
@@ -10,13 +11,17 @@ from gymnasium import spaces
 import torch
 from params import configs
 from data_utils import SD2_instance_generator
+from due_date_events import DueDateChangeSettings, DueDateStateMemory, apply_due_date_event
 from dynamic_job_stream import register_initial_jobs, sample_initial_jobs
 from hrl_orchestrator import GlobalTimelineOrchestrator, EventBurstGenerator
 from ll_fjsp_env import LLFJSPEnv
 from model.ll_dan_model import LLMLPNet
 from model.hl_gate_state import (
     CumulativeArrivalStats,
+    HL_DUE_DATE_GREEDY_STATE_DIM,
+    HL_DUE_DATE_MEMORY_STATE_DIM,
     HL_LL_BUFFER_EMBED_DIM,
+    HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY,
     calculate_hl_gate_state,
     compute_buffer_slack_stats,
     compute_wip_machine_tail_stats,
@@ -77,14 +82,18 @@ def get_hl_action_names(config=configs):
     return ("HOLD", *PPO_ANCHOR_METHODS)
 
 
-def get_hl_action_mask(orch, t_now: float, config=configs) -> np.ndarray:
+def get_hl_action_mask(orch, t_now: float, config=configs, *, greedy_pending_job_ids=()) -> np.ndarray:
     """Return actions that have an eligible lower-level job at this state."""
     names = get_hl_action_names(config)
     mask = np.ones(len(names), dtype=np.bool_)
     if resolve_hl_action_mode(config) != ACTION_MODE_LOWER_METHODS:
         return mask
 
-    mask[names.index("Greedy")] = bool(orch.greedy_buffer_candidates(t_now))
+    if greedy_pending_job_ids:
+        selected, repair_job_id = orch.greedy_due_date_candidates(t_now, greedy_pending_job_ids)
+        mask[names.index("Greedy")] = bool(selected or repair_job_id is not None)
+    else:
+        mask[names.index("Greedy")] = bool(orch.greedy_buffer_candidates(t_now))
     return mask
 
 
@@ -127,7 +136,7 @@ def get_hl_action_dim(config=configs) -> int:
 
 
 def release_with_lower_method(orch, t_event: float, event_id=None, lower_method: str = None,
-                              *, select_buffer: bool = True):
+                              *, select_buffer: bool = True, greedy_pending_job_ids=()):
     """Dispatch the lower scheduler selected by the configured action mode."""
     if lower_method is None:
         return orch.event_release_and_reschedule(t_event, event_id=event_id)
@@ -135,11 +144,16 @@ def release_with_lower_method(orch, t_event: float, event_id=None, lower_method:
     if lower_method not in configured_methods:
         raise ValueError(f"Unknown lower method {lower_method!r}")
     if lower_method in LEGACY_LOWER_METHODS:
+        selection = (
+            {"greedy_pending_job_ids": greedy_pending_job_ids}
+            if lower_method == "greedy_insertion" and greedy_pending_job_ids else {}
+        )
         result = orch.event_release_and_reschedule(
             t_event,
             event_id=event_id,
             lower_method=lower_method,
             select_buffer=select_buffer,
+            **selection,
         )
     else:
         result = orch.event_release_and_reschedule(
@@ -420,6 +434,18 @@ class HLGateEnv(gym.Env):
         self.burst_K = int(burst_K)
         self.event_horizon = int(event_horizon)
         self.init_jobs = int(init_jobs)
+        self.due_date_settings = DueDateChangeSettings.from_config(configs)
+        self.due_date_event_log = []
+        self._pending_due_changes = []
+        self._pending_arrival = True
+        self._due_date_state_memory = None
+        if self.due_date_settings.count:
+            if self.event_horizon < 2:
+                raise ValueError("Due-date events require at least two arrivals")
+            if (self._resolve_td_credit_mode(), self._resolve_td_signal_source()) != ("step_only", "agent_only"):
+                raise ValueError("Due-date events require step_only / agent_only TD credit")
+            if resolve_hl_action_mode(configs) != ACTION_MODE_LOWER_METHODS:
+                raise ValueError("Due-date events require hl_action_mode=lower_methods")
         self.scenario_slot = None if scenario_slot is None else int(scenario_slot)
         self.scenario_override = (
             str(scenario_override).strip().lower() if scenario_override is not None else None
@@ -482,7 +508,13 @@ class HLGateEnv(gym.Env):
         return source or "baseline_gap_final"
 
     def get_action_mask(self) -> np.ndarray:
-        return get_hl_action_mask(self.orch, float(self.t_now))
+        due_memory = getattr(self, "_due_date_state_memory", None)
+        pending = due_memory.pending_job_ids() if due_memory is not None else ()
+        mask = get_hl_action_mask(self.orch, float(self.t_now), greedy_pending_job_ids=pending)
+        if not getattr(self, "_pending_arrival", True) and not self.orch.buffer:
+            mask[1] = any(float(row["start"]) >= self.t_now and float(row["end"]) > self.t_now
+                          for row in self.orch._last_full_rows)
+        return mask
 
     @staticmethod
     def _resolve_td_credit_mode() -> str:
@@ -542,6 +574,84 @@ class HLGateEnv(gym.Env):
             self.gen, self.orch, self.all_job_due_dates, self.t_next,
             arrival_history=self.arrival_history,
         )
+
+    def _reset_due_date_timeline(self):
+        self.due_date_event_log = []
+        self._pending_due_changes = []
+        self._pending_arrival = True  # The first arrival has already been admitted.
+        self._due_date_state_memory = (
+            DueDateStateMemory() if getattr(configs, "hl_use_due_date_memory_state", False) else None
+        )
+        if not self.due_date_settings.count:
+            return
+        self._changed_job_ids = set()
+        self._due_job_rng = np.random.default_rng([self.instance_seed, 7141])
+        self._future_arrivals = deque()
+        # Preserve the legacy arrival RNG sequence and keep future jobs out of the live system.
+        time = self.t_next
+        for _ in range(self.event_horizon - 1):
+            jobs = self.gen.generate_burst(time)
+            next_time = float(self.gen.sample_next_time(time))
+            self._future_arrivals.append((time, jobs, next_time))
+            time = next_time
+        self._due_events = self.due_date_settings.draw_plan(
+            self.instance_seed, self.t_now, self._future_arrivals[-1][0],
+        )
+
+    def _advance_mixed_timeline(self):
+        """Admit the next arrival and/or due-date events at one timestamp."""
+        while self._future_arrivals or self._due_events:
+            next_arrival = self._future_arrivals[0][0] if self._future_arrivals else math.inf
+            next_change = self._due_events[0].time if self._due_events else math.inf
+            self.t_now = min(next_arrival, next_change)
+            self._pending_arrival = self.t_now == next_arrival
+            self._pending_due_changes = []
+            if self._due_date_state_memory is not None:
+                self._due_date_state_memory.forget_completed(self.orch, self.t_now)
+            if self._pending_arrival:
+                _, jobs, self.t_next = self._future_arrivals.popleft()
+                self.orch.buffer.extend(jobs)
+                for job in jobs:
+                    self.all_job_due_dates[job.job_id] = job.meta["due_date"]
+                self.arrival_history.record(self.t_now, jobs, self.all_job_due_dates)
+            while self._due_events and self._due_events[0].time == self.t_now:
+                record = apply_due_date_event(
+                    self._due_events.popleft(), self.orch, self.all_job_due_dates,
+                    self._changed_job_ids, self._due_job_rng,
+                )
+                self.due_date_event_log.append(record)
+                if record["applied"]:
+                    self._pending_due_changes.append(record)
+                    if self._due_date_state_memory is not None:
+                        self._due_date_state_memory.record_change(record)
+            if self._pending_due_changes:
+                self.orch.tick_without_release(self.t_now)
+            if self._pending_arrival or self._pending_due_changes:
+                return
+        raise RuntimeError("Due-date timeline exhausted before the last arrival")
+
+    def _mixed_event_requires_decision(self):
+        return bool(self._pending_due_changes) or (
+            self._pending_arrival and self._is_decision_event(self.events_done + 1)
+        )
+
+    def _execute_mixed_event(self, action):
+        return self._single_arrival_step(
+            action, is_mixed=True, is_arrival=self._pending_arrival,
+            due_changes=self._pending_due_changes,
+        )
+
+    def _step_due_date_timeline(self, action):
+        reward, info, done = self._execute_mixed_event(action)
+        while not done:
+            self._advance_mixed_timeline()
+            if self._mixed_event_requires_decision():
+                break
+            auto_reward, auto_info, done = self._execute_mixed_event(HOLD_ACTION)
+            reward += auto_reward
+            info["reward_buffer_penalty"] += auto_info["reward_buffer_penalty"]
+        info["action_mask"] = self.get_action_mask()
+        return self._observe(), reward, done, False, info
 
     def _build_simulation(self, instance_seed: int, scenario_index: Optional[int] = None):
         setup_seed(int(instance_seed))
@@ -684,7 +794,25 @@ class HLGateEnv(gym.Env):
             self.M,
         )
         inter_arrival_scaled = float((t_now - self._prev_arrival_time) / self.time_scale) if self.time_scale > 0 else 0.0
-        is_last_step = bool((self.events_done + 1) >= self.event_horizon)
+        is_last_step = getattr(self, "_pending_arrival", True) and (self.events_done + 1) >= self.event_horizon
+        due_date_td_increase = None
+        due_date_memory_state = None
+        due_date_greedy_candidate_state = None
+        if getattr(configs, "hl_use_due_date_memory_state", False):
+            memory = getattr(self, "_due_date_state_memory", None)
+            due_date_memory_state = (
+                memory.features(self.orch, t_now) if memory is not None
+                else (0.0,) * HL_DUE_DATE_MEMORY_STATE_DIM
+            )
+            if getattr(configs, "hl_use_due_date_greedy_candidate_state", False):
+                due_date_greedy_candidate_state = (
+                    self.orch.greedy_due_date_repair_state(t_now, memory.pending_job_ids())
+                    if memory is not None else (0.0,) * HL_DUE_DATE_GREEDY_STATE_DIM
+                )
+        elif getattr(configs, "hl_use_due_date_td_increase_state", False):
+            due_date_td_increase = sum(
+                record["td_change"] for record in getattr(self, "_pending_due_changes", ())
+            )
         obs = calculate_hl_gate_state(
             len(self.orch.buffer),
             self.orch.machine_free_time,
@@ -703,6 +831,11 @@ class HLGateEnv(gym.Env):
             buffer_jobs=self.orch.buffer,
             arrival_history_stats=self.arrival_history.snapshot(t_now),
             buffer_tail_slack_stats=self.orch.get_buffer_tail_slack_stats(t_now),
+            due_date_td_increase=due_date_td_increase,
+            due_date_memory_state=due_date_memory_state,
+            due_date_greedy_candidate_state=due_date_greedy_candidate_state,
+            wip_optimistic_negative_slack_sum=wip_job_stats.get(HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY),
+            include_wip_td_gap=bool(getattr(configs, "hl_use_wip_td_gap_state", False)),
         )
         if self.use_ll_buffer_embedding:
             obs = np.concatenate((obs, self._compute_ll_buffer_embedding()), axis=0).astype(np.float32)
@@ -836,10 +969,16 @@ class HLGateEnv(gym.Env):
         self._prev_arrival_time = 0.0
         self.steps_since_last_release = 0
 
-        while not self._is_decision_event(self.events_done + 1):
-            _, _, done = self._single_arrival_step(0)
-            if done:
-                break
+        self._reset_due_date_timeline()
+        if self.due_date_settings.count:
+            while not self._mixed_event_requires_decision():
+                self._execute_mixed_event(HOLD_ACTION)
+                self._advance_mixed_timeline()
+        else:
+            while not self._is_decision_event(self.events_done + 1):
+                _, _, done = self._single_arrival_step(0)
+                if done:
+                    break
 
         return self._observe(), {
             "t_now": self.t_now,
@@ -849,6 +988,8 @@ class HLGateEnv(gym.Env):
         }
 
     def step(self, action: int):
+        if self.due_date_settings.count:
+            return self._step_due_date_timeline(action)
         K = self._decision_interval()
 
         while not self._is_decision_event(self.events_done + 1):
@@ -901,11 +1042,12 @@ class HLGateEnv(gym.Env):
         accumulated_info["action_mask"] = self.get_action_mask()
         return self._observe(), accumulated_reward, done, False, accumulated_info
 
-    def _single_arrival_step(self, action: int):
+    def _single_arrival_step(self, action: int, *, is_mixed=False, is_arrival=True, due_changes=()):
         t_event = float(self.t_now)
         t_next = float(self.t_next)
-        current_event_idx = int(self.events_done + 1)
+        current_event_idx = int(self.events_done + int(is_arrival))
         inter_arrival = float(t_event - self._prev_arrival_time)
+        due_change_delta_td = sum(record["td_change"] for record in due_changes)
         executed_action = int(action)
         action_dim = get_hl_action_dim(configs)
         if executed_action < HOLD_ACTION or executed_action >= action_dim:
@@ -914,9 +1056,11 @@ class HLGateEnv(gym.Env):
             )
         if (lower_method_for_action(executed_action) == "greedy_insertion"
                 and not self.get_action_mask()[executed_action]):
-            raise ValueError("Greedy is unavailable: no eligible buffer jobs under its selection rule")
+            raise ValueError("Greedy is unavailable: no eligible buffer job or pending repair")
+        if is_mixed and not is_arrival and not self.get_action_mask()[executed_action]:
+            raise ValueError("Action is unavailable at this due-date event")
         forced_last_release = bool(
-            current_event_idx >= self.event_horizon and executed_action == HOLD_ACTION
+            is_arrival and current_event_idx >= self.event_horizon and executed_action == HOLD_ACTION
         )
         if forced_last_release:
             executed_action = HOLD_ACTION + 1
@@ -933,11 +1077,32 @@ class HLGateEnv(gym.Env):
             "common_operation_count": 0,
         }
         release_stability_cost = 0.0
+        released_jobs = 0
+        repaired_job_ids = []
+        pure_reschedule = False
+        due_memory = getattr(self, "_due_date_state_memory", None)
+        dispatch = None
         if release:
             before_plan_rows = [
                 dict(row) for row in getattr(self.orch, "_last_full_rows", [])
             ]
-            release_with_lower_method(self.orch, t_event, lower_method=lower_method)
+            selection = {}
+            if due_memory is not None and lower_method == "greedy_insertion":
+                pending = due_memory.pending_job_ids()
+                if pending:
+                    selection["greedy_pending_job_ids"] = pending
+            dispatch = release_with_lower_method(
+                self.orch, t_event, lower_method=lower_method, **selection,
+            )
+            if due_memory is not None:
+                due_memory.on_dispatch(lower_method, dispatch)
+            repaired_job_ids = dispatch.get("repaired_job_ids", [])
+            if selection and dispatch.get("event") == "tick":
+                release = False
+            if due_changes:
+                released_jobs = len(dispatch["released_job_ids"])
+                pure_reschedule = not released_jobs and dispatch.get("operations_count", 0) > 0
+        if release:
             self.release_count += 1
             self.agent_release_count += 1
             self.steps_since_last_release = 0
@@ -971,10 +1136,14 @@ class HLGateEnv(gym.Env):
                 release_stability_metrics["machine_change_count"]
             )
         else:
-            self.orch.tick_without_release(t_event)
+            if dispatch is None:
+                self.orch.tick_without_release(t_event)
             self.steps_since_last_release += 1
         actual_td_now = float(self.orch.get_total_tardiness_estimate(self.all_job_due_dates))
         actual_mk_now = self._current_plan_makespan(t_event)
+        if due_changes:
+            # The external TD shock is charged now, not again at the next release.
+            self._last_release_td += due_change_delta_td
 
         # Buffer and release-level schedule stability rewards.
         scale = self.time_scale
@@ -997,9 +1166,11 @@ class HLGateEnv(gym.Env):
             if slack < 0.0:
                 total_neg_slack += float(-slack)
         r_buf = -(total_neg_slack * float(getattr(configs, "hl_buffer_penalty_coef", 0.0))) / self.time_scale
+        if not is_arrival:
+            r_buf = 0.0
 
-        self.events_done += 1
-        done = bool(self.events_done >= self.event_horizon)
+        self.events_done = current_event_idx
+        done = bool(is_arrival and self.events_done >= self.event_horizon)
 
         r_td = 0.0
         r_mk = 0.0
@@ -1018,7 +1189,9 @@ class HLGateEnv(gym.Env):
         if done:
             while len(self.orch.buffer) > 0:
                 before_flush = [dict(row) for row in self.orch._last_full_rows]
-                terminal_ppo_flush(self.orch, t_next)
+                dispatch = terminal_ppo_flush(self.orch, t_next)
+                if due_memory is not None:
+                    due_memory.on_dispatch("ppo_reschedule", dispatch)
                 self.release_count += 1
                 flush_metrics = compute_dynamic_stability_counts(
                     before_flush, self.orch._last_full_rows, t_next)
@@ -1054,9 +1227,10 @@ class HLGateEnv(gym.Env):
                     getattr(configs, "hl_mk_reward_coef", 0.0)
                 )
                 r_mk = float(r_mk_raw)
-        else:
+        elif not is_mixed:
             self._advance_to_next_arrival()
-        self._prev_arrival_time = t_event
+        if is_arrival:
+            self._prev_arrival_time = t_event
 
         if (release or done) and td_credit_mode == "step_only" and abs(td_coef) > 1e-12:
             agent_td_delta = float(actual_td_now - self._last_release_td)
@@ -1092,6 +1266,14 @@ class HLGateEnv(gym.Env):
                 agent_mk_delta = float(actual_mk_now - self._last_release_mk)
                 r_mk = float((-(agent_mk_delta) / scale) * mk_coef)
                 self._last_release_mk = float(actual_mk_now)
+        if due_changes:
+            r_td -= due_change_delta_td / scale * td_coef
+            for record in due_changes:
+                record.update(
+                    action=get_hl_action_names(configs)[executed_action],
+                    released_jobs=released_jobs, pure_reschedule=pure_reschedule,
+                    repaired_job_ids=repaired_job_ids,
+                )
         reward = r_stab + r_buf + r_td + r_mk
 
         info = {
@@ -1102,6 +1284,7 @@ class HLGateEnv(gym.Env):
             "requested_action": int(action),
             "executed_action": int(executed_action),
             "lower_method": lower_method,
+            "repaired_job_ids": repaired_job_ids,
             "actual_td": actual_td_now,
             "baseline_td": float(self.baseline_final_td),
             "baseline_event_td": float(baseline_step_td),
@@ -1147,5 +1330,14 @@ class HLGateEnv(gym.Env):
             "baseline_event_cadence": int(getattr(self, "baseline_event_cadence", self._effective_baseline_event_cadence(self.baseline_cadence))),
             "td_gap_vs_baseline_cadence": float(td_gap),
         }
+        if is_mixed:
+            info.update(
+                is_arrival=is_arrival,
+                due_date_changes_this_step=len(due_changes),
+                due_date_td_change=float(due_change_delta_td),
+                due_date_events_planned=self.due_date_settings.count,
+                due_date_events_seen=len(self.due_date_event_log),
+                due_date_events_applied=len(self._changed_job_ids),
+            )
         
         return float(reward), info, done

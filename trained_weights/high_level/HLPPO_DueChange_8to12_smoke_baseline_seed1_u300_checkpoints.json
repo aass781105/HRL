@@ -1,0 +1,23 @@
+{
+  "Model_Name": "HLPPO_DueChange_8to12_smoke_baseline_seed1_u300",
+  "Selection_Criterion": "minimum mean validation OBJ; ties keep earlier update",
+  "Context": {
+    "Config_Path": "yaml_config/HLPPO_DueChange_8to12_smoke_baseline_seed1_u300.yml",
+    "Manual_State_Dim": 40,
+    "Manual_State_Schema": "state40_due_date_memory_v1",
+    "Greedy_Buffer_Selection": "negative_tail_slack",
+    "Greedy_Max_Orders_Per_Release": 5,
+    "Validation_Every": 0,
+    "Validation_Scenarios": null,
+    "Validation_Seeds": null,
+    "Validation_Greedy_Overrides": {},
+    "Objective_Stability_Coef": 0.5,
+    "Objective_Performance_Coef": 0.5
+  },
+  "Best_Validation": null,
+  "Last": {
+    "Update": 300,
+    "Weight_Path": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\high_level\\HLPPO_DueChange_8to12_smoke_baseline_seed1_u300_last.pth",
+    "Legacy_Weight_Path": "C:\\Users\\123\\Desktop\\\u674e\u4fe1\u7ff0\\\u78a9\u4e00\\PPO_FJSP\\FJSP-DRL-main_NO_GNN\\trained_weights\\high_level\\HLPPO_DueChange_8to12_smoke_baseline_seed1_u300.pth"
+  }
+}

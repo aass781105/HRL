@@ -47,6 +47,21 @@ class ValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overlap"):
             training.validation_case_plan()
 
+    def test_due_date_validation_honors_interval_one_override(self):
+        self.config.n_m = 5
+        self.config.scheduler_type = "PPO"
+        self.config.interarrival_mean = 25
+        self.config.burst_size = 1
+        self.config.event_horizon = 160
+        self.config.hl_due_date_change_count = 40
+        self.config.hl_gate_decision_interval = 2
+        with patch.object(training, "HLGateEnv") as env:
+            training.build_env()
+            self.assertIsNone(env.call_args.kwargs["decision_interval_override"])
+            training.build_env(decision_interval_override=1)
+            self.assertEqual(env.call_args.kwargs["decision_interval_override"], 1)
+        self.assertEqual(self.config.hl_gate_decision_interval, 2)
+
     def test_duplicate_cases_rejected_and_legacy_seed_supported(self):
         self.config.hl_ppo_validation_seeds = [999, 999]
         with self.assertRaisesRegex(ValueError, "Duplicate"):

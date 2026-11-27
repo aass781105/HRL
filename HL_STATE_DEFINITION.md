@@ -11,6 +11,38 @@ The default high-level observation has 34 `float32` features:
 state = [s0, s1, ..., s33]
 ```
 
+The due-date experiment YAMLs enable `hl_use_due_date_memory_state`. This
+adds six features after the unchanged base vector:
+
+| Index | Feature | Definition |
+| --- | --- | --- |
+| `s34` | Pending due-date TD increase | Sum of positive pre-action TD changes for pending jobs that can still be moved, divided by `S`. A scheduled job drops out once it has no unstarted operation. A delay or a buffer job without a planned completion contributes zero. |
+| `s35` | Latest pending changed job position | `1` for buffer, `-1` for scheduled, `0` when the latest changed job is no longer tracked. |
+| `s36` | Latest changed job slack | In buffer, earliest-tail slack with the new due date. If scheduled, new due date minus current planned job completion. Divided by `S`. |
+| `s37` | Latest changed job reorderable operations | All operations in buffer; if scheduled, only operations with start time at or after the decision time. |
+| `s38` | Latest changed job reorderable work | Sum of average eligible-machine processing times of those operations, divided by `S`. |
+| `s39` | Signed due-date shift | New due date minus old due date, divided by `S`. An advance is negative; a delay is positive. |
+
+HOLD and arrivals preserve the memory. Completion removes the corresponding
+job. Greedy removes tags from buffer jobs it schedules and from a scheduled
+job it tries to repair, even when the trial plan is rejected.
+A full PPO dispatch that actually replans operations clears all
+pending jobs. When the latest changed job is removed, `s35` through `s39`
+become zero; older jobs keep their tags and may still contribute to `s34`.
+Greedy can select from those tags even when the latest slot is empty. It
+reserves at most one of its five slots for a tagged scheduled job that is
+projected late and has an unstarted operation. Buffer jobs follow the ordinary
+tail-slack rule with their current due dates, without priority from their tags.
+Among eligible scheduled jobs, Greedy picks
+the largest projected tardiness under the new due dates (most recent change
+first on ties). A scheduled repair is accepted only if it
+changes that job's plan and improves the release OBJ under the current dates.
+None of these rules
+undo a new due date or make a job eligible for a second change.
+
+For 35-feature checkpoints, `hl_use_due_date_td_increase_state=true` retains
+the old single-event TD feature when the memory option is disabled.
+
 The state is assembled by `HLGateEnv._observe()` at the current simulation time
 `t_now`, before the next high-level action is applied. The main implementation
 is in:
@@ -23,7 +55,7 @@ If `hl_use_ll_buffer_embedding=true`, an additional learned embedding is
 appended:
 
 ```text
-state_dim = 34 + hl_ll_buffer_embedding_dim
+state_dim = manual_state_dim + hl_ll_buffer_embedding_dim
 ```
 
 The default embedding dimension is 128. With the default configuration,

@@ -2,16 +2,65 @@ import numpy as np
 
 HL_GATE_STATE_DIM = 34
 HL_GATE_STATE_SCHEMA = "state34_tail_negative_log_count_v1"
+HL_DUE_DATE_TD_INCREASE_STATE_SCHEMA = "state35_due_date_td_increase_v1"
+HL_DUE_DATE_MEMORY_STATE_SCHEMA = "state40_due_date_memory_v1"
+HL_DUE_DATE_MEMORY_STATE_DIM = 6
+HL_DUE_DATE_GREEDY_STATE_SCHEMA = "state43_due_date_greedy_candidate_v1"
+HL_DUE_DATE_GREEDY_STATE_DIM = 3
+HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY = "wip_optimistic_negative_slack_sum"
 HL_LL_BUFFER_EMBED_DIM = 128
 # Index of the explicit episode-position flag in the manual state vector.
 HL_IS_LAST_STEP_INDEX = 25
 
 
+def _wip_extension_count(config) -> int:
+    bound = bool(getattr(config, "hl_use_wip_optimistic_negative_slack_state", False))
+    gap = bool(getattr(config, "hl_use_wip_td_gap_state", False))
+    if gap and not bound:
+        raise ValueError("WIP TD gap requires the optimistic negative slack state")
+    return int(bound) + int(gap)
+
+
+def get_hl_manual_state_dim(config=None) -> int:
+    extra = _wip_extension_count(config)
+    if getattr(config, "hl_use_due_date_greedy_candidate_state", False):
+        if not getattr(config, "hl_use_due_date_memory_state", False):
+            raise ValueError("Due-date Greedy candidate state requires the due-date memory state")
+        return HL_GATE_STATE_DIM + HL_DUE_DATE_MEMORY_STATE_DIM + HL_DUE_DATE_GREEDY_STATE_DIM + extra
+    if getattr(config, "hl_use_due_date_memory_state", False):
+        return HL_GATE_STATE_DIM + HL_DUE_DATE_MEMORY_STATE_DIM + extra
+    return HL_GATE_STATE_DIM + int(bool(getattr(config, "hl_use_due_date_td_increase_state", False))) + extra
+
+
+def get_hl_manual_state_schema(config=None) -> str:
+    dimension = get_hl_manual_state_dim(config)
+    if getattr(config, "hl_use_due_date_greedy_candidate_state", False):
+        schema = HL_DUE_DATE_GREEDY_STATE_SCHEMA
+    elif getattr(config, "hl_use_due_date_memory_state", False):
+        schema = HL_DUE_DATE_MEMORY_STATE_SCHEMA
+    elif getattr(config, "hl_use_due_date_td_increase_state", False):
+        schema = HL_DUE_DATE_TD_INCREASE_STATE_SCHEMA
+    else:
+        schema = HL_GATE_STATE_SCHEMA
+    if getattr(config, "hl_use_wip_optimistic_negative_slack_state", False):
+        extension = "wip_optimistic_negative_slack"
+        if getattr(config, "hl_use_wip_td_gap_state", False):
+            extension += "_td_gap"
+        return f"state{dimension}_{extension}_{schema.split('_', 1)[1]}"
+    return schema
+
+
+def get_hl_is_last_step_index(config=None) -> int:
+    """WIP extensions precede the episode-position flag."""
+    return HL_IS_LAST_STEP_INDEX + _wip_extension_count(config)
+
+
 def get_hl_gate_state_dim(config=None) -> int:
     """Return the actual high-level observation dimension for the active config."""
+    manual_dim = get_hl_manual_state_dim(config)
     if config is not None and bool(getattr(config, "hl_use_ll_buffer_embedding", False)):
-        return HL_GATE_STATE_DIM + int(getattr(config, "hl_ll_buffer_embedding_dim", HL_LL_BUFFER_EMBED_DIM))
-    return HL_GATE_STATE_DIM
+        return manual_dim + int(getattr(config, "hl_ll_buffer_embedding_dim", HL_LL_BUFFER_EMBED_DIM))
+    return manual_dim
 
 
 def compute_buffer_slack_stats(buffer_jobs, due_dates=None, reference_time: float = 0.0):
@@ -236,6 +285,11 @@ def calculate_hl_gate_state(
     buffer_jobs=None,
     arrival_history_stats: dict = None,
     buffer_tail_slack_stats: dict = None,
+    due_date_td_increase: float = None,
+    due_date_memory_state: tuple = None,
+    due_date_greedy_candidate_state: tuple = None,
+    wip_optimistic_negative_slack_sum: float = None,
+    include_wip_td_gap: bool = False,
 ) -> np.ndarray:
     """
     State vector for the high-level gate agent.
@@ -256,7 +310,7 @@ def calculate_hl_gate_state(
     buf_q25 = 0.0
     buf_neg_sum = buf_total_work = 0.0
     w_min = w_avg = w_rat = c_log = w_std = w_cnt = w_total_rem = 0.0
-    w_op_cnt = 0.0
+    w_op_cnt = p_td = 0.0
     wip_avg_machine_tail = wip_avg_machine_tail_gap = 0.0
 
     if buffer_stats:
@@ -291,6 +345,14 @@ def calculate_hl_gate_state(
         w_op_cnt = max(0.0, float(wip_op_count or wip_job_stats.get("wip_op_count", 0.0)))
 
     w_op_log_count = float(np.log1p(w_op_cnt))
+    w_slack_bound = (
+        [] if wip_optimistic_negative_slack_sum is None
+        else [wip_optimistic_negative_slack_sum / time_scale]
+    )
+    if include_wip_td_gap:
+        if wip_optimistic_negative_slack_sum is None:
+            raise ValueError("WIP TD gap requires an optimistic TD lower bound")
+        w_slack_bound.append(max(0.0, p_td - wip_optimistic_negative_slack_sum) / time_scale)
 
     o18 = float(inter_arrival_scaled)
     o21, o22 = _buffer_machine_demand_stats(buffer_jobs, mft_abs, t_now, n_machines)
@@ -300,13 +362,23 @@ def calculate_hl_gate_state(
     if tail is None:
         tail = compute_buffer_tail_slack_stats(buffer_jobs, mft_abs, t_now)
 
+    change_features = []
+    if due_date_memory_state is not None:
+        td, position, slack, op_count, work, due_shift = due_date_memory_state
+        change_features = [td / time_scale, position, slack / time_scale,
+                           op_count, work / time_scale, due_shift / time_scale]
+    elif due_date_td_increase is not None:
+        change_features = [max(0.0, due_date_td_increase) / time_scale]
+    if due_date_greedy_candidate_state is not None:
+        change_features.extend(value / time_scale for value in due_date_greedy_candidate_state)
+
     return np.array(
         [
             # Buffer: size, urgency, demand concentration, and load overlap.
             o0, buf_neg, buf_min, buf_avg, buf_std, buf_q25,
             buf_neg_sum, buf_total_work, o21, o22,
             # WIP: job urgency, work, and reorderable operation count.
-            w_min, w_avg, w_rat, w_std, w_cnt, c_log, w_total_rem, w_op_log_count,
+            w_min, w_avg, w_rat, w_std, *w_slack_bound, w_cnt, c_log, w_total_rem, w_op_log_count,
             # Machine and schedule capacity.
             o1, o2, o10, o15, o3, o17,
             # Arrival timing and episode position.
@@ -321,6 +393,7 @@ def calculate_hl_gate_state(
             # All-buffer urgency at the earliest machine tail, not only five jobs.
             float(np.log1p(tail.get("negative_slack_count", 0))),
             float(tail.get("negative_slack_sum", 0.0)) / time_scale,
+            *change_features,
         ],
         dtype=np.float32,
     )

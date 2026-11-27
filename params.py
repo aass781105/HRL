@@ -165,6 +165,16 @@ parser.add_argument('--hl_due_date_k_urgent_low', type=float, default=1.5, help=
 parser.add_argument('--hl_due_date_k_urgent_high', type=float, default=2.5, help='Upper bound of workload multiplier k for urgent due dates.')
 parser.add_argument('--hl_due_date_k_normal_low', type=float, default=6.5, help='Lower bound of workload multiplier k for normal due dates.')
 parser.add_argument('--hl_due_date_k_normal_high', type=float, default=8.5, help='Upper bound of workload multiplier k for normal due dates.')
+parser.add_argument('--hl_use_yaml_normal_due_range', type=str2bool, default=False, help='Use configured normal due-date bounds instead of scenario defaults.')
+parser.add_argument('--hl_due_date_change_count', type=int, default=0, help='Number of due-date events per episode; zero disables them.')
+parser.add_argument('--hl_due_date_advance_count', type=int, default=0, help='Number of due-date advances per episode.')
+parser.add_argument('--hl_due_date_delay_count', type=int, default=0, help='Number of due-date delays per episode.')
+parser.add_argument('--hl_due_date_change_percentages', type=float, nargs='+', default=(30, 50, 70), help='Equally likely percentages of the remaining time to the due date.')
+parser.add_argument('--hl_use_due_date_td_increase_state', type=str2bool, default=False, help='Append the positive planned TD change caused by the current due-date event.')
+parser.add_argument('--hl_use_due_date_memory_state', type=str2bool, default=False, help='Use six due-date memory features instead of the single event TD feature.')
+parser.add_argument('--hl_use_due_date_greedy_candidate_state', type=str2bool, default=False, help='Append projected TD, processing slack, and movable work of the first Greedy due-date repair candidate.')
+parser.add_argument('--hl_use_wip_optimistic_negative_slack_state', type=str2bool, default=False, help='Include the sum of unavoidable TD at optimistic earliest completion in the WIP feature group.')
+parser.add_argument('--hl_use_wip_td_gap_state', type=str2bool, default=False, help='Include the gap between planned WIP TD and its optimistic lower bound.')
 
 # ============================
 # Unified Scheduling Controller
@@ -309,6 +319,9 @@ parser.add_argument('--hl_ll_buffer_embedding_dim', type=int, default=128, help=
 parser.add_argument('--hl_ll_buffer_projection_dim', type=int, default=16, help='Projection dimension for LL buffer embedding inside PPO gate model.')
 parser.add_argument('--hl_initial_release_prob', type=float, default=-1.0, help='Optional initial PPO gate release probability prior. Set <=0 to disable.')
 parser.add_argument('--hl_ppo_updates', type=int, default=200, help='Number of PPO gate updates')
+parser.add_argument('--hl_ppo_resume_dir', type=str, default='', help='Persistent output directory; automatically resume the latest complete checkpoint there')
+parser.add_argument('--hl_ppo_checkpoint_every', type=int, default=10, help='Save a training checkpoint every N completed updates when resume is enabled')
+parser.add_argument('--hl_ppo_stop_after_update', type=int, default=0, help='Pause after this update without changing the total update budget; 0 runs to completion')
 parser.add_argument('--hl_ppo_num_envs', type=int, default=4, help='Number of PPO gate training environments collected per update')
 parser.add_argument('--hl_ppo_max_parallel_envs', type=int, default=0, help='Maximum simultaneous PPO gate environments; 0 uses num_envs. A partial final wave leaves unused workers idle')
 parser.add_argument('--hl_ppo_use_async_envs', type=str2bool, default=True, help='Use AsyncVectorEnv for PPO gate collection; falls back to SyncVectorEnv on failure')

@@ -18,6 +18,95 @@ class TailSlackSelectionTests(unittest.TestCase):
         limit_patch.start()
         self.addCleanup(limit_patch.stop)
 
+    def test_older_due_change_can_enable_greedy_with_empty_buffer(self):
+        from due_date_events import DueDateStateMemory
+        from hl_gate_env import HLGateEnv, release_with_lower_method
+
+        self.old.meta["due_date"] = 12.0
+        self.old.operations[1] = fixtures.h.OperationSpec(time_row=[20, 5])
+        self.orch.buffer = []
+        self.orch._last_full_rows[1].update(machine=0, end=40, duration=20, due=40.0)
+        memory = DueDateStateMemory()
+        memory.record_change(dict(applied=True, job_id=17, old_due=40, new_due=12, td_change=13))
+        memory.record_change(dict(applied=True, job_id=91, old_due=15, new_due=10, td_change=0))
+        memory.on_dispatch("greedy_insertion", dict(operations_count=1, released_job_ids=[91]))
+        self.assertEqual(memory.features(self.orch, 5), (13, 0, 0, 0, 0, 0))
+
+        env = object.__new__(HLGateEnv)
+        env.orch, env.t_now, env._pending_arrival = self.orch, 5, False
+        env._due_date_state_memory = memory
+        with patch.multiple(fixtures.h.configs, hl_action_mode="lower_methods", scheduler_type="PPO"):
+            self.assertTrue(env.get_action_mask()[2])
+            env.t_now = 21
+            self.assertFalse(env.get_action_mask()[2])
+            self.assertEqual(memory.features(self.orch, 21)[0], 0)
+            original_prefix = dict(self.orch._last_full_rows[0])
+            result = release_with_lower_method(
+                self.orch, 5, lower_method="greedy_insertion",
+                greedy_pending_job_ids=memory.pending_job_ids(),
+            )
+        self.assertEqual(result["released_job_ids"], [])
+        self.assertEqual(result["repaired_job_ids"], [17])
+        self.assertEqual(self.orch._last_full_rows[0], original_prefix)
+        self.assertEqual(self.orch._last_full_rows[1]["start"], 10)
+        self.assertEqual(self.orch._last_full_rows[1]["machine"], 1)
+        self.assertGreater(self.orch._last_full_rows[1]["end"], self.old.meta["due_date"])
+        memory.on_dispatch("greedy_insertion", result)
+        self.assertEqual(memory.pending_job_ids(), ())
+
+    def test_due_repair_reserves_one_of_five_slots(self):
+        self.old.meta["due_date"] = 12.0
+        self.orch.buffer = [job(jid, [[1, 0]], due=7, arrival=5) for jid in range(100, 106)]
+        self.orch.machine_free_time[:] = [10, 25]
+        for item in self.orch.buffer:
+            item.meta["total_proc_time"] = 1.0
+        for pending in ((17,), (105, 17)):
+            with self.subTest(pending=pending):
+                selected, repair_id = self.orch.greedy_due_date_candidates(5, pending)
+                self.assertEqual(repair_id, 17)
+                self.assertEqual([item.job_id for item in selected], [100, 101, 102, 103])
+        selected, repair_id = self.orch.greedy_due_date_candidates(5, (105,))
+        self.assertIsNone(repair_id)
+        self.assertEqual([item.job_id for item in selected], [100, 101, 102, 103, 104])
+
+        self.orch.buffer[-1].meta["due_date"] = 6.0
+        selected, repair_id = self.orch.greedy_due_date_candidates(5, (105,))
+        self.assertIsNone(repair_id)
+        self.assertEqual([item.job_id for item in selected], [105, 100, 101, 102, 103])
+
+    def test_due_repair_chooses_highest_current_td_then_recency(self):
+        self.old.meta["due_date"] = 5.0  # TD 20, although changed earlier.
+        recent = job(18, [[0, 5]], due=22)
+        self.orch._last_jobs_snapshot.append(recent)
+        self.orch._last_full_rows.append(fixtures.row(18, 0, 1, 25, 30))
+        self.orch.buffer = []
+        self.assertEqual(self.orch.greedy_due_date_candidates(5, (18, 17)), ([], 17))
+        recent.meta["due_date"] = 10.0
+        self.assertEqual(self.orch.greedy_due_date_candidates(5, (18, 17)), ([], 18))
+
+    def test_noop_due_repair_keeps_plan_but_clears_attempted_tag(self):
+        from due_date_events import DueDateStateMemory
+
+        self.old.meta["due_date"] = 12.0
+        self.orch.buffer = []
+        self.orch._last_full_rows[1].update(start=10, end=15)
+        before = [dict(row) for row in self.orch._last_full_rows]
+        memory = DueDateStateMemory()
+        memory.record_change(dict(applied=True, job_id=18, old_due=30, new_due=20, td_change=0))
+        memory.record_change(dict(applied=True, job_id=17, old_due=40, new_due=12, td_change=3))
+        self.assertEqual(memory.features(self.orch, 5)[0], 3)
+        result = self.orch.event_release_and_reschedule(
+            5, lower_method="greedy_insertion", greedy_pending_job_ids=memory.pending_job_ids(),
+        )
+        self.assertEqual(result["event"], "tick")
+        self.assertEqual(result["released_job_ids"], [])
+        self.assertEqual(result["attempted_repair_job_ids"], [17])
+        self.assertFalse(result.get("repaired_job_ids"))
+        self.assertEqual(self.orch._last_full_rows, before)
+        memory.on_dispatch("greedy_insertion", result)
+        self.assertEqual(memory.pending_job_ids(), (18,))
+        self.assertEqual(memory.features(self.orch, 5), (0, 0, 0, 0, 0, 0))
+
     def test_min_slack_uses_current_time_without_tail_reference_or_cutoff(self):
         jobs = [job(100+i, [[1, 0]], due=due, arrival=5)
                 for i, due in enumerate([40, 20, 20])]

@@ -72,3 +72,19 @@ class HighLevelCheckpointWriter:
             "Legacy_Weight_Path": os.path.abspath(self.legacy_path),
         }
         self._save_metadata()
+
+    def resume_state(self):
+        weights = None if self.best_update is None else torch.load(
+            self.best_path, map_location="cpu", weights_only=True)
+        return {"best": self.metadata["Best_Validation"], "weights": weights}
+
+    def restore_resume_state(self, state):
+        best = state["best"]
+        if best is not None:
+            self.best_update = int(best["Update"])
+            self.best_obj = float(best["OBJ"])
+            self.metadata["Best_Validation"] = {**best, "Weight_Path": os.path.abspath(self.best_path)}
+            _atomic_write(self.best_path, lambda temporary: torch.save(state["weights"], temporary))
+        elif os.path.exists(self.best_path):
+            os.replace(self.best_path, self.best_path + ".uncommitted")
+        self._save_metadata()

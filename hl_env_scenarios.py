@@ -133,6 +133,13 @@ def scenario_config(config, scenario: str):
         setattr(cfg, "hl_due_date_k_normal_high", 10.0)
     else:
         raise ValueError(f"Unknown concrete scenario={scenario!r}")
+    if bool(getattr(config, "hl_use_yaml_normal_due_range", False)):
+        low = float(config.hl_due_date_k_normal_low)
+        high = float(config.hl_due_date_k_normal_high)
+        if not np.isfinite([low, high]).all() or not 0.0 < low <= high:
+            raise ValueError("Normal due-date bounds must be finite and satisfy 0 < low <= high")
+        cfg.hl_due_date_k_normal_low = low
+        cfg.hl_due_date_k_normal_high = high
     setattr(cfg, "hl_env_scenario_resolved", scenario)
     return cfg
 

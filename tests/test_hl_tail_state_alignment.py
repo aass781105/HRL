@@ -22,8 +22,12 @@ with patch.object(sys, "argv", [sys.argv[0]]):
     from model.hl_gate_state import (
         CumulativeArrivalStats,
         HL_GATE_STATE_DIM, HL_IS_LAST_STEP_INDEX,
+        HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY,
         calculate_hl_gate_state, compute_wip_machine_tail_stats,
         get_hl_gate_state_dim,
+        get_hl_is_last_step_index,
+        get_hl_manual_state_dim,
+        get_hl_manual_state_schema,
     )
     from model.hl_ppo_gate_model import HLPPOGateNet
 
@@ -88,6 +92,51 @@ class TailStateAlignmentTests(unittest.TestCase):
         config = SimpleNamespace(hl_use_ll_buffer_embedding=True, hl_ll_buffer_embedding_dim=128)
         self.assertEqual(get_hl_gate_state_dim(config), 162)
 
+    def test_optional_due_date_state_uses_positive_pre_action_td_change(self):
+        env = self.make_env()
+        with patch.object(env.orch, "compute_idle_stats", return_value=(0.0, 0.0)), \
+             patch.object(env.orch, "get_wip_job_stats", return_value={}):
+            legacy = env._observe()
+            with patch.dict(vars(training.configs), dict(hl_use_due_date_td_increase_state=True)):
+                for changes, expected in (([], 0), ([-20], 0), ([0], 0), ([20], 4), ([20, -5], 3)):
+                    env._pending_due_changes = [dict(td_change=delta) for delta in changes]
+                    actual = env._observe()
+                    self.assertEqual(actual.shape, (35,))
+                    self.assertEqual(actual[34], expected)
+                    np.testing.assert_array_equal(actual[:34], legacy)
+
+    def test_due_date_state_dim_and_encoder_split(self):
+        config = SimpleNamespace(hl_use_due_date_td_increase_state=True,
+                                 hl_use_ll_buffer_embedding=True, hl_ll_buffer_embedding_dim=8)
+        self.assertEqual(get_hl_manual_state_dim(config), 35)
+        self.assertEqual(get_hl_gate_state_dim(config), 43)
+        self.assertEqual(get_hl_manual_state_schema(config), "state35_due_date_td_increase_v1")
+        model = HLPPOGateNet(obs_dim=43, n_actions=3, hidden=16, num_layers=1,
+                             manual_obs_dim=35, ll_embed_raw_dim=8)
+        logits, _ = model(torch.zeros(1, 43))
+        self.assertEqual(tuple(logits.shape), (1, 3))
+
+    def test_due_date_memory_adds_six_scaled_values_without_changing_legacy_prefix(self):
+        config = SimpleNamespace(hl_use_due_date_memory_state=True,
+                                 hl_use_due_date_td_increase_state=True,
+                                 hl_use_ll_buffer_embedding=True, hl_ll_buffer_embedding_dim=8)
+        self.assertEqual(get_hl_manual_state_dim(config), 40)
+        self.assertEqual(get_hl_gate_state_dim(config), 48)
+        self.assertEqual(get_hl_manual_state_schema(config), "state40_due_date_memory_v1")
+        env = self.make_env()
+        with patch.object(env.orch, "compute_idle_stats", return_value=(0.0, 0.0)), \
+             patch.object(env.orch, "get_wip_job_stats", return_value={}):
+            legacy = env._observe()
+            env._due_date_state_memory = SimpleNamespace(
+                features=lambda *_: (20, -1, -30, 2, 60, 15),
+            )
+            with patch.dict(vars(training.configs),
+                            dict(hl_use_due_date_memory_state=True, hl_use_due_date_td_increase_state=True)):
+                obs = env._observe()
+        self.assertEqual(obs.shape, (40,))
+        np.testing.assert_array_equal(obs[:34], legacy)
+        np.testing.assert_array_equal(obs[34:], (4, -1, -6, 2, 12, 3))
+
     def test_worker_observation_log_counts_all_strictly_negative_tail_jobs(self):
         env = self.make_env(tails=(30., 40., 50.))
         # Tail slacks are -15, 0, +15, while ordinary slacks are all positive.
@@ -97,6 +146,106 @@ class TailStateAlignmentTests(unittest.TestCase):
         self.assertEqual(float(obs[1]), 0.)
         self.assertAlmostEqual(float(obs[32]), np.log1p(1), places=6)
         self.assertEqual(float(obs[33]), 3.)
+
+    def test_state43_uses_actual_greedy_candidate_without_changing_state40(self):
+        from due_date_events import DueDateStateMemory
+
+        env = self.make_env()
+        orch = env.orch
+        older = JobSpec(40, [
+            OperationSpec(time_row=[0, 10, 12]),
+            OperationSpec(time_row=[20, 2, 0]),
+        ], {"due_date": 20.0, "op_offset": 3})
+        newer = JobSpec(41, [OperationSpec(time_row=[0, 5, 9])], {"due_date": 27.0})
+        orch._last_jobs_snapshot = [older, newer]
+        orch._last_full_rows = [
+            dict(job=40, op=3, machine=1, start=5.0, end=15.0),
+            dict(job=40, op=4, machine=0, start=30.0, end=50.0),
+            dict(job=41, op=0, machine=1, start=30.0, end=35.0),
+        ]
+        memory = env._due_date_state_memory = DueDateStateMemory()
+        for job in (older, newer, orch.buffer[0]):
+            memory.record_change(dict(applied=True, job_id=job.job_id, old_due=60.0,
+                                      new_due=job.meta["due_date"], td_change=1.0))
+        with patch.multiple(training.configs, hl_use_due_date_memory_state=True,
+                            hl_use_due_date_greedy_candidate_state=False), \
+             patch.object(orch, "compute_idle_stats", return_value=(0.0, 0.0)), \
+             patch.object(orch, "get_wip_job_stats", return_value={}):
+            state40 = env._observe()
+            training.configs.hl_use_due_date_greedy_candidate_state = True
+            state43 = env._observe()
+            self.assertEqual(orch.greedy_due_date_candidates(10, memory.pending_job_ids())[1], 40)
+            self.assertEqual(get_hl_manual_state_dim(training.configs), 43)
+            self.assertEqual(get_hl_manual_state_schema(training.configs),
+                             "state43_due_date_greedy_candidate_v1")
+            self.assertEqual(state43.shape, (43,))
+            np.testing.assert_array_equal(state43[:40], state40)
+            # TD=30; bound includes the running op through 15, then fastest duration 2.
+            np.testing.assert_allclose(state43[40:], (6.0, 0.6, 4.0))
+            env.t_now = 30.0  # Starts at the decision time are still movable.
+            np.testing.assert_allclose(env._observe()[40:], (6.0, -2.4, 4.0))
+            env.t_now = 31.0  # Both scheduled jobs are frozen; the buffer tag is ignored.
+            np.testing.assert_array_equal(env._observe()[40:], (0.0, 0.0, 0.0))
+        model = HLPPOGateNet(obs_dim=43, n_actions=3, hidden=16, num_layers=1)
+        logits, value = model(torch.from_numpy(state43).unsqueeze(0))
+        self.assertEqual(tuple(logits.shape), (1, 3))
+        self.assertTrue(torch.isfinite(value).all())
+
+    def test_candidate_state_requires_due_date_memory(self):
+        with self.assertRaisesRegex(ValueError, "requires the due-date memory state"):
+            get_hl_gate_state_dim(SimpleNamespace(hl_use_due_date_greedy_candidate_state=True))
+
+    def test_state44_groups_optimistic_negative_slack_with_wip_without_changing_legacy_values(self):
+        from train_hl_ppo_gate import is_last_step_from_obs
+
+        env = self.make_env()
+        orch = env.orch
+        orch.buffer[0].meta["due_date"] = 1.0
+        orch._last_jobs_snapshot = [
+            JobSpec(40, [OperationSpec(time_row=[10, 0, 0]), OperationSpec(time_row=[20, 2, 0])],
+                    {"due_date": 14.0, "op_offset": 3}),
+            JobSpec(41, [OperationSpec(time_row=[0, 5, 0])], {"due_date": 40.0}),
+            JobSpec(42, [OperationSpec(time_row=[2, 0, 0])], {"due_date": 1.0}),
+        ]
+        orch._last_full_rows = [
+            dict(job=40, op=3, machine=0, start=5.0, end=15.0),
+            dict(job=40, op=4, machine=0, start=30.0, end=50.0),
+            dict(job=41, op=0, machine=1, start=30.0, end=35.0),
+            dict(job=42, op=0, machine=0, start=3.0, end=5.0),
+        ]
+        with patch.multiple(training.configs, hl_use_due_date_memory_state=True,
+                            hl_use_due_date_greedy_candidate_state=True,
+                            hl_use_wip_optimistic_negative_slack_state=False,
+                            hl_use_wip_td_gap_state=False), \
+             patch.object(orch, "compute_idle_stats", return_value=(0.0, 0.0)):
+            state43 = env._observe()
+            self.assertNotIn(HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY, orch.get_wip_job_stats(10))
+            training.configs.hl_use_wip_optimistic_negative_slack_state = True
+            wip_stats = orch.get_wip_job_stats(10)
+            self.assertEqual(wip_stats["wip_job_count"], 2)
+            self.assertEqual(wip_stats["wip_job_planned_td"], 36.0)
+            self.assertEqual(wip_stats[HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY], 3.0)
+            state44 = env._observe()
+            self.assertEqual(state44.shape, (44,))
+            self.assertEqual(get_hl_manual_state_dim(training.configs), 44)
+            self.assertTrue(get_hl_manual_state_schema(training.configs).startswith("state44_"))
+            self.assertAlmostEqual(float(state44[14]), 3.0 / 5.0)
+            np.testing.assert_array_equal(np.delete(state44, 14), state43)
+            last_index = get_hl_is_last_step_index(training.configs)
+            self.assertEqual(last_index, HL_IS_LAST_STEP_INDEX + 1)
+            self.assertEqual(state44[last_index], 1.0)
+            env.events_done -= 1
+            nonterminal = env._observe()
+            decision_batch = np.stack([state44, nonterminal])
+            np.testing.assert_array_equal(is_last_step_from_obs(decision_batch), [True, False])
+            self.assertEqual(is_last_step_from_obs(torch.from_numpy(decision_batch)).tolist(), [True, False])
+            # With no schedulable suffix, the feature is still present and zero.
+            self.assertEqual(orch.get_wip_job_stats(60)[HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY], 0.0)
+            training.configs.hl_use_wip_td_gap_state = True
+            state45 = env._observe()
+            self.assertEqual(state45.shape, (45,))
+            self.assertAlmostEqual(float(state45[15]), (36.0 - 3.0) / 5.0, places=6)
+            np.testing.assert_array_equal(np.delete(state45, 15), nonterminal)
 
     def test_release_counters_do_not_affect_observation(self):
         env = self.make_env()
