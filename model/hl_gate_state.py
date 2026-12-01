@@ -9,6 +9,18 @@ HL_DUE_DATE_GREEDY_STATE_SCHEMA = "state43_due_date_greedy_candidate_v1"
 HL_DUE_DATE_GREEDY_STATE_DIM = 3
 HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY = "wip_optimistic_negative_slack_sum"
 HL_LL_BUFFER_EMBED_DIM = 128
+HL_STATE45_PRIORITY4_DROP = (1, 6, 8, 9, 12, 16, 17, 22, 23, 26, 29, 39)
+HL_STATE45_PRIORITY4_KEEP = tuple(i for i in range(45) if i not in HL_STATE45_PRIORITY4_DROP)
+HL_STATE45_PRIORITY4_NO_S28_KEEP = tuple(i for i in HL_STATE45_PRIORITY4_KEEP if i != 28)
+HL_STATE33_SELECTED6_DROP = (12, 15, 20, 23, 25, 32)
+HL_STATE33_SELECTED6_KEEP = tuple(
+    original for i, original in enumerate(HL_STATE45_PRIORITY4_KEEP) if i not in HL_STATE33_SELECTED6_DROP
+)
+HL_STATE33_REMAINING7_DROP = (3, 5, 6, 8, 13, 19, 28)
+HL_STATE33_PRIORITY3_DROP = HL_STATE33_SELECTED6_DROP + HL_STATE33_REMAINING7_DROP
+HL_STATE33_PRIORITY3_KEEP = tuple(
+    original for i, original in enumerate(HL_STATE45_PRIORITY4_KEEP) if i not in HL_STATE33_PRIORITY3_DROP
+)
 # Index of the explicit episode-position flag in the manual state vector.
 HL_IS_LAST_STEP_INDEX = 25
 
@@ -21,7 +33,7 @@ def _wip_extension_count(config) -> int:
     return int(bound) + int(gap)
 
 
-def get_hl_manual_state_dim(config=None) -> int:
+def _full_manual_state_dim(config) -> int:
     extra = _wip_extension_count(config)
     if getattr(config, "hl_use_due_date_greedy_candidate_state", False):
         if not getattr(config, "hl_use_due_date_memory_state", False):
@@ -32,8 +44,49 @@ def get_hl_manual_state_dim(config=None) -> int:
     return HL_GATE_STATE_DIM + int(bool(getattr(config, "hl_use_due_date_td_increase_state", False))) + extra
 
 
+def _manual_state_keep_indices(config):
+    priority4 = bool(getattr(config, "hl_ablate_state45_priority4", False))
+    drop_s28 = bool(getattr(config, "hl_ablate_state45_s28", False))
+    current_time = bool(getattr(config, "hl_state45_s28_use_current_time", False))
+    selected6 = bool(getattr(config, "hl_ablate_state33_selected6", False))
+    remaining7 = bool(getattr(config, "hl_ablate_state33_remaining7", False))
+    if remaining7 and not selected6:
+        raise ValueError("The remaining-seven ablation requires the State27 CurrentTime layout")
+    if selected6:
+        if not priority4 or not current_time or drop_s28:
+            raise ValueError("The six-feature ablation requires the State33 CurrentTime layout")
+        return HL_STATE33_PRIORITY3_KEEP if remaining7 else HL_STATE33_SELECTED6_KEEP
+    if current_time and (not priority4 or drop_s28):
+        raise ValueError("Replacing s28 with current time requires the priority-4 State33 layout with s28 retained")
+    if drop_s28:
+        if not priority4:
+            raise ValueError("s28 ablation requires the priority-4 State33 layout")
+        return HL_STATE45_PRIORITY4_NO_S28_KEEP
+    return HL_STATE45_PRIORITY4_KEEP if priority4 else None
+
+
+def get_hl_manual_state_dim(config=None) -> int:
+    dimension = _full_manual_state_dim(config)
+    keep = _manual_state_keep_indices(config)
+    if keep is not None:
+        if dimension != 45:
+            raise ValueError("Priority-4 ablation requires the full State45 feature layout")
+        return len(keep)
+    return dimension
+
+
 def get_hl_manual_state_schema(config=None) -> str:
     dimension = get_hl_manual_state_dim(config)
+    if getattr(config, "hl_ablate_state33_remaining7", False):
+        return f"state{dimension}_from_state45_priority4_current_time_priority3_v1"
+    if getattr(config, "hl_ablate_state33_selected6", False):
+        return f"state{dimension}_from_state45_priority4_current_time_selected6_v1"
+    if getattr(config, "hl_state45_s28_use_current_time", False):
+        return f"state{dimension}_from_state45_priority4_current_time_v1"
+    if getattr(config, "hl_ablate_state45_s28", False):
+        return f"state{dimension}_from_state45_priority4_no_s28_v1"
+    if getattr(config, "hl_ablate_state45_priority4", False):
+        return f"state{dimension}_from_state45_priority4_v1"
     if getattr(config, "hl_use_due_date_greedy_candidate_state", False):
         schema = HL_DUE_DATE_GREEDY_STATE_SCHEMA
     elif getattr(config, "hl_use_due_date_memory_state", False):
@@ -52,7 +105,27 @@ def get_hl_manual_state_schema(config=None) -> str:
 
 def get_hl_is_last_step_index(config=None) -> int:
     """WIP extensions precede the episode-position flag."""
-    return HL_IS_LAST_STEP_INDEX + _wip_extension_count(config)
+    index = HL_IS_LAST_STEP_INDEX + _wip_extension_count(config)
+    keep = _manual_state_keep_indices(config)
+    if keep is not None:
+        get_hl_manual_state_dim(config)
+        return keep.index(index)
+    return index
+
+
+def project_hl_manual_state(obs: np.ndarray, config=None, *, current_time_scaled=None) -> np.ndarray:
+    keep = _manual_state_keep_indices(config)
+    if keep is None:
+        return obs
+    get_hl_manual_state_dim(config)
+    if obs.shape[-1] != 45:
+        raise ValueError(f"Priority-4 ablation expects 45 source features, got {obs.shape[-1]}")
+    projected = obs[..., keep]
+    if getattr(config, "hl_state45_s28_use_current_time", False):
+        if current_time_scaled is None:
+            raise ValueError("The s28 replacement requires the scaled current simulation time")
+        projected[..., keep.index(28)] = current_time_scaled
+    return projected
 
 
 def get_hl_gate_state_dim(config=None) -> int:

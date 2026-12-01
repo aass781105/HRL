@@ -175,6 +175,11 @@ parser.add_argument('--hl_use_due_date_memory_state', type=str2bool, default=Fal
 parser.add_argument('--hl_use_due_date_greedy_candidate_state', type=str2bool, default=False, help='Append projected TD, processing slack, and movable work of the first Greedy due-date repair candidate.')
 parser.add_argument('--hl_use_wip_optimistic_negative_slack_state', type=str2bool, default=False, help='Include the sum of unavoidable TD at optimistic earliest completion in the WIP feature group.')
 parser.add_argument('--hl_use_wip_td_gap_state', type=str2bool, default=False, help='Include the gap between planned WIP TD and its optimistic lower bound.')
+parser.add_argument('--hl_ablate_state45_priority4', type=str2bool, default=False, help='Remove the 12 priority-4 observations from the full State45 layout.')
+parser.add_argument('--hl_ablate_state45_s28', type=str2bool, default=False, help='Also remove the absolute mean machine tail from the priority-4 State33 layout.')
+parser.add_argument('--hl_state45_s28_use_current_time', type=str2bool, default=False, help='Replace the absolute mean machine tail in State33 with scaled current simulation time.')
+parser.add_argument('--hl_ablate_state33_selected6', type=str2bool, default=False, help='Remove State33 coordinates 12, 15, 20, 23, 25, and 32 from the CurrentTime layout.')
+parser.add_argument('--hl_ablate_state33_remaining7', type=str2bool, default=False, help='Also remove State33 coordinates 3, 5, 6, 8, 13, 19, and 28 from State27 CurrentTime.')
 
 # ============================
 # Unified Scheduling Controller

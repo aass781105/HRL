@@ -28,6 +28,7 @@ with patch.object(sys, "argv", [sys.argv[0]]):
         get_hl_is_last_step_index,
         get_hl_manual_state_dim,
         get_hl_manual_state_schema,
+        project_hl_manual_state,
     )
     from model.hl_ppo_gate_model import HLPPOGateNet
 
@@ -246,6 +247,152 @@ class TailStateAlignmentTests(unittest.TestCase):
             self.assertEqual(state45.shape, (45,))
             self.assertAlmostEqual(float(state45[15]), (36.0 - 3.0) / 5.0, places=6)
             np.testing.assert_array_equal(np.delete(state45, 15), nonterminal)
+
+    def test_priority4_ablation_projects_state45_and_preserves_last_flag(self):
+        from train_hl_ppo_gate import is_last_step_from_obs
+
+        flags = dict(hl_use_due_date_memory_state=True,
+                     hl_use_due_date_greedy_candidate_state=True,
+                     hl_use_wip_optimistic_negative_slack_state=True,
+                     hl_use_wip_td_gap_state=True,
+                     hl_ablate_state45_priority4=False,
+                     hl_ablate_state45_s28=False)
+        removed = [1, 6, 8, 9, 12, 16, 17, 22, 23, 26, 29, 39]
+        env = self.make_env()
+        with patch.dict(vars(training.configs), flags):
+            for pending in (True, False):
+                env._pending_arrival = pending
+                full = env._observe()
+                with patch.dict(vars(training.configs), {"hl_ablate_state45_priority4": True}):
+                    reduced = env._observe()
+                    self.assertEqual(get_hl_gate_state_dim(training.configs), 33)
+                    self.assertEqual(get_hl_manual_state_schema(training.configs),
+                                     "state33_from_state45_priority4_v1")
+                    self.assertEqual(get_hl_is_last_step_index(training.configs), 17)
+                    np.testing.assert_array_equal(reduced, np.delete(full, removed))
+                    self.assertEqual(bool(is_last_step_from_obs(reduced)), pending)
+                    self.assertEqual(bool(is_last_step_from_obs(torch.from_numpy(reduced))), pending)
+                    with patch.dict(vars(training.configs), {"hl_ablate_state45_s28": True}):
+                        without_s28 = env._observe()
+                        self.assertEqual(get_hl_gate_state_dim(training.configs), 32)
+                        self.assertEqual(get_hl_manual_state_schema(training.configs),
+                                         "state32_from_state45_priority4_no_s28_v1")
+                        np.testing.assert_array_equal(without_s28, np.delete(full, removed + [28]))
+                        np.testing.assert_array_equal(without_s28, np.delete(reduced, 18))
+                        self.assertEqual(get_hl_is_last_step_index(training.configs), 17)
+                        self.assertEqual(bool(is_last_step_from_obs(without_s28)), pending)
+
+    def test_priority4_ablation_rejects_non_state45_layout(self):
+        config = SimpleNamespace(hl_ablate_state45_priority4=True)
+        with self.assertRaisesRegex(ValueError, "requires the full State45"):
+            get_hl_gate_state_dim(config)
+
+    def test_s28_ablation_requires_priority4(self):
+        config = SimpleNamespace(hl_ablate_state45_s28=True)
+        with self.assertRaisesRegex(ValueError, "requires the priority-4 State33"):
+            get_hl_gate_state_dim(config)
+
+    def test_current_time_replaces_only_s28_and_updates_at_due_events(self):
+        flags = dict(hl_use_due_date_memory_state=True,
+                     hl_use_due_date_greedy_candidate_state=True,
+                     hl_use_wip_optimistic_negative_slack_state=True,
+                     hl_use_wip_td_gap_state=True,
+                     hl_ablate_state45_priority4=True,
+                     hl_ablate_state45_s28=False,
+                     hl_state45_s28_use_current_time=False)
+        env = self.make_env()
+        with patch.dict(vars(training.configs), flags):
+            for pending, now in ((True, 10.0), (False, 12.0)):
+                env._pending_arrival, env.t_now = pending, now
+                original = env._observe()
+                with patch.dict(vars(training.configs), {"hl_state45_s28_use_current_time": True}):
+                    actual = env._observe()
+                    self.assertEqual(get_hl_gate_state_dim(training.configs), 33)
+                    self.assertEqual(get_hl_manual_state_schema(training.configs),
+                                     "state33_from_state45_priority4_current_time_v1")
+                    self.assertNotAlmostEqual(float(original[18]), now / env.time_scale)
+                    self.assertAlmostEqual(float(actual[18]), now / env.time_scale, places=6)
+                    np.testing.assert_array_equal(np.delete(actual, 18), np.delete(original, 18))
+                    self.assertEqual(bool(actual[get_hl_is_last_step_index(training.configs)]), pending)
+            with patch.dict(vars(training.configs), {"hl_state45_s28_use_current_time": True,
+                                                     "hl_ablate_state45_s28": True}):
+                with self.assertRaisesRegex(ValueError, "with s28 retained"):
+                    get_hl_gate_state_dim(training.configs)
+
+    def test_selected6_keeps_state33_current_time_and_last_arrival(self):
+        from train_hl_ppo_gate import is_last_step_from_obs
+
+        flags = dict(hl_use_due_date_memory_state=True,
+                     hl_use_due_date_greedy_candidate_state=True,
+                     hl_use_wip_optimistic_negative_slack_state=True,
+                     hl_use_wip_td_gap_state=True,
+                     hl_ablate_state45_priority4=True,
+                     hl_ablate_state45_s28=False,
+                     hl_state45_s28_use_current_time=True,
+                     hl_ablate_state33_selected6=False)
+        env = self.make_env()
+        raw = np.arange(45, dtype=np.float32)
+        remove = [12, 15, 20, 23, 25, 32]
+        with patch.dict(vars(training.configs), flags):
+            base_slots = project_hl_manual_state(raw, training.configs, current_time_scaled=123.0)
+            for pending, now in ((True, 10.0), (False, 12.0)):
+                env._pending_arrival, env.t_now = pending, now
+                state33 = env._observe()
+                with patch.dict(vars(training.configs), {"hl_ablate_state33_selected6": True}):
+                    self.assertEqual(get_hl_gate_state_dim(training.configs), 27)
+                    self.assertEqual(get_hl_manual_state_schema(training.configs),
+                                     "state27_from_state45_priority4_current_time_selected6_v1")
+                    slots = project_hl_manual_state(raw, training.configs, current_time_scaled=123.0)
+                    np.testing.assert_array_equal(slots, np.delete(base_slots, remove))
+                    obs = env._observe()
+                    np.testing.assert_array_equal(obs, np.delete(state33, remove))
+                    self.assertAlmostEqual(float(obs[16]), now / env.time_scale, places=6)
+                    self.assertEqual(get_hl_is_last_step_index(training.configs), 15)
+                    self.assertEqual(bool(is_last_step_from_obs(obs)), pending)
+
+    def test_selected6_requires_the_current_time_layout(self):
+        config = SimpleNamespace(hl_ablate_state45_priority4=True, hl_ablate_state33_selected6=True)
+        with self.assertRaisesRegex(ValueError, "requires the State33 CurrentTime"):
+            get_hl_gate_state_dim(config)
+
+    def test_remaining7_preserves_state27_current_time_and_last_arrival(self):
+        from train_hl_ppo_gate import is_last_step_from_obs
+
+        flags = dict(hl_use_due_date_memory_state=True,
+                     hl_use_due_date_greedy_candidate_state=True,
+                     hl_use_wip_optimistic_negative_slack_state=True,
+                     hl_use_wip_td_gap_state=True,
+                     hl_ablate_state45_priority4=True,
+                     hl_ablate_state45_s28=False,
+                     hl_state45_s28_use_current_time=True,
+                     hl_ablate_state33_selected6=True,
+                     hl_ablate_state33_remaining7=False)
+        env = self.make_env()
+        raw = np.arange(45, dtype=np.float32)
+        remove = [3, 5, 6, 8, 12, 17, 23]
+        with patch.dict(vars(training.configs), flags):
+            base_slots = project_hl_manual_state(raw, training.configs, current_time_scaled=123.0)
+            for pending, now in ((True, 10.0), (False, 12.0)):
+                env._pending_arrival, env.t_now = pending, now
+                state27 = env._observe()
+                with patch.dict(vars(training.configs), {"hl_ablate_state33_remaining7": True}):
+                    self.assertEqual(get_hl_gate_state_dim(training.configs), 20)
+                    self.assertEqual(get_hl_manual_state_schema(training.configs),
+                                     "state20_from_state45_priority4_current_time_priority3_v1")
+                    slots = project_hl_manual_state(raw, training.configs, current_time_scaled=123.0)
+                    np.testing.assert_array_equal(slots, np.delete(base_slots, remove))
+                    obs = env._observe()
+                    np.testing.assert_array_equal(obs, np.delete(state27, remove))
+                    self.assertAlmostEqual(float(obs[11]), now / env.time_scale, places=6)
+                    self.assertEqual(get_hl_is_last_step_index(training.configs), 10)
+                    self.assertEqual(bool(is_last_step_from_obs(obs)), pending)
+
+    def test_remaining7_requires_the_state27_layout(self):
+        config = SimpleNamespace(hl_ablate_state45_priority4=True,
+                                 hl_state45_s28_use_current_time=True,
+                                 hl_ablate_state33_remaining7=True)
+        with self.assertRaisesRegex(ValueError, "requires the State27 CurrentTime"):
+            get_hl_gate_state_dim(config)
 
     def test_release_counters_do_not_affect_observation(self):
         env = self.make_env()

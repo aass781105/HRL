@@ -26,6 +26,7 @@ from model.hl_gate_state import (
     compute_buffer_slack_stats,
     compute_wip_machine_tail_stats,
     get_hl_gate_state_dim,
+    project_hl_manual_state,
 )
 from hl_env_scenarios import make_burst_sampler, resolve_hl_env_scenario, scenario_config
 from common_utils import resolve_lower_level_weight_path, setup_seed
@@ -837,6 +838,7 @@ class HLGateEnv(gym.Env):
             wip_optimistic_negative_slack_sum=wip_job_stats.get(HL_WIP_OPTIMISTIC_NEGATIVE_SLACK_KEY),
             include_wip_td_gap=bool(getattr(configs, "hl_use_wip_td_gap_state", False)),
         )
+        obs = project_hl_manual_state(obs, configs, current_time_scaled=t_now / self.time_scale)
         if self.use_ll_buffer_embedding:
             obs = np.concatenate((obs, self._compute_ll_buffer_embedding()), axis=0).astype(np.float32)
         return obs

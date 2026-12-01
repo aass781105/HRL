@@ -5,83 +5,50 @@ agent. It describes the current implementation, not a proposed future state.
 
 ## 1. State Shape and Timing
 
-The default high-level observation has 34 `float32` features:
+The default manual observation has 34 `float32` coordinates (Base34). The
+[State20 CurrentTime research baseline](HL_STATE_ABLATION_CANDIDATES.md)
+uses 20 manual coordinates (`s0`–`s19`) with the optional lower-level buffer
+embedding off. It projects the original State45 vector, whose full feature
+order and formulas are retained in Section 5 for reference. The baseline
+YAML selects State20 explicitly; the Base34 default is unchanged.
 
-```text
-state = [s0, s1, ..., s33]
-```
-
-The due-date experiment YAMLs enable `hl_use_due_date_memory_state`. This
-adds six features after the unchanged base vector:
-
-| Index | Feature | Definition |
+| Layout | Feature layout relative to its predecessor | Last-arrival flag index |
 | --- | --- | --- |
-| `s34` | Pending due-date TD increase | Sum of positive pre-action TD changes for pending jobs that can still be moved, divided by `S`. A scheduled job drops out once it has no unstarted operation. A delay or a buffer job without a planned completion contributes zero. |
-| `s35` | Latest pending changed job position | `1` for buffer, `-1` for scheduled, `0` when the latest changed job is no longer tracked. |
-| `s36` | Latest changed job slack | In buffer, earliest-tail slack with the new due date. If scheduled, new due date minus current planned job completion. Divided by `S`. |
-| `s37` | Latest changed job reorderable operations | All operations in buffer; if scheduled, only operations with start time at or after the decision time. |
-| `s38` | Latest changed job reorderable work | Sum of average eligible-machine processing times of those operations, divided by `S`. |
-| `s39` | Signed due-date shift | New due date minus old due date, divided by `S`. An advance is negative; a delay is positive. |
+| Base34 | None | `s25` |
+| State35 | Historical single-event TD feature appended at `s34` | `s25` |
+| State40 | Six due-date memory features appended at `s34`–`s39` | `s25` |
+| State43 | State40 plus the three Greedy repair-candidate features at `s40`–`s42` | `s25` |
+| State44 | State43 plus optimistic WIP negative slack inserted at `s14` | `s26` |
+| State45 | State44 plus the WIP planned-TD gap inserted at `s15` | `s27` |
+| State33 AblateP4 | State45 minus the 12 priority-4 coordinates | `s17` |
+| State33 CurrentTime | State33 AblateP4 with scaled current simulation time replacing the absolute mean machine tail at `s18` | `s17` |
+| State27 CurrentTime | State33 CurrentTime minus six screened coordinates; scaled current time at `s16` | `s15` |
+| State20 CurrentTime | State27 CurrentTime minus seven more screened coordinates; scaled current time at `s11` | `s10` |
 
-HOLD and arrivals preserve the memory. Completion removes the corresponding
-job. Greedy removes tags from buffer jobs it schedules and from a scheduled
-job it tries to repair, even when the trial plan is rejected.
-A full PPO dispatch that actually replans operations clears all
-pending jobs. When the latest changed job is removed, `s35` through `s39`
-become zero; older jobs keep their tags and may still contribute to `s34`.
-Greedy can select from those tags even when the latest slot is empty. It
-reserves at most one of its five slots for a tagged scheduled job that is
-projected late and has an unstarted operation. Buffer jobs follow the ordinary
-tail-slack rule with their current due dates, without priority from their tags.
-Among eligible scheduled jobs, Greedy picks
-the largest projected tardiness under the new due dates (most recent change
-first on ties). A scheduled repair is accepted only if it
-changes that job's plan and improves the release OBJ under the current dates.
-None of these rules
-undo a new due date or make a job eligible for a second change.
+`hl_use_due_date_memory_state` enables the six memory features.
+`hl_use_due_date_greedy_candidate_state` requires memory and appends three
+candidate features. `hl_use_wip_optimistic_negative_slack_state` inserts the
+optimistic bound after Base34 `s13`; `hl_use_wip_td_gap_state` requires that
+bound and inserts the gap immediately after it. From Base34 `s14` onward, the
+base coordinates shift by one in State44 and two in State45. If memory is off,
+the legacy `hl_use_due_date_td_increase_state` appends only the nonnegative
+net TD change of the due-date event(s) at the current decision, divided by `S`.
 
-For 35-feature checkpoints, `hl_use_due_date_td_increase_state=true` retains
-the old single-event TD feature when the memory option is disabled.
+The state is assembled by `HLGateEnv._observe()` **after** admitting the current
+arrival batch and applying any effective due-date changes at that timestamp,
+but **before** executing the high-level action. An effective due-date event
+can trigger a decision between arrivals. Arrivals not selected by the training
+decision interval can be processed as HOLD; their jobs still enter the state
+and arrival history for subsequent decisions. The action mask is separate from
+the observation. Use `analysis/evaluate_hl_due_date.py` or
+`analysis/compare_hl_due_date_smoke.py` to evaluate actual due-date events;
+the arrival-only `hrl_main.py` entry point does not simulate them.
 
-The state is assembled by `HLGateEnv._observe()` at the current simulation time
-`t_now`, before the next high-level action is applied. The main implementation
-is in:
-
-- `model/hl_gate_state.py`
-- `hl_gate_env.py`
-- `hrl_orchestrator.py`
-
-If `hl_use_ll_buffer_embedding=true`, an additional learned embedding is
-appended:
-
-```text
-state_dim = manual_state_dim + hl_ll_buffer_embedding_dim
-```
-
-The default embedding dimension is 128. With the default configuration,
-`hl_use_ll_buffer_embedding=false`, so the state dimension is 34.
-The two release-cadence features (`agent_release_density`,
-`steps_since_last_release`) and candidate OP1 slack are not policy inputs.
-Four cumulative arrival-history features are preserved. Only log negative count
-and negative total are supplied for tail slack, using the earliest machine
-tail rather than the historical average-tail reference.
-The current `s32` uses `log1p(count)`, not the historical negative fraction.
-Old 34-input checkpoints trained with the fraction have different feature semantics
-and must not be reused unchanged, despite their matching input dimension.
-Existing 28-input, 30-input, 32-input, 33-input, or 36-input upper-level checkpoints require
-retraining. No padding or silent adaptation of old weights is performed.
-
-The manual features are ordered by scope:
-
-```text
-s0-s9   Buffer pressure and buffer-machine interaction
-s10-s17 WIP job and reorderable-operation pressure
-s18-s23 Machine load and schedule capacity
-s24-s25 Arrival timing and episode context
-s26-s27 Average WIP machine-tail timing
-s28-s31 Cumulative observed arrival frequency, batch size, and arrival slack
-s32-s33 All-buffer log negative earliest-tail-slack count and negative total
-```
+With `hl_use_ll_buffer_embedding=true`, the optional embedding is appended
+after all manual features (128 dimensions by default; Section 8).
+Match checkpoints by the feature schema, not only by vector width: the
+historical 34-input tail-slack fraction and the current log count are not
+interchangeable. Missing or shifted features are not silently padded.
 
 ### Common notation
 
@@ -195,7 +162,7 @@ locked operation is included through its completion tail because it constrains
 when new work can use that machine. If a machine has no remaining scheduled
 work, its tail is `t`.
 
-The current Greedy admission and tail-slack policy features share this reference:
+The current Greedy buffer admission and tail-slack policy features share this reference:
 
 ```text
 T_ref = max(t, min(finite machine_free_time over ALL machines))
@@ -206,19 +173,20 @@ Ignore nonfinite tails; use `t` if no finite tail exists. Include idle machines,
 whose past tails are clamped to `t`. The reference does not depend on buffer
 machine compatibility and is not an insertion-feasibility guarantee.
 
-Greedy admits only `TailSlack(j) < 0`, sorted ascending with stable buffer-order
-ties. The current configuration sets `greedy_max_orders_per_release=5`.
-Select up to five jobs once before inserting the batch; do not recompute the
-admission set between insertions. Zero slack is not eligible. If no jobs are
-eligible, mask Greedy before sampling or argmax. Do not reinterpret a selected
-Greedy action as HOLD or PPO. Terminal buffer clearing still uses full PPO and
-never bypasses Greedy's admission rule.
+For the current configuration (`greedy_max_orders_per_release=5`), buffer
+jobs are eligible only if `TailSlack(j) < 0`. Rank them by ascending tail slack
+with stable buffer-order ties. When a marked scheduled repair candidate exists
+(Section 6.7), it takes one of the five slots and at most four buffer jobs are
+selected. Selection is made once before the batch is inserted. Without an
+eligible buffer job or an eligible scheduled repair, Greedy is masked; it is
+not assigned to HOLD or PPO. Terminal buffer clearing still uses full PPO.
 
-Training stores the collection-time mask and reuses it for PPO log probability,
-ratio, and entropy calculations. Validation and HRL_MAIN use the same selector
-and mask. Explicit legacy `min_slack` / `min_tail_slack` selectors remain for
-historical comparisons, not the new tail-negative-five training configuration.
-The insertion/local-search algorithm itself is unchanged.
+The mask is applied to action logits before sampling or argmax. Training
+stores the collection-time mask and reuses it for PPO log probability, ratio,
+and entropy. For a due-date-only event with no buffer jobs, PPO additionally
+requires at least one scheduled operation with `start >= t` and `end > t`.
+Legacy `min_slack` and `min_tail_slack` selectors are available for historical
+comparisons.
 
 Historical diagnostic CSVs may report average-tail slack:
 
@@ -261,48 +229,65 @@ The weighted form gives earlier idle time more influence than idle time near
 the end of the horizon. Both idle measures are averaged over machines. If
 `H <= 0`, both are zero.
 
-## 5. Complete 34-Dimensional State Table
+## 5. Complete State45 Observation
 
-|   Index | Name                                     | Exact calculation                                                    | Range and meaning                                                                                                         |
-| ------: | ---------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-|  `s0` | `buffer_log_size`                      | `log1p(len(B))`                                                    | `[0, +inf)`. Number of unreleased buffer jobs, compressed logarithmically.                                              |
-|  `s1` | `buffer_negative_slack_ratio`          | `count(BufferSlack(j) < 0) / len(B)`                               | `[0,1]`. Fraction of buffer jobs currently estimated overdue.                                                           |
-|  `s2` | `buffer_min_slack`                     | `min(BufferSlack(j)) / S`                                          | Can be negative. Most urgent buffer job by workload slack.                                                                |
-|  `s3` | `buffer_avg_slack`                     | `mean(BufferSlack(j)) / S`                                         | Can be negative. Average buffer urgency.                                                                                  |
-|  `s4` | `buffer_slack_std`                     | `std(BufferSlack(j)) / S`                                          | `[0, +inf)`. Dispersion of buffer urgency.                                                                              |
-|  `s5` | `buffer_slack_q25`                     | `percentile(BufferSlack(j), 25) / S`                               | Can be negative. Lower-quartile buffer urgency.                                                                           |
-|  `s6` | `buffer_negative_slack_sum`            | `sum(max(0, -BufferSlack(j))) / S`                                 | `[0, +inf)`. Total negative buffer slack.                                                                               |
-|  `s7` | `buffer_total_work`                    | `sum(work_j) / S`                                                  | `[0, +inf)`. Total estimated processing work in the unreleased buffer.                                                  |
-|  `s8` | `buffer_demand_max_share`              | `max(d_m)`                                                         | `0` with no valid buffer demand; otherwise normally `[1/M,1]`. Largest share of buffer machine demand on one machine. |
-|  `s9` | `buffer_load_overlap`                  | `sum(d_m * l_m)`                                                   | `[0,1]`. Alignment between buffer demand concentration and currently loaded machines.                                   |
-| `s10` | `wip_job_min_slack`                    | `min(WIPJobSlack(j)) / S` for `j in W_job(t)`                    | Can be negative. Most urgent WIP job with at least one future operation.                                                  |
-| `s11` | `wip_job_avg_slack`                    | `mean(WIPJobSlack(j)) / S` for `j in W_job(t)`                   | Can be negative. Average slack of WIP jobs with future operations.                                                        |
-| `s12` | `wip_job_tardy_ratio`                  | `count(j in W_job(t) and t > due_j) / len(W_job(t))`               | `[0,1]`. Fraction of WIP jobs whose due date has already passed. Zero when WIP is empty.                                |
-| `s13` | `wip_job_slack_std`                    | `std(WIPJobSlack(j)) / S`                                          | `[0, +inf)`. Dispersion of WIP job urgency.                                                                             |
-| `s14` | `wip_job_log_count`                    | `log1p(len(W_job(t)))`                                             | `[0, +inf)`. Number of WIP jobs with at least one future operation, compressed logarithmically.                         |
-| `s15` | `wip_job_planned_td_density`           | `clip(wip_job_planned_td / (WIP_Total_Remaining_Work + 1), 0, 10)` | `[0,10]`. Planned tardiness of WIP jobs relative to all scheduled future work.                                          |
-| `s16` | `wip_total_remaining_work`             | `sum(duration_r) / S` for `r in W_op(t)`                         | `[0, +inf)`. Total scheduled work in all not-yet-started operations.                                                    |
-| `s17` | `wip_op_log_count`                     | `log1p(len(W_op(t)))`                                              | `[0, +inf)`. Number of scheduled, not-yet-started operations available for reordering.                                  |
-| `s18` | `avg_machine_load`                     | `mean(rem_m) / S`                                                  | `[0, +inf)`. Average remaining occupied machine tail.                                                                   |
-| `s19` | `min_machine_load`                     | `min(rem_m) / S`                                                   | `[0, +inf)`. Earliest machine availability relative to now.                                                             |
-| `s20` | `machine_load_std`                     | `std(rem_m) / S`                                                   | `[0, +inf)`. Imbalance of remaining machine tails.                                                                      |
-| `s21` | `machine_load_range`                   | `(max(rem_m) - min(rem_m)) / S`                                    | `[0, +inf)`. Difference between the most and least occupied machine tails.                                              |
-| `s22` | `weighted_idle`                        | `weighted_idle_time / S`                                           | Non-negative. Earlier idle capacity within the load horizon is emphasized.                                                |
-| `s23` | `unweighted_idle`                      | `unweighted_idle_time / S`                                         | Non-negative. Average idle time over the horizon without time weighting.                                                  |
-| `s24` | `interarrival_scaled`                  | `(t - previous_arrival_time) / S`                                  | Normally non-negative. Time since the previous arrival event.                                                             |
-| `s25` | `is_last_step` | `1` if `events_done + 1 >= event_horizon`, else `0` | `{0,1}`. Indicates the final gate decision step. |
-| `s26` | `wip_avg_machine_last_completion_time` | `WIPAvgMachineTail / S` | Non-negative. Average last completion time of all current-plan machine tails. |
-| `s27` | `wip_avg_machine_tail_gap` | `(WIPAvgMachineTail - t) / S` | `[0, +inf)`. Average scheduled machine tail remaining from now. |
-| `s28` | `cumulative_arrival_event_rate` | `N_arrival / (t - t0) * S` | Arrival events per `S` time units since simulation start; zero when elapsed time is zero. |
-| `s29` | `cumulative_arrival_mean_jobs` | `N_jobs / N_arrival` | Average jobs per observed dynamic arrival event; zero before any events. |
-| `s30` | `cumulative_arrival_slack_mean` | `mean(slack_at_arrival_j) / S` | Average ordinary slack frozen at each job's arrival, with equal weight per job. |
-| `s31` | `cumulative_arrival_slack_std` | `std(slack_at_arrival_j, ddof=0) / S` | Population standard deviation across all dynamically arrived jobs. |
-| `s32` | `buffer_tail_negative_slack_log_count` | `log1p(count(TailSlack(j) < 0))` | `[0,+inf)`. Number of strictly negative earliest-tail-slack buffer jobs, compressed logarithmically; zero for an empty buffer. |
-| `s33` | `buffer_tail_negative_slack_sum` | `sum(max(0, -TailSlack(j))) / S` | `[0,+inf)`. Total negative earliest-tail slack over all buffer jobs, not just five candidates. |
+All indices are zero-based. A Base34 entry indicates the same feature and
+calculation as in the default observation; `n/a` indicates an optional addition.
+Rows are in **network input order**, not sorted by feature importance.
+Unless otherwise specified, standard deviations use the population definition
+(`ddof=0`). An empty buffer or WIP set gives zero for its aggregate statistics.
+
+| State45 | Base34 | Feature | Calculation | Meaning |
+| --- | --- | --- | --- | --- |
+| `s0` | `s0` | `buffer_log_size` | `log1p(len(B))` | `[0, +inf)`. Number of unreleased buffer jobs, compressed logarithmically. |
+| `s1` | `s1` | `buffer_negative_slack_ratio` | `count(BufferSlack(j) < 0) / len(B)` | [0,1]. Fraction with negative ordinary slack, even if started now. |
+| `s2` | `s2` | `buffer_min_slack` | `min(BufferSlack(j)) / S` | Can be negative. Most urgent buffer job by workload slack. |
+| `s3` | `s3` | `buffer_avg_slack` | `mean(BufferSlack(j)) / S` | Can be negative. Average buffer urgency. |
+| `s4` | `s4` | `buffer_slack_std` | `std(BufferSlack(j)) / S` | `[0, +inf)`. Dispersion of buffer urgency. |
+| `s5` | `s5` | `buffer_slack_q25` | `percentile(BufferSlack(j), 25) / S` | Can be negative. Lower-quartile buffer urgency. |
+| `s6` | `s6` | `buffer_negative_slack_sum` | `sum(max(0, -BufferSlack(j))) / S` | `[0, +inf)`. Total negative buffer slack. |
+| `s7` | `s7` | `buffer_total_work` | `sum(work_j) / S` | `[0, +inf)`. Total estimated processing work in the unreleased buffer. |
+| `s8` | `s8` | `buffer_demand_max_share` | `max(d_m)` | `0` with no valid buffer demand; otherwise normally `[1/M,1]`. Largest share of buffer machine demand on one machine. |
+| `s9` | `s9` | `buffer_load_overlap` | `sum(d_m * l_m)` | `[0,1]`. Alignment between buffer demand concentration and currently loaded machines. |
+| `s10` | `s10` | `wip_job_min_slack` | `min(WIPJobSlack(j)) / S` for `j in W_job(t)` | Can be negative. Most urgent WIP job with at least one future operation. |
+| `s11` | `s11` | `wip_job_avg_slack` | `mean(WIPJobSlack(j)) / S` for `j in W_job(t)` | Can be negative. Average slack of WIP jobs with future operations. |
+| `s12` | `s12` | `wip_job_tardy_ratio` | `count(j in W_job(t) and t > due_j) / len(W_job(t))` | `[0,1]`. Fraction of WIP jobs whose due date has already passed. Zero when WIP is empty. |
+| `s13` | `s13` | `wip_job_slack_std` | `std(WIPJobSlack(j)) / S` | `[0, +inf)`. Dispersion of WIP job urgency. |
+| `s14` | n/a | `wip_optimistic_negative_slack_sum` | `sum(max(0, -OptimisticSlack(j))) / S` over `W_job(t)` | Optimistic tardiness lower bound ignoring machine queues (Section 6.5). |
+| `s15` | n/a | WIP planned-TD gap | `max(0, WIP_Job_Planned_TD - WIP_Optimistic_TD) / S` | Potential TD headroom relative to an optimistic bound; not a forecast of PPO gain. |
+| `s16` | `s14` | `wip_job_log_count` | `log1p(len(W_job(t)))` | `[0, +inf)`. Number of WIP jobs with at least one future operation, compressed logarithmically. |
+| `s17` | `s15` | `wip_job_planned_td_density` | `clip(wip_job_planned_td / (WIP_Total_Remaining_Work + 1), 0, 10)` | `[0,10]`. Planned tardiness of WIP jobs relative to all scheduled future work. |
+| `s18` | `s16` | `wip_total_remaining_work` | `sum(duration_r) / S` for `r in W_op(t)` | `[0, +inf)`. Total scheduled work in all not-yet-started operations. |
+| `s19` | `s17` | `wip_op_log_count` | `log1p(len(W_op(t)))` | `[0, +inf)`. Number of scheduled, not-yet-started operations available for reordering. |
+| `s20` | `s18` | `avg_machine_load` | `mean(rem_m) / S` | Average last-completion gap across machines; not a sum of processing durations. |
+| `s21` | `s19` | `min_machine_load` | `min(rem_m) / S` | `[0, +inf)`. Earliest machine availability relative to now. |
+| `s22` | `s20` | `machine_load_std` | `std(rem_m) / S` | `[0, +inf)`. Imbalance of remaining machine tails. |
+| `s23` | `s21` | `machine_load_range` | `(max(rem_m) - min(rem_m)) / S` | `[0, +inf)`. Difference between the most and least occupied machine tails. |
+| `s24` | `s22` | `weighted_idle` | `weighted_idle_time / S` | Non-negative. Earlier idle capacity within the load horizon is emphasized. |
+| `s25` | `s23` | `unweighted_idle` | `unweighted_idle_time / S` | Non-negative. Average idle time over the horizon without time weighting. |
+| `s26` | `s24` | `interarrival_scaled` | `(t - previous_arrival_time) / S` | Elapsed time from the preceding arrival; at a due-only event, time since that last arrival. |
+| `s27` | `s25` | `is_last_step` | `1` if an arrival is pending and `events_done + 1 >= event_horizon`, else `0` | Final-arrival flag; it is not triggered by a due-only event. |
+| `s28` | `s26` | `wip_avg_machine_last_completion_time` | `WIPAvgMachineTail / S` | Non-negative. Average last completion time of all current-plan machine tails. |
+| `s29` | `s27` | `wip_avg_machine_tail_gap` | `(WIPAvgMachineTail - t) / S` | `[0, +inf)`. Average scheduled machine tail remaining from now. |
+| `s30` | `s28` | `cumulative_arrival_event_rate` | `N_arrival / (t - t0) * S` | Arrival events per `S` time units since simulation start; zero when elapsed time is zero. |
+| `s31` | `s29` | `cumulative_arrival_mean_jobs` | `N_jobs / N_arrival` | Average jobs per observed dynamic arrival event; zero before any events. |
+| `s32` | `s30` | `cumulative_arrival_slack_mean` | `mean(slack_at_arrival_j) / S` | Average ordinary slack frozen at each job's arrival, with equal weight per job. |
+| `s33` | `s31` | `cumulative_arrival_slack_std` | `std(slack_at_arrival_j, ddof=0) / S` | Population standard deviation across all dynamically arrived jobs. |
+| `s34` | `s32` | `buffer_tail_negative_slack_log_count` | `log1p(count(TailSlack(j) < 0))` | `[0,+inf)`. Number of strictly negative earliest-tail-slack buffer jobs, compressed logarithmically; zero for an empty buffer. |
+| `s35` | `s33` | `buffer_tail_negative_slack_sum` | `sum(max(0, -TailSlack(j))) / S` | `[0,+inf)`. Total negative earliest-tail slack over all buffer jobs, not just five candidates. |
+| `s36` | n/a | Pending due-date TD increase | `sum(saved_positive_due_TD(j)) / S` for pending and currently movable jobs | Tracks the TD increase created at the time of the change, not the current total TD. |
+| `s37` | n/a | Latest pending changed job position | `1` in buffer; `-1` in the schedule; `0` if no valid latest job | Position of the single latest tag, not the worst job. |
+| `s38` | n/a | Latest changed job slack | Buffer: `TailSlack(j) / S`. Scheduled: `(due_j - max(end in R_j)) / S` | Recomputed at each observation from the current dates and schedule. |
+| `s39` | n/a | Latest changed job reorderable operation count | All operations in buffer; scheduled operations with `start >= t` | Raw count, not normalized. |
+| `s40` | n/a | Latest changed job reorderable work | Buffer: `work_j / S`. Scheduled: sum of the eligible operations' average eligible-machine processing times, divided by `S` | For a scheduled job, includes only operations with `start >= t`. |
+| `s41` | n/a | Latest signed due-date shift | `(new_due - old_due) / S` | Advance is negative; delay is positive. |
+| `s42` | n/a | Greedy repair candidate planned TD | `max(0, max(end in R_j) - due_j) / S` for the selected candidate | Describes the actual priority candidate before trial insertion, not necessarily the latest changed job. |
+| `s43` | n/a | Greedy repair candidate optimistic slack | `OptimisticSlack(j) / S` for that candidate | Ignores queues and uses fastest eligible processing times (Section 6.5). |
+| `s44` | n/a | Greedy repair candidate movable work | `sum(end - start for candidate rows with start >= t) / S` | Uses durations in the current schedule, not the average eligible-machine times used by `s40`. |
 
 ## 6. Detailed Composite Feature Definitions
 
-### 6.1 Planned tardiness density (`s15`)
+### 6.1 Planned tardiness density (State45 `s17`, Base34 `s15`)
 
 For every `j in W_job(t)`, let:
 
@@ -315,7 +300,7 @@ WIP_Total_Remaining_Work = sum(duration_r for r in W_op(t))
 The state feature is:
 
 ```text
-s15 = clip(WIP_Job_Planned_TD / (WIP_Total_Remaining_Work + 1), 0, 10)
+planned_td_density = clip(WIP_Job_Planned_TD / (WIP_Total_Remaining_Work + 1), 0, 10)
 ```
 
 This is based on the current planned final end time. It is not the final
@@ -345,26 +330,25 @@ s9 = sum_m(d_m * l_m)
 If there is no valid buffer demand, `s8` and `s9` are zero. If demand exists
 but all machines have zero remaining load, `s9` is zero.
 
-### 6.3 WIP machine-tail timing (`s26`-`s27`)
+### 6.3 WIP machine-tail timing (State45 `s28`–`s29`, Base34 `s26`–`s27`)
 
-`s26` and `s27` expose the average machine tail and its gap from the current time.
+These two coordinates expose the average machine tail and its gap from the current time.
 They are calculated from all machines, with idle machines contributing a tail
 of `t`; this keeps the feature comparable across machine counts and avoids
 letting the buffer alter its own reference.
 
-### 6.4 Negative earliest-tail slack (`s32`-`s33`)
+### 6.4 Negative earliest-tail slack (State45 `s34`–`s35`, Base34 `s32`–`s33`)
 
 Use every job in the current pre-action buffer, including the current arrival
 batch, with `TailSlack(j)` from Section 3. Count jobs whose tail slack is strictly
-negative, then apply the natural logarithm `log1p(count)` for `s32`. Do not divide
+negative, then apply the natural logarithm `log1p(count)`. Do not divide
 by the buffer size or cap this count at five. A job with tail slack exactly zero
 is excluded. The negative total sums positive deficit magnitudes and retains
 its existing time scaling. Both are zero for an empty buffer.
 
-The ratio and total include jobs beyond Greedy's five-job admission limit.
+The count and total include jobs beyond Greedy's five-job admission limit.
 The total is a time quantity, divided by `S` for policy input only. No trial
 insertion, future arrival information, OP1 probe, or post-action result is used.
-The first 32 state coordinates and their scaling are unchanged.
 
 Raw CSV columns are `Raw_Buffer_Tail_NegSlack_Count`,
 `Raw_Buffer_Tail_NegSlack_Sum`, and `Raw_Tail_Slack_Reference_Time`.
@@ -375,18 +359,68 @@ as an integer (without log transformation), the raw total,
 Candidate OP1 slack is no longer calculated or exported by these policy paths;
 the standalone helper remains available for historical diagnostic scripts.
 
+### 6.5 Optimistic WIP tardiness and TD gap (State45 `s14`–`s15`)
+
+For a scheduled job, lock the operations that start strictly before the
+decision time. Let `ready_j` be the maximum of `t`, the job arrival and ready
+times, and the end times of its locked operations. For the remaining scheduled
+operations with `start >= t`, sum the fastest positive processing time among
+each operation's eligible machines:
+
+```text
+OptimisticSlack(j) = due_j - (ready_j + sum(fastest_eligible_time for each movable op))
+WIP_Optimistic_TD = sum(max(0, -OptimisticSlack(j)) for j in W_job(t))
+WIP_TD_Gap = max(0, WIP_Job_Planned_TD - WIP_Optimistic_TD)
+```
+
+The bound and planned TD use the same WIP job population. The WIP population
+and ordinary WIP workload use future rows with `start > t` and `end > t`
+(Section 2). Once a job is in that population, the optimistic calculation
+also treats rows with `start == t` as movable, consistent with freezing only
+starts strictly before `t`. Ignoring queues makes this an optimistic estimate,
+not a feasible schedule or a guarantee that PPO can recover the gap.
+
+### 6.6 Due-date memory (State45 `s36`–`s41`)
+
+- On each applied change, save the positive immediate TD increment (zero for a
+  delay or a buffer job without a plan), the signed date shift, and the job
+  as the latest tag. Later observations sum only the saved increments of
+  pending jobs that are still in the buffer or have a scheduled row with
+  `start >= t`. A nonmovable job can remain tagged until completion but no
+  longer contributes to the sum.
+- HOLD and arrivals do not clear pending changes. A newly applied change
+  replaces the latest slot, without deleting older pending tags. Completion
+  removes the corresponding tag. A full PPO dispatch that actually replans
+  operations clears all tags. Greedy removes tags for released buffer jobs
+  and for a scheduled job whose repair was attempted, even if the trial
+  insertion is rejected.
+- If the latest tag is removed, the five latest-job coordinates become zero
+  without falling back to an older tag. Older pending jobs remain available
+  for the sum or the separate Greedy candidate search if eligible. Clearing
+  a tag does not reverse a due-date change or allow a second change to the job.
+
+### 6.7 Scheduled Greedy repair candidate (State45 `s42`–`s44`)
+
+Among all pending **scheduled** jobs with positive planned TD and at least one
+row starting at or after `t`, choose the one with the largest planned TD under
+current dates; ties use the most recent change. Buffer jobs are not selected by
+this candidate search and get no priority from their tags. If there is no
+eligible scheduled candidate, all three coordinates are zero. A buffer-only
+Greedy action can still be available. The features do not run a trial insertion:
+the scheduled repair is accepted at dispatch only if it changes the job plan
+and improves the release OBJ under the current dates.
+
 ## 7. Arrival and Episode Context Features
 
-`interarrival_scaled` (`s24`) describes the elapsed time since the previous
-arrival. `is_last_step` (`s25`) becomes one when the next event reaches the
-episode horizon. Training reads the explicit flag at index 25, not the final
-coordinate (machine-tail timing or an optional appended embedding).
+`interarrival_scaled` is State45 `s26` (Base34 `s24`).
+`is_last_step` is State45 `s27` (Base34 `s25`); it marks the last pending
+arrival, not the last due-date event. Use `get_hl_is_last_step_index(config)`
+rather than a fixed position when changing schemas.
 
-Release-density and steps-since-release features are no longer supplied to the
-policy. Internal release counts and step counters remain available for normal
-simulation bookkeeping and statistics; they do not affect the state vector.
+Release density and steps since the last release are not supplied to the
+policy; their internal counters are for simulation bookkeeping.
 
-### 7.1 Cumulative arrival history (`s28`-`s31`)
+### 7.1 Cumulative arrival history (State45 `s30`–`s33`, Base34 `s28`–`s31`)
 
 The expanding window starts at simulation time `t0=0` and includes every
 dynamic arrival event up to and including the current pre-action arrival.
@@ -438,7 +472,7 @@ dimension.
 
 ## 9. Features Deliberately Not in the State
 
-The current 34-dimensional manual state does not directly contain:
+The current State45 observation does not directly contain:
 
 - The current release's `Abs_Start_Time_Deviation`.
 - The current release's pair flip count.
@@ -457,7 +491,28 @@ outcome. The current state instead gives the policy indirect information such
 as buffer urgency, machine tails, idle capacity, WIP urgency, and buffer demand
 concentration.
 
-## 10. Source of Truth
+## 10. Notes for Feature Ablation
+
+See the [state ablation checklist](HL_STATE_ABLATION_CHECKLIST.md) for the
+reconstruction, fixed-Actor, and same-state replay procedure.
+
+- `avg_machine_load` (State45 `s20`) and `wip_avg_machine_tail_gap`
+  (State45 `s29`) are algebraically equal when the machine-tail vector has
+  all `M` finite entries. Also, `s28 = t / S + s29` in that case. These are
+  direct redundancy checks, not evidence that removing either feature
+  preserves policy performance.
+- The memory coordinates and the Greedy candidate block have different
+  activation conditions. A zero in `s36` means no positive stored increment
+  remains eligible, not necessarily the absence of a change or a candidate.
+  A zero in `s42` means no eligible scheduled repair candidate.
+- For a sparsity report, count pre-action decision observations, then
+  stratify by scenario, arrival versus due-date event, and candidate
+  availability. Separate structural zeros from legitimate zero-valued
+  numerical measurements. Keep the action mask unchanged when comparing
+  feature groups, and retrain each layout rather than treating an existing
+  checkpoint as compatible.
+
+## 11. Source of Truth
 
 The state order and formulas in this document must stay synchronized with:
 
@@ -473,4 +528,8 @@ The state order and formulas in this document must stay synchronized with:
 - `hrl_orchestrator.py:GlobalTimelineOrchestrator.get_wip_job_stats`
 - `hrl_orchestrator.py:GlobalTimelineOrchestrator.greedy_buffer_candidates`
 - `hrl_orchestrator.py:GlobalTimelineOrchestrator.get_buffer_tail_slack_stats`
-- `hl_gate_env.py:get_hl_action_mask`
+- `model/hl_gate_state.py:get_hl_manual_state_dim`, `get_hl_manual_state_schema`, and `get_hl_is_last_step_index`
+- `due_date_events.py:DueDateStateMemory`
+- `hrl_orchestrator.py:GlobalTimelineOrchestrator.greedy_due_date_repair_state`
+- `hrl_orchestrator.py:GlobalTimelineOrchestrator._optimistic_processing_slack`
+- `hl_gate_env.py:HLGateEnv.get_action_mask` and `get_hl_action_mask`
